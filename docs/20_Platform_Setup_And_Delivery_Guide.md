@@ -108,21 +108,28 @@ and keeps their chosen seats or pickup and drop.
 
 ## 7. Android APK
 
-Latest successful cloud build: commit `68033a3` (trip publishing, service hours, update notice). All jobs passed:
+Latest cloud build: commit `1362d26` (version 0.1.1, build 2, signed with the fixed testing key). All jobs passed:
 backend tests, the three web apps, `flutter analyze` (no issues) and all 33 Flutter tests.
 
-* File: `builds\testing\ci-68033a3-run48937970964\RideBokking-Test-0.1.0.apk`
-* Package `com.ridebokking.test`, version 0.1.0 (build 1), 60,811,671 bytes
-* SHA-256 `cc9da70f063bfe2c7a92b8cf7da64866e8c48e734d02e5d7152d51dcf9df526a` (matches the cloud build's `SHA256.txt`)
-* Signed with a throwaway debug key (see section 8).
+* File: `builds\testing\ci-1362d26-run48951832949\RideBokking-Test-0.1.1.apk`
+* Package `com.ridebokking.test`, version 0.1.1 (build 2), 60,815,767 bytes
+* SHA-256 `5b90e9d3bb2b5734cb333e1617d702b5a6babdf3f75c931a35242fd73dfd572e` (matches the cloud build's `SHA256.txt`)
+* Signing certificate SHA-256 `FD:F1:43:12:F4:77:CD:7A:3C:FA:B8:39:AD:1D:04:5F:8E:7C:57:07:69:C7:7C:78:9F:99:D0:33:7A:8D:E3:4B` (section 8)
 
 Earlier builds stay in their own folders under `builds\testing`.
 
-On a real phone: Profile → Server address → `http://<PC address>:8080` (the PC is on the same Wi-Fi).
+### Install on a phone
+
+1. Copy the APK to the phone (USB, or Google Drive / email to yourself) and tap it.
+2. If asked, allow *Install unknown apps* for the app you opened it from (Files, Drive or Chrome). Keep Play Protect on;
+   if it warns about an unknown developer, choose *More details → Install anyway*.
+3. **Only once:** if an older RideBokking Test from before 12-Dec-2026 is installed (builds up to `68033a3`, signed with throwaway keys),
+   uninstall it first. From 0.1.0 build 1 signed with the fixed key (`fe0536d`) onwards, every new APK installs over the old one.
+4. Open the app → Profile → Server address → `http://<PC address>:8080` (phone on the same Wi-Fi as the PC; the emulator uses `http://10.0.2.2:8080`).
 
 ## 8. App updates
 
-* **Version**: `version:` in `mobile-app/pubspec.yaml` (for example `0.2.0+2`) and the same in `lib/core/app_update.dart`
+* **Version**: `version:` in `mobile-app/pubspec.yaml` (for example `0.2.0+3`) and the same in `lib/core/app_update.dart`
   (a test fails if they differ). The build number must go up with every release.
 * **Publish a release** (admin portal → System Configuration, Super Admin only, reason required):
   `app.latest_version`, `app.latest_build`, `app.release_notes`, `app.apk_url` (must start with `https://`; `http://` is accepted in testing only),
@@ -132,17 +139,35 @@ On a real phone: Profile → Server address → `http://<PC address>:8080` (the 
   *Download* opens the link in the browser; Android then asks the user to confirm the install. *Later* hides it until the next build.
   Profile → *Version* checks again at any time. The app never installs anything by itself.
 * **Data and sign-in are kept** because the update installs over the old app: same package name and same signing key.
-* **Signing key – needs your decision.** Today each cloud build signs with a new throwaway debug key, so two APKs from different builds have
-  different signatures and Android will refuse to install one over the other (checked: builds `50a353f` and `202e44f` have different certificates).
-  The build is ready to use a fixed testing key from four GitHub secrets (`RB_KEYSTORE_BASE64`, `RB_KEYSTORE_PASSWORD`, `RB_KEY_ALIAS`, `RB_KEY_PASSWORD`).
-  Once that key exists, the next APK must be installed fresh one last time; every APK after that updates in place.
+
+### Fixed testing signing key (created 12-Dec-2026)
+
+* One key, only for `com.ridebokking.test`: RSA 4096, valid until 4-Dec-2056, owner `CN=RideBokking Testing APK, OU=Testing, O=RideBokking, C=IN`, alias `ridebokking-testing`.
+* Certificate fingerprints (public, safe to share):
+  * SHA-256 `FD:F1:43:12:F4:77:CD:7A:3C:FA:B8:39:AD:1D:04:5F:8E:7C:57:07:69:C7:7C:78:9F:99:D0:33:7A:8D:E3:4B`
+  * SHA-1 `05:36:9B:6A:61:88:79:D2:4B:FD:58:33:52:FB:9E:79:26:D7:80:C6`
+* Where it is: `%USERPROFILE%\.ridebokking-signing\ridebokking-testing.jks` (folder open to your Windows user only) and the GitHub secrets
+  `RB_KEYSTORE_BASE64`, `RB_KEYSTORE_PASSWORD`, `RB_KEY_ALIAS`, `RB_KEY_PASSWORD`. The password is random, was never shown or logged,
+  and is kept next to the key in `password.dpapi`, encrypted so only your Windows account on this PC can read it.
+* Every cloud build signs with it; a build without the secrets still works but warns that its APK cannot update others.
+  `scripts\create-testing-signing-key.ps1` made it and refuses to run again while the key exists.
+* Checked: builds `fe0536d` (0.1.0, build 1) and `1362d26` (0.1.1, build 2) have the same certificate. On the Android 16 emulator,
+  build 1 was installed, signed in as a test customer, language set to Hindi and accent colour to orange, then build 2 was installed
+  over it with no uninstall: the first install time stayed the same, the app opened still signed in, with the same trips, Hindi and orange.
+* **Back it up** (if this PC or the key is lost, testers must uninstall once and a new key must be made):
+  1. Copy the whole `%USERPROFILE%\.ridebokking-signing` folder to an encrypted USB drive or a password-protected archive kept offline.
+  2. Write down the keystore password in your password manager. To see it once, in PowerShell on this PC:
+     `$p = Get-Content "$env:USERPROFILE\.ridebokking-signing\password.dpapi" | ConvertTo-SecureString; [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($p))`
+     (`password.dpapi` alone cannot be opened on another PC or Windows account, so the written password is needed with the copy.)
+  3. Never put the key or password in the project, in chat, or in email. `*.jks`, `*.keystore`, `*.p12` and `*.dpapi` are ignored by git.
+* **Production is separate.** The Live app will have its own package name and its own key, made and stored separately (for Google Play,
+  with Play App Signing). This testing key must never sign a Live APK, and the Live key must never be added to these testing secrets.
 
 ## 9. Status
 
-Done and tested: everything in sections 2–6 and 8 except the items below.
+Done and tested: everything in sections 2–8 except the items below.
 
 Remaining:
-* Fixed signing key for in-place updates (needs your approval to create it and add the secrets).
 * Website from a phone over Wi-Fi (needs the backend change in section 6, on your approval).
 * Real maps search by place name: the map uses free OpenStreetMap tiles with tap-to-pick and "Use my location"; typing an address needs a
   geocoding service (some are paid), so it is not added.

@@ -95,3 +95,8 @@ Simple English. Newest entries at the bottom of each day.
 - In-app update notice driven by Super Admin settings (`app.latest_version`, `app.latest_build`, `app.release_notes`, `app.apk_url`, `app.apk_sha256`).
 - Cloud build can sign with a fixed testing key from GitHub secrets (not set up yet).
 - New end-to-end script `tests/e2e/platform-e2e.mjs` (79 checks) and guide `docs/20_Platform_Setup_And_Delivery_Guide.md`.
+
+### Fixed testing signing key (12-Dec-2026)
+- One permanent testing key for `com.ridebokking.test` (RSA 4096, to 2056), kept outside the project and in GitHub secrets; password never shown.
+- Cloud builds now sign with it; app version 0.1.1 (build 2).
+- Checked: two builds have the same certificate, and build 2 installed over build 1 on the emulator keeping sign-in, trips and settings.
