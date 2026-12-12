@@ -1,0 +1,26 @@
+# TESTING ONLY. Runs the backend with a separate PostgreSQL and Redis on one machine.
+# Needs Docker (not installed on the development PC). Usage: docker compose -f infrastructure/docker-compose.testing.yml up
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ridebokking_testing
+      POSTGRES_USER: ridebokking
+      POSTGRES_PASSWORD: ${RB_TEST_DB_PASSWORD:?set RB_TEST_DB_PASSWORD}
+    volumes: [ "pgdata:/var/lib/postgresql/data" ]
+  redis:
+    image: redis:7
+  backend:
+    build: { context: .., dockerfile: infrastructure/Dockerfile.backend }
+    environment:
+      SPRING_PROFILES_ACTIVE: testing
+      RB_DB_EMBEDDED: "false"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ridebokking_testing
+      SPRING_DATASOURCE_USERNAME: ridebokking
+      SPRING_DATASOURCE_PASSWORD: ${RB_TEST_DB_PASSWORD}
+      RB_JWT_SECRET: ${RB_JWT_SECRET:?set a 64+ character RB_JWT_SECRET}
+      RB_PAYMENT_PROVIDER: SANDBOX_SIMULATOR
+    ports: [ "8080:8080" ]
+    depends_on: [ db, redis ]
+volumes:
+  pgdata: {}

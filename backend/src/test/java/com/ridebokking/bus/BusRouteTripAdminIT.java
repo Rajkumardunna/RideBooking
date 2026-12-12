@@ -1,0 +1,90 @@
+package com.ridebokking.bus;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.ridebokking.bus.domain.BusRoute;
+import com.ridebokking.bus.domain.BusTrip;
+import com.ridebokking.testdata.TestAccounts;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** Admin route overview, cross-trip resale list, operator route on/off and trip editing. */
+class BusRouteTripAdminIT extends BusItSupport {
+
+    @Test
+    void adminRouteListIsRoleAndCityScoped() throws Exception {
+        String sa = login(TestAccounts.SUPER_ADMIN);
+        List<Object> all = read(get("/api/admin/bus/routes", sa).andExpect(status().isOk()), "$[*].route.id");
+        assertThat(all).isNotEmpty();
+        get("/api/admin/bus/routes", sa).andExpect(jsonPath("$[0].stops").isArray()).andExpect(jsonPath("$[0].operatorName").isNotEmpty());
+
+        // City Admin (Hyderabad) sees only routes touching Hyderabad
+        Long hyd = cities.findByCodeIgnoreCase("HYD").orElseThrow().getId();
+        String ca = login(TestAccounts.CITY_ADMIN_HYD);
+        List<Number> from = read(get("/api/admin/bus/routes", ca).andExpect(status().isOk()), "$[*].route.fromCityId");
+        List<Number> to = read(get("/api/admin/bus/routes", ca), "$[*].route.toCityId");
+        for (int i = 0; i < from.size(); i++) {
+            assertThat(from.get(i).longValue() == hyd || to.get(i).longValue() == hyd).isTrue();
+        }
+
+        // Support Admin and customers may not use it
+        get("/api/admin/bus/routes", login(TestAccounts.SUPPORT_ADMIN)).andExpect(status().isForbidden());
+        get("/api/admin/bus/routes", login(TestAccounts.CUSTOMER_MALE)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminResaleListWorksWithoutTripId() throws Exception {
+        String sa = login(TestAccounts.SUPER_ADMIN);
+        get("/api/admin/bus/resale", sa).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+        get("/api/admin/bus/resale?status=ACTIVE", sa).andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void operatorEditsTripFareAndTimeOnlyWhileNoSeatIsTaken() throws Exception {
+        String owner = login(TestAccounts.OPERATOR_OWNER);
+        BusTrip t = newTrip(80);
+        Instant newDep = Instant.now().plus(Duration.ofHours(90));
+
+        putJson("/api/operator/trips/" + t.getId(), owner, Map.of("baseFare", 1200, "departureAt", newDep.toString(), "reason", "IT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.baseFare").value(1200.0));
+
+        // another operator cannot touch it
+        putJson("/api/operator/trips/" + t.getId(), login(TestAccounts.OPERATOR2_OWNER), Map.of("baseFare", 1))
+                .andExpect(status().isNotFound());
+        // boarding staff cannot edit trips
+        putJson("/api/operator/trips/" + t.getId(), login(TestAccounts.OPERATOR_BOARDING), Map.of("baseFare", 900))
+                .andExpect(status().isForbidden());
+
+        // once a seat is booked, the time cannot move, but the fare for new bookings can change
+        String cust = login(TestAccounts.CUSTOMER_MALE);
+        bookAndPay(cust, t.getId(), pax("U5", "Ravi", 30, "MALE"));
+        putJson("/api/operator/trips/" + t.getId(), owner, Map.of("departureAt", newDep.plus(Duration.ofHours(2)).toString()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TRIP_HAS_BOOKINGS"));
+        putJson("/api/operator/trips/" + t.getId(), owner, Map.of("baseFare", 1300)).andExpect(status().isOk());
+    }
+
+    @Test
+    void routeTurnedOffBlocksNewTripsButKeepsScheduledOnes() throws Exception {
+        String owner = login(TestAccounts.OPERATOR_OWNER);
+        BusTrip existing = newTrip(100);
+        BusRoute route = hydVja();
+        try {
+            putJson("/api/operator/routes/" + route.getId() + "/active", owner, Map.of("active", false, "reason", "IT"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+            postJson("/api/operator/trips", owner, Map.of("routeId", route.getId(), "busId", existing.getBusId(),
+                    "departureAt", Instant.now().plus(Duration.ofHours(200)).toString(), "baseFare", new BigDecimal("900")))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("ROUTE_INACTIVE"));
+            // the trip that was already scheduled is untouched
+            get("/api/bus/trips/" + existing.getId() + "/seats", login(TestAccounts.CUSTOMER_MALE)).andExpect(status().isOk());
+        } finally {
+            putJson("/api/operator/routes/" + route.getId() + "/active", owner, Map.of("active", true, "reason", "IT restore"))
+                    .andExpect(status().isOk());
+        }
+    }
+}

@@ -1,0 +1,182 @@
+/// Data shapes returned by the backend. Parsing is tolerant: unknown fields are ignored,
+/// missing optional fields become null.
+library;
+
+double toDouble(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
+int toInt(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+String? str(Object? v) => v?.toString();
+DateTime? toDate(Object? v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+
+class UserView {
+  UserView({
+    required this.id,
+    required this.phone,
+    required this.fullName,
+    this.email,
+    this.gender,
+    this.dateOfBirth,
+    this.roles = const {},
+    this.preferredLanguage = 'en',
+    this.themeMode = 'SYSTEM',
+    this.accentColor,
+    this.referralCode,
+    this.testAccount = false,
+  });
+
+  final int id;
+  final String phone;
+  final String fullName;
+  final String? email;
+  final String? gender;
+  final String? dateOfBirth;
+  final Set<String> roles;
+  final String preferredLanguage;
+  final String themeMode;
+  final String? accentColor;
+  final String? referralCode;
+  final bool testAccount;
+
+  bool get isDriver => roles.contains('DRIVER');
+  bool get isOperator => roles.contains('OPERATOR');
+
+  factory UserView.fromJson(Map<String, dynamic> j) => UserView(
+        id: toInt(j['id']),
+        phone: '${j['phone'] ?? ''}',
+        fullName: '${j['fullName'] ?? ''}',
+        email: str(j['email']),
+        gender: str(j['gender']),
+        dateOfBirth: str(j['dateOfBirth']),
+        roles: ((j['roles'] as List?) ?? const []).map((e) => '$e').toSet(),
+        preferredLanguage: '${j['preferredLanguage'] ?? 'en'}',
+        themeMode: '${j['themeMode'] ?? 'SYSTEM'}',
+        accentColor: str(j['accentColor']),
+        referralCode: str(j['referralCode']),
+        testAccount: j['testAccount'] == true,
+      );
+}
+
+/// Public app settings (/api/public/app-config). Defaults are safe if the call fails.
+class AppConfig {
+  AppConfig({
+    required this.introEnabled,
+    required this.defaultLanguage,
+    required this.emergencyNumber,
+    required this.supportPhone,
+    required this.paymentMethods,
+    required this.sandboxPayments,
+    required this.developerCredit,
+    required this.languages,
+  });
+
+  final bool introEnabled;
+  final String defaultLanguage;
+  final String emergencyNumber;
+  final String? supportPhone;
+  final List<String> paymentMethods;
+  final bool sandboxPayments;
+  final String developerCredit;
+  final List<String> languages;
+
+  factory AppConfig.fallback() => AppConfig(
+        introEnabled: true,
+        defaultLanguage: 'en',
+        emergencyNumber: '112',
+        supportPhone: null,
+        paymentMethods: const ['UPI', 'DEBIT_CARD', 'CREDIT_CARD', 'NET_BANKING', 'CASH'],
+        sandboxPayments: true,
+        developerCredit: 'Developed by Rajkumardunna',
+        languages: const ['en', 'te', 'hi'],
+      );
+
+  /// Accepts both flat and nested shapes, because the endpoint is owned by another module.
+  factory AppConfig.fromJson(Map<String, dynamic> j) {
+    final fb = AppConfig.fallback();
+    Object? pick(List<String> path) {
+      Object? cur = j;
+      for (final p in path) {
+        if (cur is Map && cur.containsKey(p)) {
+          cur = cur[p];
+        } else {
+          return null;
+        }
+      }
+      return cur;
+    }
+
+    final intro = pick(['everlastingLoveIntro', 'enabled']) ?? pick(['introEnabled']) ?? pick(['intro', 'enabled']);
+    final lang = pick(['defaultLanguage']) ?? pick(['languages', 'default']);
+    final langs = pick(['languages']);
+    final pm = pick(['paymentMethods']) ?? pick(['payment', 'methods']);
+    final sb = pick(['paymentSandbox']) ?? pick(['sandboxPayments']);
+    final em = pick(['emergencyNumber']) ?? pick(['safety', 'emergencyNumber']) ?? pick(['support', 'emergencyNumber']);
+    final sp = pick(['supportPhone']) ?? pick(['support', 'phone']);
+    final dc = pick(['developerCredit']);
+    List<String> langCodes() {
+      final raw = langs is Map ? (langs['enabled'] ?? langs['list']) : langs;
+      if (raw is List) {
+        return raw.map((e) => e is Map ? '${e['code']}' : '$e').where((e) => e.isNotEmpty).toList();
+      }
+      return fb.languages;
+    }
+
+    return AppConfig(
+      introEnabled: intro is bool ? intro : fb.introEnabled,
+      defaultLanguage: lang is String ? lang : fb.defaultLanguage,
+      emergencyNumber: em is String && em.isNotEmpty ? em : fb.emergencyNumber,
+      supportPhone: sp is String && sp.isNotEmpty ? sp : null,
+      paymentMethods: pm is List ? pm.map((e) => '$e').toList() : fb.paymentMethods,
+      sandboxPayments: sb is bool ? sb : fb.sandboxPayments,
+      developerCredit: dc is String ? dc : fb.developerCredit,
+      languages: langCodes(),
+    );
+  }
+}
+
+class Payment {
+  Payment({required this.ref, required this.amount, required this.status, required this.method, this.purpose, this.provider});
+  final String ref;
+  final double amount;
+  final String status;
+  final String method;
+  final String? purpose;
+  final String? provider;
+
+  factory Payment.fromJson(Map<String, dynamic> j) => Payment(
+        ref: '${j['paymentRef'] ?? ''}',
+        amount: toDouble(j['amount']),
+        status: '${j['status'] ?? ''}',
+        method: '${j['method'] ?? ''}',
+        purpose: str(j['purpose']),
+        provider: str(j['provider']),
+      );
+}
+
+class AppNotification {
+  AppNotification({required this.id, required this.title, required this.body, required this.createdAt, required this.read});
+  final int id;
+  final String title;
+  final String body;
+  final DateTime? createdAt;
+  final bool read;
+
+  factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
+        id: toInt(j['id']),
+        title: '${j['title'] ?? ''}',
+        body: '${j['body'] ?? ''}',
+        createdAt: toDate(j['createdAt']),
+        read: j['readAt'] != null,
+      );
+}
+
+class City {
+  City(this.id, this.name, this.state, this.code, this.lat, this.lng);
+  final int id;
+  final String name;
+  final String state;
+  final String code;
+  final double lat;
+  final double lng;
+
+  factory City.fromJson(Map<String, dynamic> j) =>
+      City(toInt(j['id']), '${j['name']}', '${j['state'] ?? ''}', '${j['code'] ?? ''}', toDouble(j['latitude']), toDouble(j['longitude']));
+}

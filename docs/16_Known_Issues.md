@@ -1,0 +1,37 @@
+# 16 – Known Issues and Blocked Items
+
+Simple English. Last updated: 11-Dec-2026. Each item says why and what is needed.
+
+## A. Blocked – waiting for an outside account, approval or decision
+
+| # | Item | Why blocked | Needed |
+|---|---|---|---|
+| B1 | Real online payments | No payment gateway merchant account/keys | Gateway approval (e.g. Razorpay KYC), keys, then add the gateway class (see doc 11) |
+| B2 | Real SMS (OTP, alerts) | No SMS provider account | SMS provider + DLT registration (India) + sender ID/templates |
+| B3 | Real email | No SMTP/email service | Email service account and domain |
+| B4 | Push notifications | No Firebase project | Firebase project + `google-services.json` + server key |
+| B5 | Travel insurance | No authorised insurance partner | Partner contract and API. Until then insurance is never sold or shown as covered. |
+| B6 | iOS app build | Needs a Mac with Xcode and an Apple Developer account | Mac + account |
+| B7 | Maps routing (road distance, real ETA) | No maps provider key | Google Maps / Mapbox / OSRM server. Until then: straight-line distance × road factor (setting `maps.road_factor`). Map tiles use OpenStreetMap. |
+| B8 | Production hosting | No AWS account set up | AWS account + steps in doc 14 |
+| B9 | Legal/operational checks | Business decisions | Transport rules for carpooling/local rides, operator agreements, privacy policy, terms, GST |
+| B10 | FriendlyRide monetisation | Spec: free during launch | Separate decision + legal review |
+| B11 | Wallet | Spec: disabled until properly built and approved | Decision + build |
+| B12 | Birthday discount | Spec: off at launch | Admin switches on when business is ready |
+
+## B. Known limitations of the PC/tools
+
+| # | Item | Detail |
+|---|---|---|
+| T1 | Git not installed | GitHub and mirrors are blocked. Flutter uses a small read-only helper (`D:\DevTools\gitshim`). Install real Git for Windows when possible. |
+| T2 | Embedded PostgreSQL | Creating a new database cluster fails under `C:\Users` and sometimes on `D:`. Fixed by copying a known-good cluster (`D:\DevTools\pgdata\template`). |
+| T3 | Redis | Not installed. Rate limits and settings cache are in memory (fine for one server). |
+| T4 | Docker | Not installed. Docker files are ready in `infrastructure/` but not tested. |
+| T5 | Slow machine | Backend test start-up takes about 2–3 minutes. |
+| T6 | Project moved to a new PC (12-Dec-2026) | Now at `D:\Claude_Projects\RideBokking`. Old logs still show the previous PC folder path. |
+| T7 | Windows Smart App Control (new PC) | It is ON and blocks unsigned Windows programs: Flutter's `dart.exe` and PostgreSQL (`initdb.exe`). It is kept ON on purpose. Builds and backend tests run in **WSL Ubuntu** instead (`scripts/wsl/*.sh`). Installing WSL needs the PC owner (administrator). |
+
+## C. Functional gaps (to be updated as work finishes)
+
+See `Development_Recovery_Report.md` and `03_Feature_Implementation_Report.md` for the current
+status of every feature. Anything marked PARTIAL, IMPLEMENTED or PENDING there is not finished or not tested.

@@ -1,0 +1,131 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:ridebokking/app.dart';
+import 'package:ridebokking/core/intro_policy.dart';
+import 'package:ridebokking/core/l10n.dart';
+import 'package:ridebokking/features/auth/login_screen.dart';
+import 'package:ridebokking/features/bus/bus_booking_screens.dart';
+import 'package:ridebokking/features/intro/intro_screen.dart';
+
+import 'helpers.dart';
+
+class _Probe extends StatelessWidget {
+  const _Probe();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Column(children: [
+          Text(context.tr('nav_home'), key: const Key('probe_text')),
+          Text(Theme.of(context).brightness.name, key: const Key('probe_brightness')),
+        ]),
+      );
+}
+
+void main() {
+  testWidgets('login: empty and wrong phone show validation messages', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'});
+    await tester.pumpWidget(wrap(s, const LoginScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('login_submit')));
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pump();
+    expect(find.text('Enter a valid 10-digit mobile number'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('login_phone')), '5000000020');
+    await tester.enterText(find.byKey(const Key('login_password')), 'short');
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pump();
+    expect(find.text('Enter a valid 10-digit mobile number'), findsOneWidget);
+    expect(find.text('Use 8 to 72 characters'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('login_phone')), '9000000020');
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pump();
+    expect(find.text('Enter a valid 10-digit mobile number'), findsNothing);
+  });
+
+  testWidgets('language switch changes text (English → Telugu → Hindi)', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'});
+    await tester.pumpWidget(wrap(s, const _Probe()));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+
+    await s.setLanguage('te');
+    await tester.pumpAndSettle();
+    expect(find.text('హోమ్'), findsOneWidget);
+
+    await s.setLanguage('hi');
+    await tester.pumpAndSettle();
+    expect(find.text('होम'), findsOneWidget);
+    expect(s.prefs.language, 'hi');
+  });
+
+  testWidgets('theme switch: light → dark', (tester) async {
+    final s = await makeState(prefs: {'language': 'en', 'themeMode': 'LIGHT'});
+    await tester.pumpWidget(wrap(s, const _Probe()));
+    await tester.pumpAndSettle();
+    expect(find.text('light'), findsOneWidget);
+    await s.setTheme('DARK');
+    await tester.pumpAndSettle();
+    expect(find.text('dark'), findsOneWidget);
+    expect(s.prefs.themeMode, 'DARK');
+  });
+
+  testWidgets('seat map: free seat selectable, booked seat refused', (tester) async {
+    final seats = [
+      {'seatNumber': 'A1', 'deck': 'LOWER', 'row': 0, 'col': 0, 'seatType': 'SEATER', 'position': 'WINDOW', 'ladiesOnly': false, 'status': 'AVAILABLE', 'lockedByMe': false, 'price': 600},
+      {'seatNumber': 'A2', 'deck': 'LOWER', 'row': 0, 'col': 1, 'seatType': 'SEATER', 'position': 'AISLE', 'ladiesOnly': false, 'status': 'BOOKED', 'lockedByMe': false, 'price': 600, 'bookedGender': 'FEMALE'},
+      {'seatNumber': 'B1', 'deck': 'LOWER', 'row': 1, 'col': 0, 'seatType': 'SEATER', 'position': 'WINDOW', 'ladiesOnly': true, 'status': 'AVAILABLE', 'lockedByMe': false, 'price': 650},
+    ];
+    final s = await makeState(
+        prefs: {'language': 'en'},
+        client: fakeServer((r) async => r.url.path == '/api/bus/trips/7/seats' ? http.Response(jsonEncode(seats), 200) : null));
+    await tester.pumpWidget(wrap(s, const SeatMapScreen(tripId: 7, card: {})));
+    await tester.pumpAndSettle();
+
+    FilledButton cont() => tester.widget<FilledButton>(find.byKey(const Key('seat_continue')));
+    expect(cont().onPressed, isNull);
+
+    await tester.tap(find.byKey(const Key('seat_A1')));
+    await tester.pump();
+    expect(cont().onPressed, isNotNull);
+    expect(find.text('₹600'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('seat_A2')));
+    await tester.pump();
+    expect(find.text('This seat is not available'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('seat_B1')));
+    await tester.pump();
+    expect(find.text('₹1,250'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('seat_A1')));
+    await tester.tap(find.byKey(const Key('seat_B1')));
+    await tester.pump();
+    expect(cont().onPressed, isNull);
+  });
+
+  testWidgets('EverlastingLove intro shows once per day', (tester) async {
+    final s = await makeState(prefs: {'language': 'en', 'introLastShown': '2000-01-01'});
+    await tester.pumpWidget(wrap(s, const RootGate()));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.byType(IntroScreen), findsOneWidget);
+    expect(find.text('EverlastingLove'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.byType(IntroScreen), findsNothing);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(s.prefs.introLastShown, IntroPolicy.dayKey(DateTime.now()));
+
+    // Same day, app opened again: no intro.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(wrap(s, const RootGate()));
+    await tester.pumpAndSettle();
+    expect(find.byType(IntroScreen), findsNothing);
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+}

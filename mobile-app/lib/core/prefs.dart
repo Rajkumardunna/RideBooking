@@ -1,0 +1,55 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Small key/value settings kept on the phone (not secret).
+/// Tokens are NOT stored here; they go to secure storage (see token_store.dart).
+class Prefs {
+  Prefs(this._p);
+  final SharedPreferences _p;
+
+  static Future<Prefs> load() async => Prefs(await SharedPreferences.getInstance());
+
+  /// Testing build: the Android emulator reaches the PC at 10.0.2.2.
+  static const defaultServer = 'http://10.0.2.2:8080';
+
+  String get serverUrl => _p.getString('serverUrl') ?? defaultServer;
+  Future<void> setServerUrl(String v) => _p.setString('serverUrl', v.trim().replaceAll(RegExp(r'/+$'), ''));
+
+  String get themeMode => _p.getString('themeMode') ?? 'SYSTEM';
+  Future<void> setThemeMode(String v) => _p.setString('themeMode', v);
+
+  String get accent => _p.getString('accent') ?? 'TEAL';
+  Future<void> setAccent(String v) => _p.setString('accent', v);
+
+  String? get language => _p.getString('language');
+  Future<void> setLanguage(String v) => _p.setString('language', v);
+
+  /// Date (yyyy-MM-dd) when the EverlastingLove intro was last shown.
+  String? get introLastShown => _p.getString('introLastShown');
+  Future<void> setIntroLastShown(String v) => _p.setString('introLastShown', v);
+
+  bool get driverMode => _p.getBool('driverMode') ?? false;
+  Future<void> setDriverMode(bool v) => _p.setBool('driverMode', v);
+
+  String get deviceId {
+    var id = _p.getString('deviceId');
+    if (id == null) {
+      id = 'dev-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}';
+      _p.setString('deviceId', id);
+    }
+    return id;
+  }
+
+  List<Map<String, dynamic>> getJsonList(String key) {
+    final raw = _p.getString(key);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> setJsonList(String key, List<Map<String, dynamic>> v) => _p.setString(key, jsonEncode(v));
+}

@@ -1,0 +1,189 @@
+# 10 – Admin Dashboard Guide
+
+Simple English. For Super Admin, City Admin and Support Admin.
+
+## 1. Open the dashboard
+
+1. Start the backend (see `README.md`).
+2. In a command window: `cd admin-web`, then `npm install` (first time only), then `npm run dev`.
+3. Open **http://localhost:5173** in Chrome or Edge.
+4. Sign in with your mobile number and password.
+
+The yellow **TESTING** badge means: test data, sandbox payments (no real money), and
+SMS/push/email are only written to the server log.
+
+Test accounts (testing only, password `Test@12345`):
+Super Admin `9000000001`, City Admin (Hyderabad) `9000000002`, Support Admin `9000000003`.
+
+## 2. Who sees what
+
+The menu shows only the pages your role may use. The server checks again, so hiding is
+not the only protection.
+
+| Area | Super Admin | City Admin | Support Admin |
+|---|---|---|---|
+| Dashboard, Reports | Yes | Yes (own cities) | Dashboard only |
+| Customers, Drivers, Vehicles | Yes | Yes (own cities) | Yes (Support: suspend / restrict only) |
+| Bus Operators | Yes | – | Yes (view) |
+| Cities, Service Areas, Pricing | Yes | Yes (own cities) | – |
+| Routes | Yes | Yes | Yes |
+| Bookings & Rides | Yes | Yes (own cities) | Yes |
+| SOS & Safety, Support Tickets, Chatbot | Yes | – | Yes (chatbot view only) |
+| Payments & Refunds | Yes (refund) | – | Yes (view) |
+| Settlements | Yes (run / update) | View (own cities) | – |
+| Offers, Insurance | Yes | – | – |
+| Languages | Yes | City default language only | – |
+| Subscriptions, Bonuses | Yes | View; bonus plans for own cities | – |
+| Notifications, Audit Logs | Yes | – | Yes |
+| Roles & Permissions | Yes | – | – |
+| System Configuration | Yes (change) | View | View |
+
+## 3. The reason box
+
+Every sensitive change (suspend a user, change a setting, refund, change roles, edit a city)
+asks for a **reason**. The reason, your name, the old value, the new value and the time are
+saved in **Audit Logs**. You cannot save without a reason.
+
+## 4. Pages
+
+### Dashboard
+Numbers for users, bookings, rides, revenue, refunds, open SOS and open tickets, and a chart
+of today's payments.
+
+### Customers
+Search by name or mobile, filter by status. **Suspend** logs the person out on all devices at
+once. Their confirmed bookings are not cancelled. **Reactivate** lets them log in again.
+Accounts marked *test account* exist only in the testing database.
+
+### Roles & Permissions (Super Admin)
+Click **Edit roles** to give or remove Super Admin, City Admin or Support Admin.
+A City Admin must have at least one city. Driver and Operator roles cannot be given here:
+they come from the driver approval and operator approval screens.
+
+### Cities
+Add a city (Super Admin) or edit it. Switches: city active, BookTheBus on, FriendlyRide on,
+LocalRide on, default language. **Turning a service off stops new bookings only.**
+Confirmed trips are not cancelled.
+
+### Service Areas
+LocalRide works only when both pickup and drop are inside an active area. An area is a
+circle: a centre point and a radius in kilometres.
+
+### Payments & Refunds
+Three tabs: *Payments*, *Refunds*, *Daily reconciliation*. Filter by status and purpose. **Details** shows the provider references and refunds.
+Super Admin can **Refund** part or all of a payment. The form does not allow more than the
+amount left to refund. *Daily reconciliation* shows totals for a day (India time) and payments
+that have been waiting for more than 30 minutes (check these with the payment provider).
+
+### Refunds tab
+All refunds. Online refunds complete through the provider. Cash refunds stay *PENDING*; after
+the money is really paid back, Super Admin clicks **Mark paid**.
+
+### Notifications
+*Templates*: the message text per code, channel (in-app, push, SMS, email) and language.
+Placeholders like `{bookingRef}` are filled automatically. *Delivery log*: every message and
+its status. In testing, the provider shows **LOG_TEST (not really sent)**.
+
+### Audit Logs
+Filter by record type (USER, SETTING, PAYMENT, CITY …) and id.
+
+### System Configuration
+All business settings (payment timeout, enabled payment methods, intro screen, map factors,
+and settings added by each module). Only Super Admin can change them. The value is checked
+by type (number, true/false) before saving.
+
+### Theme
+Top bar: choose System / Light / Dark and an accent colour (Teal, Indigo, Coral, Amber, Emerald).
+The choice is saved in this browser.
+
+## 5. "Not available yet"
+
+If a page or panel says **"Not available yet"**, the server does not offer that feature yet.
+The dashboard never pretends: it shows that message instead of empty or invented data.
+
+## 6. Module sections
+
+### Drivers
+*Drivers* tab: filter by status (DRAFT, PENDING, MORE_INFO, APPROVED, REJECTED, SUSPENDED); **Open** a
+driver to see name, phone, city, subscription and missing documents.
+1. Review each document (**Open file** shows it; only JPG/PNG/PDF are stored): APPROVE, REJECT or
+   MORE_INFO. Reject and More info need a reason the driver sees.
+2. **Decide driver**: APPROVE works only when identity + driving licence are approved; it gives the
+   DRIVER role. Reject / more info removes it.
+3. **Suspend / Reinstate**, **Restrictions** (block only LocalRide or only FriendlyRide), and
+   **Ledger adjustment** (Super Admin, plus or minus ₹) – all need a reason.
+4. *Earnings* tab: totals and ledger for a day, week or month.
+*Documents waiting* tab: every submitted document, oldest first. Test: driver 9000000034 is PENDING.
+
+### Vehicles
+Each vehicle is approved on its own (APPROVE / REJECT / MORE_INFO / SUSPEND) after its RC and
+insurance (and permit / fitness where needed) are approved. A driver cannot go online until the
+active vehicle is approved.
+
+### Subscriptions
+Plans per vehicle type (price, days, trial days) – Super Admin adds/edits with a reason.
+**Grant days** gives FREE_ACCESS / CUSTOM / TRIAL days to a driver; **Cancel** ends a subscription.
+Paid renewal works only with a payment provider (sandbox in testing).
+
+### Bonuses
+Bonus plans: ride target, amount, minimum rating, dates, vehicle type, city. **Drivers → Count rides
+now** evaluates the plan; Super Admin approves or rejects each ELIGIBLE driver. Approved bonuses are
+paid with the next driver settlement.
+
+### Settlements
+*Driver settlements*: **Run settlement now** (DAILY / WEEKLY / MONTHLY); move each PENDING →
+PROCESSING → COMPLETED (bank reference) or FAILED (reason; entries go to the next run).
+*Bus operator settlements*: create one for an operator and a finished period, then update status.
+The bank transfer is manual – automatic payout is **BLOCKED** (no payout provider).
+
+### Pricing
+*LocalRide fares* per city and vehicle: base, per km, per minute, minimum, booking fee, peak hours and
+multiplier, night window and multiplier, waiting charge, discount, cancellation fee and free window,
+driver penalty. *Bus price rules*: platform rules (Super Admin) and all operators' rules.
+*Bus cancellation tiers*: platform refund tiers (used when an operator has none).
+
+### Bookings & Rides
+*Bus bookings*: filter by status, operator, reference. **Cancel with override** (Super / Support Admin)
+refunds any 0–100% for chosen passengers, with a reason. **Cancel whole trip** (Super / City Admin)
+refunds every passenger 100%. *LocalRide rides*: status, fare, payment, offers sent to drivers, route
+points; **Cancel ride**. *FriendlyRide trips*: seats, seat requests and price negotiation; **Cancel
+trip**. *Ticket resale*: listings for a trip id.
+
+### Bus Operators
+Approve / reject new operators; suspend or re-approve (reason required). **Staff** lists the operator's
+staff. *Corporate accounts* tab: companies with discount %, billing email, members.
+
+### Offers
+Promo codes: type, PERCENT or FLAT discount, maximum discount, minimum amount and passengers,
+operator, dates, total and per-customer limits, cashback (points). Test codes: FIRST10, FAMILY,
+KRISHNA50, CASHBACK5, FESTIVE15.
+
+### Insurance – BLOCKED
+The page shows a red **BLOCKED – insurance is not sold** banner. There is no authorised insurance
+partner and no policy API. Partners can be listed but cannot be activated.
+
+### SOS & Safety
+*SOS alerts*: open alerts first, last location (map link), trusted contacts alerted.
+**Acknowledge**, then **Resolve** with what was done. In testing, contact SMS is **not really sent**
+(LOG_TEST). *User reports*: review as REVIEWED, ACTION_TAKEN or DISMISSED with a note.
+
+### Support Tickets
+Filter by status, category, "mine". Open a ticket to read the thread, **Send reply**, **Assign to me**,
+change status (OPEN, IN_PROGRESS, RESOLVED, CLOSED) and priority (LOW … URGENT).
+
+### Chatbot
+Answers per role, topic and language with keywords. **Test the chatbot** asks a question as any role.
+Super Admin adds / edits / deletes answers (reason required).
+
+### Languages
+*Languages*: enable / order / make default (Super Admin). *Translations*: search texts, **Add / edit
+text** (saved as draft), **Publish drafts** (reason), **Export JSON**, **Import JSON** (drafts).
+*City default language*: City Admin changes it for their own cities.
+
+### Reports
+*Bus operators*: bookings, revenue, cancellations, occupancy, on-time % per operator for any dates.
+*Platform summary*: the dashboard numbers.
+
+### Routes
+Bus routes are created by operators. Admin sees the public popular routes; a full admin list of all
+routes is **not available yet** (needs a server endpoint).

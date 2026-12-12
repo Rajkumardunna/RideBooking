@@ -1,0 +1,103 @@
+import { useMemo, useState } from 'react';
+import { query } from '../lib/api';
+import { useAuth, useCan } from '../lib/auth';
+import { SUPER } from '../nav';
+import { DataTable, PageHeader, ReasonDialog, SelectField, StatusBadge, TextField, dateTime, useAsync, useToast } from '../ui/components';
+import { ApiTable } from '../ui/resource';
+
+export interface Setting { key: string; value: string; valueType: string; category: string; description?: string; updatedAt?: string; updatedBy?: number }
+
+/** Checks a setting value against its type before sending (the server checks again). */
+export function checkSettingValue(type: string, value: string): string | null {
+  const v = value.trim();
+  if (!v) return 'Value is required';
+  if (type === 'INT' && !/^-?\d+$/.test(v)) return 'Must be a whole number';
+  if (type === 'DECIMAL' && isNaN(Number(v))) return 'Must be a number';
+  if (type === 'BOOLEAN' && v !== 'true' && v !== 'false') return 'Must be true or false';
+  return null;
+}
+
+export function SettingsPage() {
+  const { api } = useAuth();
+  const canEdit = useCan(SUPER);
+  const [category, setCategory] = useState('');
+  const { data, error, loading, reload } = useAsync(() => api.get<Setting[]>('/api/admin/settings'), []);
+  const [edit, setEdit] = useState<Setting | null>(null);
+  const categories = useMemo(() => Array.from(new Set((data ?? []).map((s) => s.category))).sort(), [data]);
+  const rows = (data ?? []).filter((s) => !category || s.category === category);
+  return (
+    <>
+      <PageHeader title="System Configuration" subtitle="Business settings. Changes work at once, without a new app version. Every change needs a reason and is audited." />
+      <div className="card">
+        <div className="card-head filters">
+          <SelectField label="Category" value={category} onChange={setCategory} options={[{ value: '', label: 'All' }, ...categories.map((c) => ({ value: c, label: c }))]} />
+          {!canEdit && <span className="badge badge-warn">Read only – only Super Admin can change settings</span>}
+        </div>
+        <DataTable<Setting> rows={rows} loading={loading} error={error} onRetry={reload} caption="Settings" rowKey={(r) => r.key}
+          columns={[
+            { key: 'key', header: 'Setting', render: (s) => <><div className="mono">{s.key}</div><div className="small muted">{s.description}</div></> },
+            { key: 'category', header: 'Category', render: (s) => <span className="badge">{s.category}</span> },
+            { key: 'value', header: 'Value', render: (s) => <span className="mono">{s.value === '' ? '(empty)' : s.value}</span> },
+            { key: 'valueType', header: 'Type' },
+            { key: 'updatedAt', header: 'Updated', render: (s) => dateTime(s.updatedAt) },
+            { key: 'act', header: '', render: (s) => canEdit && <button className="btn btn-sm" onClick={() => setEdit(s)}>Change</button> },
+          ]} />
+      </div>
+      {edit && <SettingDialog setting={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
+    </>
+  );
+}
+
+export function SettingDialog({ setting, onClose, onSaved }: { setting: Setting; onClose: () => void; onSaved: () => void }) {
+  const { api } = useAuth();
+  const toast = useToast();
+  const [value, setValue] = useState(setting.value);
+  const [err, setErr] = useState<string | undefined>();
+  return (
+    <ReasonDialog title={'Change ' + setting.key} description={setting.description}
+      onCancel={onClose}
+      onConfirm={async (reason) => {
+        const problem = checkSettingValue(setting.valueType, value);
+        if (problem) { setErr(problem); throw new Error(problem); }
+        await api.put(`/api/admin/settings/${encodeURIComponent(setting.key)}`, { value: value.trim(), reason });
+        toast('Setting updated');
+        onSaved();
+      }}>
+      {setting.valueType === 'BOOLEAN'
+        ? <SelectField label="New value" value={value} onChange={setValue} options={[{ value: 'true', label: 'true (on)' }, { value: 'false', label: 'false (off)' }]} />
+        : <TextField label={'New value (' + setting.valueType + ')'} value={value} onChange={(v) => { setValue(v); setErr(undefined); }} error={err} />}
+      <div className="small muted">Old value: <span className="mono">{setting.value || '(empty)'}</span></div>
+    </ReasonDialog>
+  );
+}
+
+interface Audit { id: number; actorUserId?: number; action: string; entityType: string; entityId?: string; oldValue?: string; newValue?: string; reason?: string; ipAddress?: string; createdAt: string }
+
+export function AuditPage() {
+  const [type, setType] = useState('');
+  const [id, setId] = useState('');
+  const [f, setF] = useState({ type: '', id: '' });
+  return (
+    <>
+      <PageHeader title="Audit Logs" subtitle="Who changed what, when, with old value, new value and reason." />
+      <div className="card">
+        <form className="card-head filters" onSubmit={(e) => { e.preventDefault(); setF({ type: type.trim().toUpperCase(), id: id.trim() }); }}>
+          <TextField label="Entity type" value={type} onChange={setType} placeholder="USER, SETTING, PAYMENT…" />
+          <TextField label="Entity id" value={id} onChange={setId} />
+          <button className="btn btn-primary" type="submit">Filter</button>
+        </form>
+        <ApiTable<Audit>
+          path={(page) => '/api/admin/audit-logs' + query({ entityType: f.type, entityId: f.type ? f.id : '', page })}
+          columns={[
+            { key: 'createdAt', header: 'Time', render: (a) => dateTime(a.createdAt) },
+            { key: 'actorUserId', header: 'By user', render: (a) => a.actorUserId ?? 'system' },
+            { key: 'action', header: 'Action', render: (a) => <StatusBadge value={a.action} /> },
+            { key: 'entity', header: 'Record', render: (a) => <span className="mono">{a.entityType} {a.entityId}</span> },
+            { key: 'change', header: 'Old → New', render: (a) => <span className="mono small">{a.oldValue ?? '—'} → {a.newValue ?? '—'}</span> },
+            { key: 'reason', header: 'Reason' },
+            { key: 'ipAddress', header: 'IP' },
+          ]} />
+      </div>
+    </>
+  );
+}

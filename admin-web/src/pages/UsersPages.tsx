@@ -1,0 +1,140 @@
+import { useState } from 'react';
+import { query } from '../lib/api';
+import { useAuth, useCan } from '../lib/auth';
+import { SUPER, SUPPORT } from '../nav';
+import { Check, Modal, PageHeader, SelectField, TextArea, TextField, StatusBadge, dateTime, errorText, useAsync, useToast } from '../ui/components';
+import { ActionButton, ApiTable } from '../ui/resource';
+
+export interface AdminUser {
+  user: { id: number; phone: string; email?: string; fullName: string; gender?: string; roles: string[]; testAccount?: boolean };
+  status: string; suspensionReason?: string; createdAt: string; adminCityIds: number[];
+}
+
+/** Customers (and any user) list with suspend / reactivate. */
+export function CustomersPage({ role = 'CUSTOMER', title = 'Customers' }: { role?: string; title?: string }) {
+  const { api } = useAuth();
+  const canSuspend = useCan(SUPER, SUPPORT);
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState({ q: '', status: '' });
+  const [tick, setTick] = useState(0);
+  const { data: stats } = useAsync(() => api.get<Record<string, number>>('/api/admin/users/stats'), [tick]);
+  return (
+    <>
+      <PageHeader title={title} subtitle="Search accounts, see status, suspend or reactivate. Suspension logs the user out at once." />
+      {stats && (
+        <div className="row" style={{ marginBottom: 14 }}>
+          <span className="badge">Total {stats.total}</span>
+          <span className="badge badge-ok">Active {stats.active}</span>
+          <span className="badge badge-bad">Suspended {stats.suspended}</span>
+          <span className="badge">Deleted {stats.deleted}</span>
+        </div>
+      )}
+      <div className="card">
+        <form className="card-head filters" onSubmit={(e) => { e.preventDefault(); setSearch({ q, status }); }}>
+          <TextField label="Name or mobile" value={q} onChange={setQ} />
+          <SelectField label="Status" value={status} onChange={setStatus} options={[
+            { value: '', label: 'Any' }, { value: 'ACTIVE', label: 'Active' }, { value: 'SUSPENDED', label: 'Suspended' }, { value: 'DELETED', label: 'Deleted' }]} />
+          <button className="btn btn-primary" type="submit">Search</button>
+        </form>
+        <ApiTable<AdminUser>
+          caption={title}
+          refreshKey={tick}
+          path={(page) => '/api/admin/users' + query({ q: search.q, status: search.status, role, page })}
+          columns={[
+            { key: 'name', header: 'Name', render: (r) => <><div style={{ fontWeight: 600 }}>{r.user.fullName}</div>{r.user.testAccount && <span className="badge badge-warn">test account</span>}</> },
+            { key: 'phone', header: 'Mobile', render: (r) => r.user.phone },
+            { key: 'roles', header: 'Roles', render: (r) => <div className="row">{r.user.roles.map((x) => <span key={x} className="badge">{x.replace('_', ' ')}</span>)}</div> },
+            { key: 'status', header: 'Status', render: (r) => <><StatusBadge value={r.status} />{r.suspensionReason && <div className="small muted">{r.suspensionReason}</div>}</> },
+            { key: 'created', header: 'Joined', render: (r) => dateTime(r.createdAt) },
+            { key: 'act', header: '', render: (r) => canSuspend && r.status !== 'DELETED' && (
+              r.status === 'SUSPENDED'
+                ? <ActionButton label="Reactivate" run={(reason) => api.post(`/api/admin/users/${r.user.id}/reactivate`, { reason })} onDone={() => setTick(tick + 1)} />
+                : <ActionButton label="Suspend" danger description="The user is logged out on all devices and cannot log in until reactivated. Confirmed bookings are not cancelled."
+                    run={(reason) => api.post(`/api/admin/users/${r.user.id}/suspend`, { reason })} onDone={() => setTick(tick + 1)} />
+            ) },
+          ]}
+        />
+      </div>
+    </>
+  );
+}
+
+const ADMIN_ROLES = ['SUPER_ADMIN', 'CITY_ADMIN', 'SUPPORT_ADMIN'];
+
+/** Roles & permissions: give admin roles and City Admin cities. DRIVER/OPERATOR come from approval flows. */
+export function RolesPage() {
+  const [q, setQ] = useState('');
+  const [search, setSearch] = useState('');
+  const [tick, setTick] = useState(0);
+  const [edit, setEdit] = useState<AdminUser | null>(null);
+  return (
+    <>
+      <PageHeader title="Roles & Permissions" subtitle="Give or remove admin roles. City Admins only see their cities. Driver and Operator roles are given by their approval screens." />
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card-pad small muted">
+          <b>Super Admin</b>: everything. <b>City Admin</b>: only assigned cities (drivers, rides, service areas, local pricing).
+          <b> Support Admin</b>: customers, bookings, payments (read), refunds list, SOS, support tickets.
+        </div>
+      </div>
+      <div className="card">
+        <form className="card-head filters" onSubmit={(e) => { e.preventDefault(); setSearch(q); }}>
+          <TextField label="Name or mobile" value={q} onChange={setQ} />
+          <button className="btn btn-primary" type="submit">Search</button>
+        </form>
+        <ApiTable<AdminUser>
+          refreshKey={tick + search}
+          path={(page) => '/api/admin/users' + query({ q: search, page })}
+          columns={[
+            { key: 'name', header: 'Name', render: (r) => r.user.fullName },
+            { key: 'phone', header: 'Mobile', render: (r) => r.user.phone },
+            { key: 'roles', header: 'Roles', render: (r) => <div className="row">{r.user.roles.map((x) => <span key={x} className={'badge' + (ADMIN_ROLES.includes(x) ? ' badge-accent' : '')}>{x.replace('_', ' ')}</span>)}</div> },
+            { key: 'cities', header: 'Cities (City Admin)', render: (r) => r.adminCityIds.length ? r.adminCityIds.join(', ') : '—' },
+            { key: 'act', header: '', render: (r) => <button className="btn btn-sm" onClick={() => setEdit(r)}>Edit roles</button> },
+          ]}
+        />
+      </div>
+      {edit && <RolesDialog row={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setTick(tick + 1); }} />}
+    </>
+  );
+}
+
+function RolesDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () => void; onSaved: () => void }) {
+  const { api } = useAuth();
+  const toast = useToast();
+  const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities'), []);
+  const [roles, setRoles] = useState<string[]>(row.user.roles);
+  const [cityIds, setCityIds] = useState<number[]>(row.adminCityIds);
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState('');
+  const toggle = (r: string, on: boolean) => setRoles(on ? [...roles, r] : roles.filter((x) => x !== r));
+  const save = async () => {
+    if (reason.trim().length < 3) { setErr('Please write a reason'); return; }
+    if (roles.includes('CITY_ADMIN') && cityIds.length === 0) { setErr('City Admin needs at least one city'); return; }
+    try {
+      await api.put(`/api/admin/users/${row.user.id}/roles`, { roles, cityIds, reason: reason.trim() });
+      toast('Roles updated');
+      onSaved();
+    } catch (e) { setErr(errorText(e)); }
+  };
+  return (
+    <Modal title={'Roles – ' + row.user.fullName} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" onClick={save}>Save roles</button></>}>
+      <div className="stack">
+        {err && <div className="alert alert-bad" role="alert">{err}</div>}
+        <div className="row">
+          {ADMIN_ROLES.map((r) => <Check key={r} label={r.replace('_', ' ')} checked={roles.includes(r)} onChange={(on) => toggle(r, on)} />)}
+        </div>
+        <div className="small muted">Customer role is always kept. Driver / Operator: {['DRIVER', 'OPERATOR'].filter((r) => roles.includes(r)).join(', ') || 'none'} (changed only through approvals).</div>
+        {roles.includes('CITY_ADMIN') && (
+          <fieldset className="card card-pad" style={{ border: '1px solid var(--border)' }}>
+            <legend className="small">Cities for City Admin</legend>
+            <div className="row">
+              {(cities ?? []).map((c) => <Check key={c.id} label={c.name} checked={cityIds.includes(c.id)} onChange={(on) => setCityIds(on ? [...cityIds, c.id] : cityIds.filter((x) => x !== c.id))} />)}
+            </div>
+          </fieldset>
+        )}
+        <TextArea label="Reason (required)" value={reason} onChange={setReason} />
+      </div>
+    </Modal>
+  );
+}

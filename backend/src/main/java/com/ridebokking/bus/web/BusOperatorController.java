@@ -1,0 +1,216 @@
+package com.ridebokking.bus.web;
+
+import com.ridebokking.bus.domain.*;
+import com.ridebokking.bus.repo.BusRepositories.BookingRepository;
+import com.ridebokking.bus.repo.BusRepositories.PricingRuleRepository;
+import com.ridebokking.bus.service.*;
+import com.ridebokking.common.ApiException;
+import com.ridebokking.security.CurrentUser;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * Operator web APIs. Every call works only on the caller's own operator (operator isolation):
+ * the operator id always comes from the caller's staff record, never from the request.
+ */
+@RestController
+@RequestMapping("/api/operator")
+public class BusOperatorController {
+
+    private final OperatorAccess access;
+    private final OperatorService operators;
+    private final InventoryService inventory;
+    private final PricingService pricing;
+    private final PricingRuleRepository rules;
+    private final TripOpsService tripOps;
+    private final CancellationService cancellations;
+    private final BusBusinessService business;
+    private final BookingRepository bookingRepo;
+    private final BookingService bookings;
+
+    public BusOperatorController(OperatorAccess access, OperatorService operators, InventoryService inventory, PricingService pricing,
+                                 PricingRuleRepository rules, TripOpsService tripOps, CancellationService cancellations,
+                                 BusBusinessService business, BookingRepository bookingRepo, BookingService bookings) {
+        this.access = access;
+        this.operators = operators;
+        this.inventory = inventory;
+        this.pricing = pricing;
+        this.rules = rules;
+        this.tripOps = tripOps;
+        this.cancellations = cancellations;
+        this.business = business;
+        this.bookingRepo = bookingRepo;
+        this.bookings = bookings;
+    }
+
+    private OperatorAccess.Ctx ctx(String... roles) { return access.require(CurrentUser.id(), roles); }
+
+    @GetMapping("/me")
+    public Map<String, Object> me() {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.ANY);
+        return Map.of("operator", c.operator(), "staffRole", c.staffRole());
+    }
+
+    public record ProfileRequest(String contactPhone, String email, Boolean supportsTransfer) {}
+
+    @PutMapping("/profile")
+    public BusOperator profile(@RequestBody ProfileRequest r) {
+        return operators.updateProfile(ctx(OperatorAccess.OWNER), r.contactPhone(), r.email(), r.supportsTransfer());
+    }
+
+    // ---- staff ----
+    @GetMapping("/staff")
+    public List<OperatorService.StaffView> staff() { return operators.listStaff(ctx(OperatorAccess.MANAGE).operatorId()); }
+
+    public record StaffRequest(String phone, String staffRole) {}
+
+    @PostMapping("/staff")
+    public OperatorService.StaffView addStaff(@RequestBody StaffRequest r) { return operators.addStaff(ctx(OperatorAccess.MANAGE), r.phone(), r.staffRole()); }
+
+    @DeleteMapping("/staff/{staffId}")
+    public Map<String, Object> removeStaff(@PathVariable Long staffId) {
+        operators.removeStaff(ctx(OperatorAccess.MANAGE), staffId);
+        return Map.of("removed", true);
+    }
+
+    // ---- fleet ----
+    @GetMapping("/layouts")
+    public List<InventoryService.LayoutView> layouts() { return inventory.layouts(ctx(OperatorAccess.ANY).operatorId()); }
+
+    @PostMapping("/layouts")
+    public InventoryService.LayoutView createLayout(@RequestBody InventoryService.LayoutRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.MANAGE);
+        return inventory.createLayout(c.operatorId(), r, c.userId());
+    }
+
+    @GetMapping("/buses")
+    public List<Bus> buses() { return inventory.buses(ctx(OperatorAccess.ANY).operatorId()); }
+
+    @PostMapping("/buses")
+    public Bus addBus(@RequestBody InventoryService.BusRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.MANAGE);
+        return inventory.saveBus(c.operatorId(), null, r, c.userId());
+    }
+
+    @PutMapping("/buses/{busId}")
+    public Bus updateBus(@PathVariable Long busId, @RequestBody InventoryService.BusRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.MANAGE);
+        return inventory.saveBus(c.operatorId(), busId, r, c.userId());
+    }
+
+    @GetMapping("/routes")
+    public List<InventoryService.RouteView> routes() { return inventory.routes(ctx(OperatorAccess.ANY).operatorId()); }
+
+    @PostMapping("/routes")
+    public InventoryService.RouteView addRoute(@RequestBody InventoryService.RouteRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.MANAGE);
+        return inventory.createRoute(c.operatorId(), r, c.userId());
+    }
+
+    public record RouteActiveRequest(boolean active, String reason) {}
+
+    /** Turns a route off (no new trips) or on again. Already scheduled trips are kept. */
+    @PutMapping("/routes/{routeId}/active")
+    public BusRoute routeActive(@PathVariable Long routeId, @RequestBody RouteActiveRequest r) {
+        return inventory.setRouteActive(ctx(OperatorAccess.MANAGE), routeId, r.active(), r.reason());
+    }
+
+    // ---- trips ----
+    @GetMapping("/trips")
+    public List<BusTrip> trips(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return inventory.operatorTrips(ctx(OperatorAccess.ANY).operatorId(), from, to);
+    }
+
+    @PostMapping("/trips")
+    public BusTrip addTrip(@RequestBody InventoryService.TripRequest r) { return inventory.createTrip(ctx(OperatorAccess.MANAGE), r); }
+
+    /** Edit a scheduled trip: fare any time; departure only while no seat is held or booked. */
+    @PutMapping("/trips/{tripId}")
+    public BusTrip updateTrip(@PathVariable Long tripId, @RequestBody InventoryService.TripUpdateRequest r) {
+        return inventory.updateTrip(ctx(OperatorAccess.MANAGE), tripId, r);
+    }
+
+    @PostMapping("/trips/bulk")
+    public List<BusTrip> addTrips(@RequestBody InventoryService.BulkTripRequest r) { return inventory.createTrips(ctx(OperatorAccess.MANAGE), r); }
+
+    @GetMapping("/trips/{tripId}/passengers")
+    public List<TripOpsService.PassengerRow> passengers(@PathVariable Long tripId) { return tripOps.passengerList(ctx(OperatorAccess.ANY), tripId); }
+
+    @PostMapping("/trips/{tripId}/status")
+    public BusTrip status(@PathVariable Long tripId, @RequestBody TripOpsService.StatusRequest r) {
+        return tripOps.updateStatus(ctx(OperatorAccess.ANY), tripId, r);
+    }
+
+    public record LocationRequest(double lat, double lng) {}
+
+    @PostMapping("/trips/{tripId}/location")
+    public Map<String, Object> location(@PathVariable Long tripId, @RequestBody LocationRequest r) {
+        BusTrip t = tripOps.updateLocation(ctx(OperatorAccess.ANY), tripId, r.lat(), r.lng());
+        return Map.of("tripId", t.getId(), "updatedAt", t.getLocationUpdatedAt());
+    }
+
+    public record ReasonRequest(String reason) {}
+
+    @PostMapping("/trips/{tripId}/cancel")
+    public Map<String, Object> cancelTrip(@PathVariable Long tripId, @RequestBody ReasonRequest r) {
+        return cancellations.operatorCancelTrip(ctx(OperatorAccess.MANAGE), tripId, r.reason());
+    }
+
+    // ---- boarding ----
+    public record ScanRequest(Long tripId, String qr) {}
+
+    @PostMapping("/boarding/scan")
+    public TripOpsService.ScanResult scan(@RequestBody ScanRequest r) { return tripOps.scan(ctx(OperatorAccess.BOARDING), r.tripId(), r.qr()); }
+
+    // ---- bookings ----
+    @GetMapping("/bookings")
+    public Page<BookingService.BookingView> bookings(@RequestParam(required = false) String status, @RequestParam(required = false) String ref,
+                                                     @RequestParam(defaultValue = "0") int page) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.BOOKINGS);
+        return bookingRepo.adminSearch(status, ref, true, c.operatorId(), PageRequest.of(page, 30)).map(b -> bookings.view(b, null));
+    }
+
+    // ---- pricing and cancellation policy ----
+    @GetMapping("/pricing-rules")
+    public List<PricingRule> pricingRules() { return rules.findByOperatorIdOrderByIdDesc(ctx(OperatorAccess.ANY).operatorId()); }
+
+    @PostMapping("/pricing-rules")
+    public PricingRule addRule(@RequestBody PricingService.RuleRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.MANAGE);
+        return pricing.save(new PricingRule(), r, c.operatorId(), c.userId());
+    }
+
+    @PutMapping("/pricing-rules/{id}")
+    public PricingRule updateRule(@PathVariable Long id, @RequestBody PricingService.RuleRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.MANAGE);
+        PricingRule rule = rules.findById(id).filter(x -> c.operatorId().equals(x.getOperatorId())).orElseThrow(() -> ApiException.notFound("Pricing rule"));
+        return pricing.save(rule, r, c.operatorId(), c.userId());
+    }
+
+    @GetMapping("/cancellation-policy")
+    public List<CancellationRule> policy() { return inventory.tiers(ctx(OperatorAccess.ANY).operatorId()); }
+
+    public record TiersRequest(List<InventoryService.Tier> tiers, String reason) {}
+
+    @PutMapping("/cancellation-policy")
+    public List<CancellationRule> setPolicy(@RequestBody TiersRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.OWNER);
+        return inventory.setTiers(c.operatorId(), r.tiers(), c.userId(), r.reason());
+    }
+
+    // ---- business ----
+    @GetMapping("/analytics")
+    public BusBusinessService.Analytics analytics(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return business.analytics(ctx(OperatorAccess.MANAGE).operatorId(), from, to);
+    }
+
+    @GetMapping("/settlements")
+    public List<OperatorSettlement> settlements() { return business.settlements(ctx(OperatorAccess.MANAGE).operatorId()); }
+}

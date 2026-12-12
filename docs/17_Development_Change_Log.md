@@ -1,0 +1,69 @@
+# 17 – Development Change Log
+
+Simple English. Newest entries at the bottom of each day.
+
+## 11-Dec-2026
+
+### 1. Workspace and tools
+- **Feature:** Project folder and tools.
+- **Files:** `Desktop\RideBokking\` folder tree, `README.md`, `.gitignore`, `.env.example`, `scripts\backend-mvn.ps1`, `scripts\flutter-env.ps1`, `scripts\run-backend.ps1`.
+- **Reason:** Spec Phase 1. Everything in one Desktop folder.
+- **Work:** Checked the PC: Java 17, Maven 3.9, Node.js, Android SDK present. Missing: Java 21, Flutter, PostgreSQL, Redis, Git, Docker.
+  Installed Microsoft JDK 21 and Flutter 3.50.3 (checksum verified) into `D:\DevTools`.
+  GitHub and Git mirrors are blocked, so Git could not be installed. Flutter needs git only to read its own version,
+  so a small read-only helper (`D:\DevTools\gitshim\git.exe`, source `GitShim.cs`) plus Flutter's version file
+  from Google's official release list are used. Real Git should replace it when possible.
+- **Tests:** `flutter --disable-analytics` and `flutter create` worked.
+- **Result:** Tools ready.
+
+### 2. Backend core
+- **Feature:** Core backend: login/OTP/sessions, roles, account, audit log, live settings, cities and service areas,
+  City Admin scope, payments (idempotency, locks, refunds, reconciliation, sandbox), notifications, admin users/settings/audit.
+- **Files:** `backend/pom.xml`, `backend/src/main/java/com/ridebokking/{config,security,auth,user,admin,common,geo,payment,notification,testdata}/**`,
+  `db/migration/V1__core.sql`, `V1_1__core_defaults.sql`, `db/testdata/V9001__testdata_cities.sql`.
+- **Reason:** Spec Phase 2–3 (§6, §11, §15 parts, §17, §19).
+- **Tests:** `AuthFlowIT` (6), `PermissionsIT` (4) against real embedded PostgreSQL.
+- **Result:** First run 13/14 … after fixes: PermissionsIT 4/4 pass; AuthFlowIT 5/6 – one failure was a mistake in the
+  test itself (name too short), fixed; re-run pending in the full integration run.
+- **Problems found and fixed:**
+  - Spring Data did not find nested repository interfaces → `@EnableJpaRepositories(considerNestedRepositories = true)`.
+  - Embedded PostgreSQL failed to create its files under `C:\Users\...` (files disappeared) → database folders moved to `D:\DevTools\pgdata`.
+  - Payment handlers looked up lazily to avoid a startup loop between payments and modules.
+
+## 12-Dec-2026
+
+### 5. Integration after the second usage-limit stop (01:00)
+- BookTheBus worker had finished its controllers (4), test data (`BusTestDataSeeder`), 13 tests and `docs/modules/BookTheBus.md` before stopping. Verified: `mvn-bus-run2.log` 13/13, BUILD SUCCESS.
+- Support worker restored `SupportEntities.java` with explicit entity names (verified in source). 19 support tests pass.
+- New documents: 03 Feature Implementation Report, 05 Database, 06 API (generated from source by `scripts/docs-pdf/api-doc.js`: 288 endpoints in 23 controllers, same as a direct count), 13 Testing Report.
+  Read-only copies of the SQL scripts placed in `database/migrations` and `database/seed-data`.
+- **Fix:** embedded PostgreSQL start wait raised from the library default 10 s to 120 s (`rb.db.embedded-start-wait-seconds`).
+  The first clean full run failed at start-up with "Gave up waiting for server to start after 10000ms" while the APK build was using the CPU.
+
+### 4. Recovery after the usage-limit stop (20:00)
+- All five workers stopped at the usage limit. Full check done → `docs/Development_Recovery_Report.md`.
+- Whole backend compiles. All 8 migrations apply to real PostgreSQL.
+- **Fix:** test databases are now made by copying a known-good PostgreSQL cluster (`D:\DevTools\pgdata\template`)
+  instead of `initdb`, which kept failing on this PC (`EmbeddedDatabaseConfig.copyTemplateIfEmpty`, setting `rb.db.embedded-template-dir`).
+- **Bug found:** support entities are nested classes; Hibernate names them `SupportEntities$X`, so queries failed at start-up.
+- **Mistake (by the lead developer):** a one-line PowerShell replace meant to fix those names failed and wrote an
+  **empty** `support/SupportEntities.java`. The support worker (which wrote the file) was asked to restore it with
+  the name fix. Lesson: in-place edits only with the editor tool, never with shell regex rewrites.
+
+### 3. Parallel module work started
+- BookTheBus, FriendlyRide/LocalRide/Driver, Support/Languages/Realtime backend modules; Flutter app; web dashboards.
+  Each writes its own report in `docs/modules/`. Results will be recorded here when finished.
+
+### 6. Continued on a new PC (12-Dec-2026, from 04:20 IST)
+- **Move:** project now at `D:\Claude_Projects\RideBokking`. Re-checked here: backend compiles with Java 21 (Android Studio JBR); admin-web 27/27 and operator-web 23/23 UI tests pass.
+- **Environment:** `mobile-app/android/local.properties` points to `D:\DevTools\android-sdk` (copy of the installed SDK + cmdline-tools + NDK 28.2.13676358, checksums verified). Scripts fall back to Android Studio's Java 21 when `D:\DevTools\jdk21` is missing. Gradle wrapper moved from a gradle.org snapshot back to the official **9.5.0** release (SHA-256 pinned).
+- **Blocker:** Windows Smart App Control blocks unsigned `dart.exe` and PostgreSQL. It stays ON. Decision (owner): build and test in WSL Ubuntu. New scripts: `scripts/wsl/setup-ubuntu.sh`, `backend-test.sh`, `build-apk.sh`.
+- **Backend (new):**
+  - `GET /api/admin/bus/routes` – all operators' routes with stops; City Admin only own cities (`BusAdminController`).
+  - `GET /api/admin/bus/resale` – `tripId` now optional (newest 200 across trips, optional `status`).
+  - `PUT /api/operator/routes/{id}/active` – route off/on with reason and audit; off blocks new trips only, scheduled trips stay (`InventoryService.setRouteActive`, new check `ROUTE_INACTIVE`).
+  - `PUT /api/operator/trips/{id}` – edit fare any time, departure only while no seat is held/booked (`TRIP_HAS_BOOKINGS`), audited.
+  - `GET /api/admin/reports/localride|friendlyride` – daily reports, JSON or CSV (`RideReportsController`, city-scoped, formula-injection safe CSV).
+  - Tests added: `BusRouteTripAdminIT` (4), `RideReportsIT` (2).
+- **Dashboards:** Admin Routes page shows all routes; Resale list works without trip id; Reports has LocalRide/FriendlyRide tabs with CSV download. Operator Routes has Turn off/on; Trips has Edit.
+- **Docs:** 06 regenerated (293 endpoints, 24 controllers; generator no longer copies `*/` into notes), WebDashboards §7, 16 (T6, T7).

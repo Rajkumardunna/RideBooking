@@ -1,0 +1,301 @@
+package com.ridebokking.localride;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.ridebokking.common.settings.SettingsService;
+import com.ridebokking.driver.DriverProfile;
+import com.ridebokking.driver.LedgerEntry;
+import com.ridebokking.localride.LocalRideRepositories.LocalRideRepository;
+import com.ridebokking.localride.LocalRideRepositories.RideOfferRepository;
+import com.ridebokking.ride.RideITBase;
+import com.ridebokking.ride.RideRepositories.TripShareRepository;
+import com.ridebokking.testdata.TestAccounts;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * LocalRide end-to-end tests. Each test uses its own zone inside the Hyderabad service area
+ * (centre 17.40, 78.47, radius 25 km) at least 10 km from other zones and from the centre.
+ */
+class LocalRideIT extends RideITBase {
+
+    @Autowired MatchingService matching;
+    @Autowired LocalRideService service;
+    @Autowired LocalRideRepository rides;
+    @Autowired RideOfferRepository offers;
+    @Autowired TripShareRepository shares;
+    @Autowired SettingsService settings;
+
+    private long book(String token, String type, double pLat, double pLng, double dLat, double dLng) throws Exception {
+        ResultActions r = postJson("/api/localride/rides", token, Map.of("vehicleType", type, "pickupLat", pLat, "pickupLng", pLng,
+                "dropLat", dLat, "dropLng", dLng, "pickupAddress", "Test pickup", "dropAddress", "Test drop", "paymentMethod", "CASH"))
+                .andExpect(status().isOk());
+        return readLong(r, "$.ride.id");
+    }
+
+    private List<RideOffer> offersOf(long rideId) { return offers.findByRideIdOrderByOfferedAtAsc(rideId); }
+
+    @Test
+    void estimateRejectsPointsOutsideTheServiceArea() throws Exception {
+        String c = login(TestAccounts.CUSTOMER_3);
+        postJson("/api/localride/estimate", c, Map.of("pickupLat", 17.0, "pickupLng", 78.0, "dropLat", 17.40, "dropLng", 78.47))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PICKUP_OUTSIDE_SERVICE_AREA"));
+        // Pickup in Hyderabad, drop in Vijayawada: LocalRide is for trips inside one city
+        postJson("/api/localride/estimate", c, Map.of("pickupLat", 17.40, "pickupLng", 78.47, "dropLat", 16.506, "dropLng", 80.648))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DROP_OUTSIDE_SERVICE_AREA"));
+        // Drop just outside the 25 km circle
+        postJson("/api/localride/estimate", c, Map.of("pickupLat", 17.40, "pickupLng", 78.47, "dropLat", 17.70, "dropLng", 78.47))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DROP_OUTSIDE_SERVICE_AREA"));
+        ResultActions ok = postJson("/api/localride/estimate", c, Map.of("pickupLat", 17.40, "pickupLng", 78.47, "dropLat", 17.43, "dropLng", 78.50))
+                .andExpect(status().isOk());
+        List<String> types = read(ok, "$.options[*].vehicleType");
+        assertEquals(List.of("AUTO", "BIKE", "CAB"), types);
+        List<Double> totals = read(ok, "$.options[*].fare.total");
+        assertTrue(totals.stream().allMatch(t -> t >= 30));
+        // booking a ride is refused the same way
+        postJson("/api/localride/rides", c, Map.of("vehicleType", "BIKE", "pickupLat", 17.0, "pickupLng", 78.0, "dropLat", 17.40, "dropLng", 78.47))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("PICKUP_OUTSIDE_SERVICE_AREA"));
+    }
+
+    @Test
+    void matchingPicksNearestEligibleDriverThenNextOnTimeoutThenNoDriver() throws Exception {
+        // Zone: north (17.52, 78.47)
+        double lat = 17.52, lng = 78.47;
+        var offline = newDriver("CAB", "HYD", lat + 0.0005, lng, false, true, true);
+        var unsubscribed = newDriver("CAB", "HYD", lat + 0.0010, lng, true, false, true);
+        var unapprovedVehicle = newDriver("CAB", "HYD", lat + 0.0015, lng, true, true, false);
+        var wrongType = eligible("AUTO", lat + 0.0002, lng);
+        var suspended = eligible("CAB", lat + 0.0003, lng);
+        DriverProfile sp = profiles.findById(suspended.id()).orElseThrow();
+        sp.setStatus(DriverProfile.SUSPENDED);
+        profiles.save(sp);
+        var near = eligible("CAB", lat + 0.0050, lng);   // ~0.55 km
+        var far = eligible("CAB", lat + 0.0200, lng);    // ~2.2 km
+
+        var customer = newUser("IT Customer match");
+        long rideId = book(login(customer.phone()), "CAB", lat, lng, lat - 0.03, lng + 0.02);
+
+        List<RideOffer> o = offersOf(rideId);
+        assertEquals(1, o.size());
+        assertEquals(near.id(), o.get(0).getDriverUserId(), "nearest eligible driver gets the first offer");
+        for (var skipped : List.of(offline, unsubscribed, unapprovedVehicle, wrongType, suspended)) {
+            assertNotEquals(skipped.id(), o.get(0).getDriverUserId());
+        }
+
+        // The driver does not answer: after the time limit the next nearest driver gets it.
+        matching.expireOffers(Instant.now().plusSeconds(31));
+        o = offersOf(rideId);
+        assertEquals(2, o.size());
+        assertEquals("EXPIRED", o.get(0).getStatus());
+        assertEquals(far.id(), o.get(1).getDriverUserId());
+        assertEquals("OFFERED", o.get(1).getStatus());
+
+        // Nobody left: the ride ends as NO_DRIVER.
+        matching.expireOffers(Instant.now().plusSeconds(62));
+        assertEquals(LocalRide.NO_DRIVER, rides.findById(rideId).orElseThrow().getStatus());
+        assertEquals(2, offersOf(rideId).size());
+    }
+
+    @Test
+    void driverRejectMovesToNextDriverAndMaxAttemptsGivesNoDriver() throws Exception {
+        // Zone: south-west (17.30, 78.34)
+        double lat = 17.30, lng = 78.34;
+        Long admin = users.findByPhone(TestAccounts.SUPER_ADMIN).orElseThrow().getId();
+        String oldMax = settings.getString("localride.max_match_attempts", "5");
+        try {
+            settings.update("localride.max_match_attempts", "2", admin, "IT: limit attempts");
+            var a = eligible("BIKE", lat + 0.001, lng);
+            var b = eligible("BIKE", lat + 0.002, lng);
+            var c = eligible("BIKE", lat + 0.003, lng);
+            var customer = newUser("IT Customer reject");
+            long rideId = book(login(customer.phone()), "BIKE", lat, lng, lat + 0.03, lng + 0.01);
+            assertEquals(a.id(), offersOf(rideId).get(0).getDriverUserId());
+
+            String aToken = login(a.phone());
+            long offerId = readLong(get("/api/driver/localride/offer", aToken).andExpect(status().isOk()), "$.offerId");
+            postJson("/api/driver/localride/offers/" + offerId + "/reject", aToken, null).andExpect(status().isOk());
+            assertEquals(b.id(), offersOf(rideId).get(1).getDriverUserId());
+
+            matching.expireOffers(Instant.now().plusSeconds(31));
+            LocalRide r = rides.findById(rideId).orElseThrow();
+            assertEquals(LocalRide.NO_DRIVER, r.getStatus(), "third driver is not tried after 2 attempts");
+            assertTrue(offersOf(rideId).stream().noneMatch(x -> x.getDriverUserId().equals(c.id())));
+        } finally {
+            settings.update("localride.max_match_attempts", oldMax, admin, "IT: restore");
+        }
+    }
+
+    @Test
+    void fullLifecycleWithOtpCashLedgerRatingsAndShare() throws Exception {
+        // Zone: south (17.28, 78.47)
+        double lat = 17.28, lng = 78.47;
+        var driver = eligible("BIKE", lat + 0.001, lng);
+        var customer = newUser("IT Customer life");
+        String cTok = login(customer.phone());
+        String dTok = login(driver.phone());
+
+        long rideId = book(cTok, "BIKE", lat, lng, lat + 0.02, lng + 0.02);
+        // second active ride is refused
+        postJson("/api/localride/rides", cTok, Map.of("vehicleType", "BIKE", "pickupLat", lat, "pickupLng", lng, "dropLat", lat + 0.02, "dropLng", lng))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RIDE_ALREADY_ACTIVE"));
+
+        long offerId = readLong(get("/api/driver/localride/offer", dTok).andExpect(status().isOk()), "$.offerId");
+        postJson("/api/driver/localride/offers/" + offerId + "/accept", dTok, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ride.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.rideOtp").doesNotExist());
+
+        // Rating is not allowed before completion
+        postJson("/api/rides/ratings", cTok, Map.of("rideType", "LOCAL", "rideId", rideId, "rating", 5))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("RIDE_NOT_COMPLETED"));
+
+        ResultActions view = get("/api/localride/rides/" + rideId, cTok).andExpect(status().isOk());
+        String otp = read(view, "$.rideOtp");
+        assertNotNull(otp);
+        assertEquals(4, otp.length());
+        assertNotNull(read(view, "$.person.name"));
+        assertNotNull(read(view, "$.etaMinutes"));
+
+        // Trip share link works without login and shows no phone numbers
+        postJson("/api/rides/share", cTok, Map.of("rideType", "LOCAL", "rideId", rideId, "contactName", "Friend")).andExpect(status().isOk());
+        String token = shares.findByUserIdOrderByCreatedAtDesc(customer.id()).get(0).getToken();
+        String pub = get("/api/public/share/" + token, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED")).andReturn().getResponse().getContentAsString();
+        assertFalse(pub.contains(driver.phone()) || pub.contains(customer.phone()));
+
+        postJson("/api/driver/localride/rides/" + rideId + "/arrived", dTok, null).andExpect(status().isOk());
+        postJson("/api/driver/localride/rides/" + rideId + "/start", dTok, Map.of("otp", otp.equals("0000") ? "1111" : "0000"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("WRONG_RIDE_OTP"));
+        postJson("/api/driver/localride/rides/" + rideId + "/start", dTok, Map.of("otp", otp))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("STARTED"));
+        // the customer cannot cancel a started ride
+        postJson("/api/localride/rides/" + rideId + "/cancel", cTok, Map.of("reason", "x"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RIDE_ALREADY_STARTED"));
+
+        // Driver moves; the route is recorded for the final fare
+        postJson("/api/driver/location", dTok, Map.of("lat", lat + 0.01, "lng", lng + 0.01)).andExpect(status().isOk());
+        postJson("/api/driver/location", dTok, Map.of("lat", lat + 0.02, "lng", lng + 0.02)).andExpect(status().isOk());
+
+        ResultActions done = postJson("/api/driver/localride/rides/" + rideId + "/complete", dTok, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        double finalFare = ((Number) read(done, "$.finalFare")).doubleValue();
+        assertTrue(finalFare >= 30, "minimum BIKE fare in HYD test data is 30");
+        get("/api/localride/rides/" + rideId, cTok).andExpect(jsonPath("$.rideOtp").doesNotExist());
+
+        // Cash
+        postJson("/api/driver/localride/rides/" + rideId + "/cash-collected", dTok, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+        postJson("/api/driver/localride/rides/" + rideId + "/cash-collected", dTok, null).andExpect(status().isOk()); // safe to repeat
+        Map<String, BigDecimal> entries = ledger.findByRideTypeAndRideId("LOCAL", rideId).stream()
+                .collect(Collectors.toMap(LedgerEntry::getEntryType, LedgerEntry::getAmount));
+        assertEquals(2, entries.size(), "exactly one earning and one cash entry: " + entries);
+        assertEquals(0, entries.get("RIDE_EARNING").compareTo(BigDecimal.valueOf(finalFare)));
+        assertEquals(0, entries.get("CASH_COLLECTED").compareTo(BigDecimal.valueOf(-finalFare)));
+
+        // Ratings, both ways, only once
+        postJson("/api/rides/ratings", cTok, Map.of("rideType", "LOCAL", "rideId", rideId, "rating", 5, "comment", "Good")).andExpect(status().isOk());
+        postJson("/api/rides/ratings", cTok, Map.of("rideType", "LOCAL", "rideId", rideId, "rating", 4))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ALREADY_RATED"));
+        postJson("/api/rides/ratings", dTok, Map.of("rideType", "LOCAL", "rideId", rideId, "rating", 4)).andExpect(status().isOk());
+        DriverProfile dp = profiles.findById(driver.id()).orElseThrow();
+        assertEquals(1, dp.getRatingCount());
+        assertEquals(0, dp.getRatingAvg().compareTo(new BigDecimal("5.00")));
+
+        // A stranger cannot see the ride
+        get("/api/localride/rides/" + rideId, login(TestAccounts.CUSTOMER_FEMALE)).andExpect(status().isNotFound());
+        // Admin monitoring shows the route
+        ResultActions adm = get("/api/admin/localride/rides/" + rideId, login(TestAccounts.SUPER_ADMIN)).andExpect(status().isOk());
+        List<Object> route = read(adm, "$.route");
+        assertTrue(route.size() >= 3);
+    }
+
+    @Test
+    void cancellationFeeRules() throws Exception {
+        // Zone: east (17.40, 78.62)
+        double lat = 17.40, lng = 78.62;
+        var customer = newUser("IT Customer cancel");
+        String cTok = login(customer.phone());
+
+        // 1. While searching: free
+        var d1 = eligible("AUTO", lat + 0.001, lng);
+        long r1 = book(cTok, "AUTO", lat, lng, lat + 0.03, lng);
+        postJson("/api/localride/rides/" + r1 + "/cancel", cTok, Map.of("reason", "changed plan")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED_BY_CUSTOMER")).andExpect(jsonPath("$.cancellationFee").value(0));
+        assertEquals("CANCELLED", offersOf(r1).get(0).getStatus());
+
+        // 2. Soon after a driver accepted (inside the free time): free
+        long r2 = book(cTok, "AUTO", lat, lng, lat + 0.03, lng);
+        LocalRide accepted = service.acceptOffer(d1.id(), offersOf(r2).get(0).getId());
+        assertEquals(LocalRide.ACCEPTED, accepted.getStatus());
+        postJson("/api/localride/rides/" + r2 + "/cancel", cTok, Map.of("reason", "x")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancellationFee").value(0));
+
+        // 3. Late cancellation (accepted 10 minutes ago): fee from the HYD AUTO fare (25)
+        long r3 = book(cTok, "AUTO", lat, lng, lat + 0.03, lng);
+        service.acceptOffer(d1.id(), offersOf(r3).get(0).getId());
+        LocalRide late = rides.findById(r3).orElseThrow();
+        late.setAcceptedAt(Instant.now().minus(Duration.ofMinutes(10)));
+        rides.save(late);
+        postJson("/api/localride/rides/" + r3 + "/cancel", cTok, Map.of("reason", "late")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancellationFee").value(25.0));
+
+        // The fee shows in the next estimate and is collected on the next completed ride, then paid to the first driver
+        ResultActions est = postJson("/api/localride/estimate", cTok, Map.of("pickupLat", lat, "pickupLng", lng, "dropLat", lat + 0.03, "dropLng", lng));
+        List<Double> dues = read(est, "$.options[*].fare.previousDues");
+        assertTrue(dues.stream().allMatch(x -> x == 25.0));
+
+        var d2 = eligible("AUTO", lat - 0.001, lng);
+        long r4 = book(cTok, "AUTO", lat, lng, lat + 0.03, lng);
+        Long offered = offersOf(r4).get(0).getDriverUserId();
+        service.acceptOffer(offered, offersOf(r4).get(0).getId());
+        // 4. Driver cancels: penalty, and the ride searches again without that driver
+        String offTok = login(offered.equals(d1.id()) ? d1.phone() : d2.phone());
+        postJson("/api/driver/localride/rides/" + r4 + "/cancel", offTok, Map.of("reason", "vehicle problem")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SEARCHING"));
+        assertTrue(ledger.findByRideTypeAndRideId("LOCAL", r4).stream()
+                .anyMatch(e -> e.getEntryType().equals("DRIVER_CANCEL_PENALTY") && e.getDriverUserId().equals(offered)
+                        && e.getAmount().compareTo(new BigDecimal("-20")) == 0));
+        List<RideOffer> o4 = offersOf(r4);
+        RideOffer second = o4.get(o4.size() - 1);
+        assertNotEquals(offered, second.getDriverUserId());
+        assertEquals("OFFERED", second.getStatus());
+
+        LocalRide r = service.acceptOffer(second.getDriverUserId(), second.getId());
+        r = service.arrived(second.getDriverUserId(), r4);
+        r = service.start(second.getDriverUserId(), r4, rides.findById(r4).orElseThrow().getRideOtp());
+        r = service.complete(second.getDriverUserId(), r4);
+        assertEquals(0, r.getPreviousDues().compareTo(new BigDecimal("25")));
+        assertTrue(rides.findById(r3).orElseThrow().isFeeSettled());
+        assertTrue(ledger.findByRideTypeAndRideId("LOCAL", r3).stream()
+                .anyMatch(e -> e.getEntryType().equals("CANCELLATION_COMPENSATION") && e.getDriverUserId().equals(d1.id())
+                        && e.getAmount().compareTo(new BigDecimal("25")) == 0));
+        // dues are not charged twice
+        ResultActions est2 = postJson("/api/localride/estimate", cTok, Map.of("pickupLat", lat, "pickupLng", lng, "dropLat", lat + 0.03, "dropLng", lng));
+        List<Double> dues2 = read(est2, "$.options[*].fare.previousDues");
+        assertTrue(dues2.stream().allMatch(x -> x == 0.0));
+    }
+
+    @Test
+    void adminFareUpdateIsAuditedAndCityScoped() throws Exception {
+        String cityAdmin = login(TestAccounts.CITY_ADMIN_HYD);
+        Long vja = city("VJA").getId();
+        Long hyd = city("HYD").getId();
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("cityId", vja, "vehicleType", "BIKE", "baseFare", 20, "perKm", 6,
+                "perMinute", 1, "minimumFare", 30, "reason", "test"));
+        putJson("/api/admin/localride/fares", cityAdmin, body).andExpect(status().isForbidden());
+        body.put("cityId", hyd);
+        body.put("minimumFare", 30);
+        putJson("/api/admin/localride/fares", cityAdmin, body).andExpect(status().isOk()).andExpect(jsonPath("$.minimumFare").value(30));
+        List<Integer> cityIds = read(get("/api/admin/localride/fares", cityAdmin).andExpect(status().isOk()), "$[*].cityId");
+        assertTrue(cityIds.stream().allMatch(id -> id.longValue() == hyd));
+        get("/api/admin/localride/fares", login(TestAccounts.CUSTOMER_MALE)).andExpect(status().isForbidden());
+    }
+}

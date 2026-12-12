@@ -1,0 +1,100 @@
+package com.ridebokking.common.settings;
+
+import com.ridebokking.common.ApiException;
+import com.ridebokking.common.audit.AuditService;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Admin-controlled business settings stored in the system_settings table.
+ * Changing a value takes effect at once. No app rebuild is needed.
+ * Values are cached in memory; the cache is cleared on every change.
+ * (With more than one backend server, move this cache to Redis.)
+ */
+@Service
+public class SettingsService {
+
+    private final SystemSettingRepository repo;
+    private final AuditService audit;
+    private final Map<String, String> cache = new ConcurrentHashMap<>();
+
+    public SettingsService(SystemSettingRepository repo, AuditService audit) {
+        this.repo = repo;
+        this.audit = audit;
+    }
+
+    public String getString(String key, String defaultValue) {
+        String v = cache.computeIfAbsent(key, k -> repo.findById(k).map(SystemSetting::getValue).orElse("\u0000"));
+        return "\u0000".equals(v) ? defaultValue : v;
+    }
+
+    public int getInt(String key, int defaultValue) {
+        String v = getString(key, null);
+        try { return v == null ? defaultValue : Integer.parseInt(v.trim()); } catch (NumberFormatException e) { return defaultValue; }
+    }
+
+    public BigDecimal getDecimal(String key, BigDecimal defaultValue) {
+        String v = getString(key, null);
+        try { return v == null ? defaultValue : new BigDecimal(v.trim()); } catch (NumberFormatException e) { return defaultValue; }
+    }
+
+    public boolean getBool(String key, boolean defaultValue) {
+        String v = getString(key, null);
+        return v == null ? defaultValue : Boolean.parseBoolean(v.trim());
+    }
+
+    public List<SystemSetting> all() { return repo.findAllByOrderByCategoryAscKeyAsc(); }
+
+    public List<SystemSetting> byCategory(String category) { return repo.findByCategoryOrderByKeyAsc(category); }
+
+    /** Updates a setting. A reason is required, and old/new values go to the audit log. */
+    @Transactional
+    public SystemSetting update(String key, String value, Long actorId, String reason) {
+        if (reason == null || reason.isBlank()) throw ApiException.badRequest("REASON_REQUIRED", "Please give a reason for this change");
+        SystemSetting s = repo.findById(key).orElseThrow(() -> ApiException.notFound("Setting " + key));
+        validateType(s.getValueType(), value);
+        String old = s.getValue();
+        s.setValue(value.trim());
+        s.setUpdatedBy(actorId);
+        s.setUpdatedAt(Instant.now());
+        repo.save(s);
+        audit.record(actorId, "SETTING_UPDATED", "SETTING", key, old, s.getValue(), reason);
+        cache.remove(key);
+        return s;
+    }
+
+    /** Creates a setting only if it does not exist yet (used by module seeders for defaults). */
+    @Transactional
+    public void ensureDefault(String key, String value, String type, String category, String description) {
+        if (!repo.existsById(key)) {
+            SystemSetting s = new SystemSetting();
+            s.setKey(key); s.setValue(value); s.setValueType(type); s.setCategory(category); s.setDescription(description);
+            repo.save(s);
+            cache.remove(key);
+        }
+    }
+
+    public void clearCache() { cache.clear(); }
+
+    private static void validateType(String type, String value) {
+        if (value == null) throw ApiException.badRequest("VALUE_REQUIRED", "Value is required");
+        String v = value.trim();
+        try {
+            switch (type == null ? "STRING" : type) {
+                case "INT" -> Integer.parseInt(v);
+                case "DECIMAL" -> new BigDecimal(v);
+                case "BOOLEAN" -> {
+                    if (!v.equalsIgnoreCase("true") && !v.equalsIgnoreCase("false")) throw new IllegalArgumentException();
+                }
+                default -> { }
+            }
+        } catch (RuntimeException e) {
+            throw ApiException.badRequest("INVALID_VALUE", "Value must be of type " + type);
+        }
+    }
+}

@@ -1,0 +1,105 @@
+# RideBokking backend settings.
+# Default profile is "testing". Production must run with SPRING_PROFILES_ACTIVE=production.
+spring:
+  application:
+    name: ridebokking
+  profiles:
+    default: testing
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  jackson:
+    default-property-inclusion: non_null
+
+server:
+  port: ${RB_PORT:8080}
+  error:
+    include-message: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+rb:
+  env: ${RB_ENV:testing}
+  jwt:
+    secret: ${RB_JWT_SECRET:}
+    access-minutes: 60
+    refresh-days: 30
+  db:
+    embedded: false
+    embedded-data-dir: .runtime/pgdata
+    embedded-port: 54329
+    embedded-clean: false
+    embedded-database: ridebokking
+    embedded-fresh-database: false
+    # Optional known-good cluster copied into an empty data folder (avoids initdb problems on the dev PC)
+    embedded-template-dir: ${RB_PG_TEMPLATE:}
+  payment:
+    provider: ${RB_PAYMENT_PROVIDER:SANDBOX_SIMULATOR}
+  otp:
+    length: 6
+    valid-minutes: 5
+    max-attempts: 5
+    test-fixed-code: ""
+  upload:
+    dir: ${RB_UPLOAD_DIR:uploads}
+    max-bytes: 5242880
+
+logging:
+  level:
+    com.ridebokking: INFO
+
+---
+# TESTING environment: embedded PostgreSQL, sandbox payments, test data, log-only notifications.
+spring:
+  config:
+    activate:
+      on-profile: testing
+  flyway:
+    locations: classpath:db/migration,classpath:db/testdata
+    # Test data scripts use 9000+ numbers; later module scripts may have lower numbers.
+    out-of-order: true
+rb:
+  env: testing
+  jwt:
+    # Testing-only key. Production refuses to start without its own RB_JWT_SECRET.
+    secret: ${RB_JWT_SECRET:testing-only-jwt-key-not-for-production-0123456789-abcdefghijklmnopqrstuvwxyz}
+  db:
+    embedded: ${RB_DB_EMBEDDED:true}
+  otp:
+    # Test accounts (users.test_account = true) may use this code. Real numbers still get a random OTP.
+    test-fixed-code: "123456"
+
+---
+# PRODUCTION environment: real PostgreSQL, real providers. No test data location.
+spring:
+  config:
+    activate:
+      on-profile: production
+  datasource:
+    url: ${RB_DB_URL}
+    username: ${RB_DB_USER}
+    password: ${RB_DB_PASSWORD}
+rb:
+  env: production
+  db:
+    embedded: false
+  payment:
+    provider: ${RB_PAYMENT_PROVIDER:RAZORPAY}
+  # No log-only senders in production: a channel without a real provider is recorded as FAILED.
+  notify:
+    sms: ${RB_SMS_PROVIDER:NONE}
+    email: ${RB_EMAIL_PROVIDER:NONE}
+    push: ${RB_PUSH_PROVIDER:NONE}

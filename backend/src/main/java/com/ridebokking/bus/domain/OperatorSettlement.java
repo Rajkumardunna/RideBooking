@@ -1,0 +1,28 @@
+package com.ridebokking.bus.domain;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "operator_settlements")
+@Getter @Setter @NoArgsConstructor
+public class OperatorSettlement {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private Long operatorId;
+    private LocalDate periodStart;
+    private LocalDate periodEnd;
+    private BigDecimal grossAmount;
+    private BigDecimal commissionAmount;
+    private BigDecimal refundAmount;
+    private BigDecimal netAmount;
+    private String status = "PENDING";
+    private String note;
+    private Instant createdAt = Instant.now();
+    private Instant processedAt;
+}

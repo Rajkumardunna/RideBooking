@@ -1,0 +1,49 @@
+package com.ridebokking.bus.domain;
+
+import jakarta.persistence.*;
+import java.math.BigDecimal;
+import java.time.Instant;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "bus_bookings")
+@Getter @Setter @NoArgsConstructor
+public class BusBooking {
+    public static final String PENDING_PAYMENT = "PENDING_PAYMENT", CONFIRMED = "CONFIRMED",
+            PARTIALLY_CANCELLED = "PARTIALLY_CANCELLED", CANCELLED = "CANCELLED", EXPIRED = "EXPIRED", FAILED = "FAILED";
+
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String bookingRef;
+    private Long userId;
+    private Long tripId;
+    private String status;
+    private String source = "DIRECT";
+    private Long boardingStopId;
+    private Long droppingStopId;
+    private BigDecimal baseAmount;
+    private Long offerId;
+    private String offerCode;
+    private BigDecimal offerDiscount = BigDecimal.ZERO;
+    private int cashbackPoints;
+    private Long corporateAccountId;
+    private BigDecimal corporateDiscount = BigDecimal.ZERO;
+    private BigDecimal birthdayDiscount = BigDecimal.ZERO;
+    private int loyaltyPointsUsed;
+    private BigDecimal loyaltyDiscount = BigDecimal.ZERO;
+    private BigDecimal totalAmount;
+    private BigDecimal refundedAmount = BigDecimal.ZERO;
+    private String contactPhone;
+    private String contactEmail;
+    private Long paymentId;
+    private Instant createdAt = Instant.now();
+    private Instant expiresAt;
+    private Instant confirmedAt;
+    private Instant cancelledAt;
+    @Version
+    private int version;
+
+    public boolean isActiveTicketBooking() { return CONFIRMED.equals(status) || PARTIALLY_CANCELLED.equals(status); }
+}
