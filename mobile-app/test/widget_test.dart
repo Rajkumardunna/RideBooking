@@ -9,6 +9,7 @@ import 'package:ridebokking/core/l10n.dart';
 import 'package:ridebokking/features/auth/login_screen.dart';
 import 'package:ridebokking/features/bus/bus_booking_screens.dart';
 import 'package:ridebokking/features/intro/intro_screen.dart';
+import 'package:ridebokking/ui/auth_gate.dart';
 
 import 'helpers.dart';
 
@@ -82,7 +83,7 @@ void main() {
     ];
     final s = await makeState(
         prefs: {'language': 'en'},
-        client: fakeServer((r) async => r.url.path == '/api/bus/trips/7/seats' ? http.Response(jsonEncode(seats), 200) : null));
+        client: fakeServer((r) async => r.url.path.endsWith('/bus/trips/7/seats') ? http.Response(jsonEncode(seats), 200) : null));
     await tester.pumpWidget(wrap(s, const SeatMapScreen(tripId: 7, card: {})));
     await tester.pumpAndSettle();
 
@@ -127,5 +128,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(IntroScreen), findsNothing);
     expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('guest: explore without an account; protected action asks to sign in', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'});
+    await tester.pumpWidget(wrap(s, const LoginScreen()));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('guest_continue')));
+    await tester.tap(find.byKey(const Key('guest_continue')));
+    await tester.pumpAndSettle();
+    expect(s.guest, isTrue);
+    expect(s.loggedIn, isFalse);
+
+    await tester.pumpWidget(wrap(
+        s,
+        Builder(
+            builder: (c) => Scaffold(
+                body: Center(child: TextButton(onPressed: () => requireLogin(c), child: const Text('Book now')))))));
+    await tester.tap(find.text('Book now'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sheet_signin')), findsOneWidget);
+  });
+
+  testWidgets('role decides the start screen: driver vs customer', (tester) async {
+    final s = await makeState(prefs: {'language': 'en', 'guestMode': true});
+    Map<String, dynamic> login(List<String> roles) => {
+          'accessToken': 'a',
+          'refreshToken': 'r',
+          'user': {'id': 1, 'phone': '9000000001', 'fullName': 'Test User', 'roles': roles},
+        };
+    await s.onLoggedIn(login(['CUSTOMER', 'DRIVER']));
+    expect(s.driverMode, isTrue);
+    expect(s.guest, isFalse);
+    await s.onLoggedIn(login(['CUSTOMER']));
+    expect(s.driverMode, isFalse);
   });
 }

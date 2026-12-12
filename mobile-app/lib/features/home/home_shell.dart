@@ -1,10 +1,16 @@
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../app.dart';
+import '../../core/api_client.dart';
 import '../../core/app_state.dart';
+import '../../core/format.dart';
 import '../../core/l10n.dart';
+import '../../core/models.dart';
+import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
+import '../../ui/widgets.dart';
 import '../bus/bus_search_screen.dart';
 import '../bus/my_bookings_screen.dart';
 import '../driver/driver_home_screen.dart';
@@ -15,8 +21,8 @@ import '../profile/profile_screen.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
 
-/// Main screen after login. Customer mode: Home, Trips, Alerts, Profile.
-/// Driver mode replaces Home and Trips with the driver dashboard.
+/// Main screen. Customer (and guest): Home, My Trips, Alerts, Profile. Driver: Drive, Alerts, Profile.
+/// Guests see Home and Profile fully; My Trips and Alerts explain why an account is needed.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
   @override
@@ -26,20 +32,33 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
+  void _goTo(int i) => setState(() => _tab = i);
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final driver = s.driverMode;
+    final guest = !s.loggedIn;
     final pages = driver
         ? const [DriverHomeScreen(), NotificationsScreen(), ProfileScreen()]
-        : const [CustomerHome(), MyTripsScreen(), NotificationsScreen(), ProfileScreen()];
+        : [
+            CustomerHome(onOpenTab: _goTo),
+            guest
+                ? const GuestPromptView(icon: Icons.confirmation_number_outlined, titleKey: 'guest_trips_title', bodyKey: 'guest_trips_body')
+                : const MyTripsScreen(),
+            guest
+                ? const GuestPromptView(icon: Icons.notifications_none_rounded, titleKey: 'guest_alerts_title', bodyKey: 'guest_alerts_body')
+                : const NotificationsScreen(),
+            const ProfileScreen(),
+          ];
     if (_tab >= pages.length) _tab = 0;
     return Scaffold(
       body: IndexedStack(index: _tab, children: pages),
-      floatingActionButton: _tab == 0 ? const SosButton() : null,
+      floatingActionButton: _tab == 0 && s.loggedIn && driver ? const SosButton() : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: _goTo,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: [
           NavigationDestination(
               icon: Icon(driver ? Icons.speed_outlined : Icons.home_outlined),
@@ -51,8 +70,8 @@ class _HomeShellState extends State<HomeShell> {
                 selectedIcon: const Icon(Icons.confirmation_number),
                 label: context.tr('nav_trips')),
           NavigationDestination(
-              icon: const Icon(Icons.notifications_none_rounded),
-              selectedIcon: const Icon(Icons.notifications_rounded),
+              icon: _AlertsIcon(selected: false, enabled: s.loggedIn),
+              selectedIcon: _AlertsIcon(selected: true, enabled: s.loggedIn),
               label: context.tr('nav_alerts')),
           NavigationDestination(
               icon: const Icon(Icons.person_outline_rounded),
@@ -64,69 +83,368 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-class CustomerHome extends StatelessWidget {
-  const CustomerHome({super.key});
+/// Bell with the unread count (signed-in users only).
+class _AlertsIcon extends StatefulWidget {
+  const _AlertsIcon({required this.selected, required this.enabled});
+  final bool selected;
+  final bool enabled;
+  @override
+  State<_AlertsIcon> createState() => _AlertsIconState();
+}
+
+class _AlertsIconState extends State<_AlertsIcon> {
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AlertsIcon old) {
+    super.didUpdateWidget(old);
+    if (old.enabled != widget.enabled) _load();
+  }
+
+  Future<void> _load() async {
+    if (!widget.enabled) {
+      if (mounted) setState(() => _count = 0);
+      return;
+    }
+    try {
+      final r = await context.read<AppState>().api.get('/api/notifications/unread-count') as Map<String, dynamic>;
+      if (mounted) setState(() => _count = toInt(r['count']));
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Icon(widget.selected ? Icons.notifications_rounded : Icons.notifications_none_rounded);
+    if (_count <= 0) return icon;
+    return Badge(label: Text(_count > 99 ? '99+' : '$_count'), child: icon);
+  }
+}
+
+/// Customer home: greeting, map with "Where are you going?", services, live/upcoming trip, routes, offers, safety.
+class CustomerHome extends StatefulWidget {
+  const CustomerHome({super.key, this.onOpenTab});
+  final ValueChanged<int>? onOpenTab;
+  @override
+  State<CustomerHome> createState() => _CustomerHomeState();
+}
+
+class _CustomerHomeState extends State<CustomerHome> {
+  static const _fallback = LatLng(17.385, 78.4867); // Hyderabad
+  LatLng? _here;
+  bool _located = false;
+  int _refresh = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _locate();
+  }
+
+  Future<void> _locate() async {
+    final p = await currentPosition();
+    if (!mounted) return;
+    setState(() {
+      _here = p == null ? null : LatLng(p.latitude, p.longitude);
+      _located = true;
+    });
+  }
+
+  void _open(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+
+  String _greetingKey() {
+    final h = DateTime.now().hour;
+    return h < 12 ? 'good_morning' : (h < 17 ? 'good_afternoon' : 'good_evening');
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final first = s.user?.fullName.split(' ').first ?? '';
+    final t = Theme.of(context).textTheme;
+    final first = s.user?.fullName.split(' ').first;
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(RbSpace.lg), children: [
-        Row(children: [
-          const BrandMark(size: 40),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(context.tr('hello_name', {'name': first}), style: Theme.of(context).textTheme.titleLarge),
-              Text(context.tr('where_today'), style: Theme.of(context).textTheme.bodyMedium),
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: () async {
+          setState(() => _refresh++);
+          await _locate();
+        },
+        child: ListView(padding: const EdgeInsets.fromLTRB(RbSpace.md, RbSpace.sm, RbSpace.md, 96), children: [
+          // ---------------- header
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(context.tr(_greetingKey()), style: t.bodyMedium),
+                Text(first == null || first.isEmpty ? context.tr('hello_guest') : context.tr('hello_name', {'name': first}),
+                    style: t.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+            IconButton.filledTonal(
+              tooltip: context.tr('nav_alerts'),
+              icon: const Icon(Icons.notifications_none_rounded),
+              onPressed: () async {
+                if (await requireLogin(context, reasonKey: 'signin_reason_alerts')) widget.onOpenTab?.call(2);
+              },
+            ),
+            const SizedBox(width: 6),
+            Semantics(
+              button: true,
+              label: context.tr('nav_profile'),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => widget.onOpenTab?.call(3),
+                child: CircleAvatar(
+                  radius: 21,
+                  backgroundColor: s.accent.color,
+                  child: first == null || first.isEmpty
+                      ? const Icon(Icons.person_outline_rounded, color: Colors.white)
+                      : Text(first[0].toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+          ]),
+          const SizedBox(height: RbSpace.md),
+
+          // ---------------- map + where to
+          _MapHero(
+            here: _here,
+            located: _located,
+            fallback: _fallback,
+            onWhereTo: () => _open(const LocalRideScreen()),
+            onRetryLocation: _locate,
+          ),
+          const SizedBox(height: RbSpace.lg),
+
+          // ---------------- services
+          Text(context.tr('home_services'), style: t.titleMedium),
+          const SizedBox(height: RbSpace.sm),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                child: _ServiceTile(
+                  key: const Key('service_local'),
+                  color: RbService.local,
+                  icon: Icons.two_wheeler_rounded,
+                  title: 'LocalRide',
+                  subtitle: context.tr('local_kinds'),
+                  onTap: () => _open(const LocalRideScreen()),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _ServiceTile(
+                  key: const Key('service_bus'),
+                  color: RbService.bus,
+                  icon: Icons.directions_bus_filled_rounded,
+                  title: 'BookTheBus',
+                  subtitle: context.tr('bus_short'),
+                  onTap: () => _open(const BusSearchScreen()),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _ServiceTile(
+                  key: const Key('service_friendly'),
+                  color: RbService.friendly,
+                  icon: Icons.groups_2_rounded,
+                  title: 'FriendlyRide',
+                  subtitle: context.tr('friendly_short'),
+                  onTap: () => _open(const FriendlyHomeScreen()),
+                ),
+              ),
             ]),
           ),
-          IconButton(
-            tooltip: context.tr('support'),
-            icon: const Icon(Icons.support_agent_rounded),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportHomeScreen())),
+
+          // ---------------- live and upcoming trips (signed in)
+          if (s.loggedIn) _UpcomingTrips(key: ValueKey('up$_refresh'), onSeeAll: () => widget.onOpenTab?.call(1)),
+
+          // ---------------- guest banner
+          if (!s.loggedIn) ...[
+            const SizedBox(height: RbSpace.lg),
+            _GuestBanner(onSignIn: () => requireLogin(context)),
+          ],
+
+          // ---------------- recent searches (signed in)
+          if (s.loggedIn) _RecentSearches(key: ValueKey('rs$_refresh')),
+
+          // ---------------- popular routes
+          _PopularRoutes(key: ValueKey('pr$_refresh')),
+
+          // ---------------- offers
+          _Offers(key: ValueKey('of$_refresh')),
+
+          // ---------------- safety and support
+          const SizedBox(height: RbSpace.lg),
+          Text(context.tr('home_help'), style: t.titleMedium),
+          const SizedBox(height: RbSpace.sm),
+          Row(children: [
+            Expanded(
+              child: _HelpTile(
+                icon: Icons.shield_outlined,
+                color: RbColors.danger,
+                title: context.tr('safety_title'),
+                subtitle: context.tr('safety_short'),
+                onTap: () async {
+                  if (s.loggedIn) {
+                    _open(const SosScreen());
+                  } else {
+                    _showGuestSafety(context);
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _HelpTile(
+                icon: Icons.support_agent_rounded,
+                color: s.accent.color,
+                title: context.tr('support'),
+                subtitle: context.tr('support_short'),
+                onTap: () async {
+                  if (await requireLogin(context, reasonKey: 'signin_reason_support') && context.mounted) {
+                    _open(const SupportHomeScreen());
+                  }
+                },
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+void _showGuestSafety(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(RbSpace.lg, 0, RbSpace.lg, RbSpace.lg),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.emergency_outlined, color: RbColors.danger),
+            const SizedBox(width: 10),
+            Expanded(child: Text(ctx.tr('emergency_title'), style: Theme.of(ctx).textTheme.titleLarge)),
+          ]),
+          const SizedBox(height: RbSpace.md),
+          Text(ctx.tr('emergency_guest_body')),
+          const SizedBox(height: RbSpace.md),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              requireLogin(context, reasonKey: 'signin_reason_safety');
+            },
+            icon: const Icon(Icons.login_rounded),
+            label: Text(ctx.tr('sign_in')),
           ),
         ]),
-        const SizedBox(height: RbSpace.lg),
-        _ServiceCard(
-          title: 'BookTheBus',
-          subtitle: context.tr('bus_tagline'),
-          icon: Icons.directions_bus_filled_rounded,
-          colors: const [Color(0xFF0E1A2B), Color(0xFF26415F)],
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusSearchScreen())),
+      ),
+    ),
+  );
+}
+
+class _MapHero extends StatelessWidget {
+  const _MapHero({required this.here, required this.located, required this.fallback, required this.onWhereTo, required this.onRetryLocation});
+  final LatLng? here;
+  final bool located;
+  final LatLng fallback;
+  final VoidCallback onWhereTo;
+  final VoidCallback onRetryLocation;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final center = here ?? fallback;
+    return Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), boxShadow: RbShadow.card(context)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        SizedBox(
+          height: 170,
+          child: Stack(children: [
+            FlutterMap(
+              key: ValueKey(center),
+              options: MapOptions(
+                initialCenter: center,
+                initialZoom: 14,
+                interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+              ),
+              children: [
+                osmTiles(),
+                if (here != null)
+                  MarkerLayer(markers: [
+                    Marker(
+                      point: here!,
+                      width: 28,
+                      height: 28,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: cs.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 4),
+                          boxShadow: [BoxShadow(color: cs.primary.withValues(alpha: 0.4), blurRadius: 12)],
+                        ),
+                      ),
+                    ),
+                  ]),
+              ],
+            ),
+            Positioned(
+              left: 12,
+              top: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: (dark ? RbColors.cardDark : Colors.white).withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(here != null ? Icons.my_location_rounded : Icons.location_searching_rounded, size: 16, color: cs.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    context.tr(here != null ? 'pickup_current' : (located ? 'location_off' : 'locating')),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                  ),
+                  if (located && here == null) ...[
+                    const SizedBox(width: 4),
+                    InkWell(onTap: onRetryLocation, child: Icon(Icons.refresh_rounded, size: 16, color: cs.primary)),
+                  ],
+                ]),
+              ),
+            ),
+          ]),
         ),
-        const SizedBox(height: RbSpace.md),
-        Row(children: [
-          Expanded(
-            child: _ServiceCard(
-              title: 'FriendlyRide',
-              subtitle: context.tr('friendly_tagline'),
-              icon: Icons.groups_2_rounded,
-              compact: true,
-              colors: [s.accent.color, Color.lerp(s.accent.color, Colors.black, 0.35)!],
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendlyHomeScreen())),
+        Material(
+          color: dark ? RbColors.cardDark : Colors.white,
+          child: InkWell(
+            key: const Key('where_to'),
+            onTap: onWhereTo,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(RbSpace.md, 14, RbSpace.md, 14),
+              child: Row(children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(Icons.search_rounded, color: cs.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(context.tr('where_to'), style: Theme.of(context).textTheme.titleMedium),
+                    Text(context.tr('where_to_hint'), style: Theme.of(context).textTheme.bodySmall),
+                  ]),
+                ),
+                Icon(Icons.arrow_forward_rounded, color: cs.primary),
+              ]),
             ),
-          ),
-          const SizedBox(width: RbSpace.md),
-          Expanded(
-            child: _ServiceCard(
-              title: 'LocalRide',
-              subtitle: context.tr('local_tagline'),
-              icon: Icons.two_wheeler_rounded,
-              compact: true,
-              colors: const [Color(0xFF7A4B12), Color(0xFFB7791F)],
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LocalRideScreen())),
-            ),
-          ),
-        ]),
-        const SizedBox(height: RbSpace.lg),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.verified_user_outlined),
-            title: Text(context.tr('safety_title')),
-            subtitle: Text(context.tr('safety_subtitle')),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SosScreen())),
           ),
         ),
       ]),
@@ -134,48 +452,408 @@ class CustomerHome extends StatelessWidget {
   }
 }
 
-class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.colors,
-    required this.onTap,
-    this.compact = false,
-  });
+class _ServiceTile extends StatelessWidget {
+  const _ServiceTile({super.key, required this.color, required this.icon, required this.title, required this.subtitle, required this.onTap});
+  final Color color;
+  final IconData icon;
   final String title;
   final String subtitle;
-  final IconData icon;
-  final List<Color> colors;
   final VoidCallback onTap;
-  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       button: true,
       label: '$title. $subtitle',
       child: Material(
-        borderRadius: BorderRadius.circular(22),
+        color: dark ? RbColors.cardDark : Colors.white,
+        borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Ink(
-            height: compact ? 150 : 170,
-            decoration: BoxDecoration(gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight)),
-            child: Padding(
-              padding: const EdgeInsets.all(RbSpace.md + 2),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(icon, color: Colors.white, size: compact ? 30 : 38),
-                const Spacer(),
-                Text(title, style: TextStyle(color: Colors.white, fontSize: compact ? 18 : 24, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 2),
-                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE2E8F0))),
-              ]),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: color.withValues(alpha: dark ? 0.35 : 0.18)),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [color.withValues(alpha: dark ? 0.16 : 0.08), color.withValues(alpha: 0.0)],
+              ),
             ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(13)),
+                child: Icon(icon, color: Colors.white, size: 24),
+              ),
+              const SizedBox(height: 12),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+              ),
+              const SizedBox(height: 2),
+              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+            ]),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _HelpTile extends StatelessWidget {
+  const _HelpTile({required this.icon, required this.color, required this.title, required this.subtitle, required this.onTap});
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => InfoCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ),
+        ]),
+      );
+}
+
+class _GuestBanner extends StatelessWidget {
+  const _GuestBanner({required this.onSignIn});
+  final VoidCallback onSignIn;
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(RbSpace.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(colors: [RbColors.ink, Color.lerp(RbColors.ink, cs.primary, 0.5)!]),
+      ),
+      child: Row(children: [
+        const Icon(Icons.explore_outlined, color: Colors.white, size: 30),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(context.tr('guest_banner_title'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+            const SizedBox(height: 2),
+            Text(context.tr('guest_banner_body'), style: const TextStyle(color: Color(0xFFD5DEEA), fontSize: 13)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 40), backgroundColor: Colors.white, foregroundColor: RbColors.ink),
+          onPressed: onSignIn,
+          child: Text(context.tr('sign_in')),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A heading with an optional "See all" action, used by the home sections.
+class _SectionHead extends StatelessWidget {
+  const _SectionHead(this.title, {this.action, this.onAction});
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: RbSpace.lg, bottom: RbSpace.sm),
+        child: Row(children: [
+          Expanded(child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium))),
+          if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
+        ]),
+      );
+}
+
+/// Live LocalRide (if any) and the next bus trips. Shows nothing when there is nothing to show.
+class _UpcomingTrips extends StatelessWidget {
+  const _UpcomingTrips({super.key, this.onSeeAll});
+  final VoidCallback? onSeeAll;
+
+  static bool _activeRide(String st) => !(st == 'COMPLETED' || st == 'NO_DRIVER' || st.startsWith('CANCELLED') || st == 'REJECTED');
+
+  Future<List<Map<String, dynamic>>> _load(ApiClient api) async {
+    final out = <Map<String, dynamic>>[];
+    try {
+      final rides = ApiClient.items(await api.get('/api/localride/rides'));
+      for (final r in rides.cast<Map<String, dynamic>>()) {
+        if (_activeRide('${r['status']}')) out.add({'kind': 'LOCAL', ...r});
+      }
+    } catch (_) {}
+    try {
+      final now = DateTime.now();
+      final bookings = ((await api.get('/api/bus/bookings')) as List).cast<Map<String, dynamic>>();
+      final next = bookings.where((b) {
+        final t = b['trip'] as Map<String, dynamic>? ?? const {};
+        final dep = toDate(t['departureAt']);
+        return '${b['status']}' == 'CONFIRMED' && dep != null && dep.isAfter(now);
+      }).toList()
+        ..sort((a, b) => (toDate((a['trip'] as Map)['departureAt']) ?? now).compareTo(toDate((b['trip'] as Map)['departureAt']) ?? now));
+      out.addAll(next.take(2).map((b) => {'kind': 'BUS', ...b}));
+    } catch (_) {}
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<AppState>().api;
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _load(api),
+      builder: (context, snap) {
+        final list = snap.data ?? const [];
+        if (list.isEmpty) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _SectionHead(context.tr('your_trips'), action: context.tr('see_all'), onAction: onSeeAll),
+          for (final x in list)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: x['kind'] == 'LOCAL' ? _LiveRideCard(r: x) : _BusTripCard(b: x),
+            ),
+        ]);
+      },
+    );
+  }
+}
+
+class _LiveRideCard extends StatelessWidget {
+  const _LiveRideCard({required this.r});
+  final Map<String, dynamic> r;
+  @override
+  Widget build(BuildContext context) {
+    return InfoCard(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LocalRideTrackScreen(rideId: toInt(r['id'])))),
+      child: Row(children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(color: RbService.local.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+          child: Icon(vehicleIcon('${r['vehicleType']}'), color: RbService.local),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(context.tr('live_ride'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('${r['rideRef'] ?? ''} · ${Fmt.money(toDouble(r['finalFare'] ?? r['estFare']))}',
+                style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+        StatusChip('${r['status']}'),
+      ]),
+    );
+  }
+}
+
+class _BusTripCard extends StatelessWidget {
+  const _BusTripCard({required this.b});
+  final Map<String, dynamic> b;
+  @override
+  Widget build(BuildContext context) {
+    final t = b['trip'] as Map<String, dynamic>? ?? const {};
+    final dep = toDate(t['departureAt']);
+    return InfoCard(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BookingDetailScreen(bookingId: toInt(b['id'])))),
+      child: Row(children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(color: RbService.bus.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+          child: const Icon(Icons.directions_bus_filled_rounded, color: RbService.bus),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${t['fromCity']} → ${t['toCity']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('${Fmt.dateTime(dep)} · ${t['operatorName'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        ),
+        const Icon(Icons.qr_code_2_rounded),
+      ]),
+    );
+  }
+}
+
+class _RecentSearches extends StatelessWidget {
+  const _RecentSearches({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<AppState>().api;
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: () async {
+        try {
+          return ((await api.get('/api/bus/searches/recent')) as List).cast<Map<String, dynamic>>();
+        } catch (_) {
+          return <Map<String, dynamic>>[];
+        }
+      }(),
+      builder: (context, snap) {
+        final list = snap.data ?? const [];
+        if (list.isEmpty) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _SectionHead(context.tr('recent_searches')),
+          for (final r in list.take(3))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InfoCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                onTap: () => openBusRoute(context, r),
+                child: Row(children: [
+                  const Icon(Icons.history_rounded),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('${r['fromCity']} → ${r['toCity']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                  const Icon(Icons.chevron_right_rounded),
+                ]),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+}
+
+/// Opens bus results for a route map (fromCityId, fromCity, toCityId, toCity), today, 1 passenger.
+void openBusRoute(BuildContext context, Map<String, dynamic> r) {
+  final from = City(toInt(r['fromCityId']), '${r['fromCity']}', '', '', 0, 0);
+  final to = City(toInt(r['toCityId']), '${r['toCity']}', '', '', 0, 0);
+  Navigator.push(context, MaterialPageRoute(builder: (_) => BusResultsScreen(from: from, to: to, date: DateTime.now(), passengers: 1)));
+}
+
+class _PopularRoutes extends StatelessWidget {
+  const _PopularRoutes({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<AppState>().api;
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: () async {
+        try {
+          return ((await api.get('/api/public/bus/popular-routes', auth: false)) as List).cast<Map<String, dynamic>>();
+        } catch (_) {
+          return <Map<String, dynamic>>[];
+        }
+      }(),
+      builder: (context, snap) {
+        final list = snap.data ?? const [];
+        if (list.isEmpty) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _SectionHead(context.tr('popular_routes')),
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: list.length.clamp(0, 10),
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, i) {
+                final r = list[i];
+                return SizedBox(
+                  width: 176,
+                  child: InfoCard(
+                    padding: const EdgeInsets.all(12),
+                    onTap: () => openBusRoute(context, r),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Row(children: [
+                        const Icon(Icons.directions_bus_outlined, size: 18, color: RbService.bus),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text('${r['fromCity']}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ]),
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        const Icon(Icons.south_east_rounded, size: 16),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text('${r['toCity']}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ]),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+class _Offers extends StatelessWidget {
+  const _Offers({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<AppState>().api;
+    final cs = Theme.of(context).colorScheme;
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: () async {
+        try {
+          return ((await api.get('/api/public/bus/offers', auth: false)) as List).cast<Map<String, dynamic>>();
+        } catch (_) {
+          return <Map<String, dynamic>>[];
+        }
+      }(),
+      builder: (context, snap) {
+        final list = snap.data ?? const [];
+        if (list.isEmpty) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _SectionHead(context.tr('offers')),
+          SizedBox(
+            height: 112,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: list.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, i) {
+                final o = list[i];
+                return Container(
+                  width: 250,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [cs.primary, Color.lerp(cs.primary, RbColors.ink, 0.5)!],
+                    ),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Icon(Icons.local_offer_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
+                        child: Text('${o['code']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                      ),
+                    ]),
+                    const Spacer(),
+                    Text('${o['title'] ?? ''}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text('${o['description'] ?? ''}',
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE6ECF4), fontSize: 12.5)),
+                  ]),
+                );
+              },
+            ),
+          ),
+        ]);
+      },
     );
   }
 }
@@ -191,9 +869,9 @@ class MyTripsScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text(context.tr('nav_trips')),
           bottom: TabBar(tabs: [
-            Tab(text: context.tr('tab_bus')),
-            Tab(text: 'FriendlyRide'),
-            Tab(text: 'LocalRide'),
+            Tab(icon: const Icon(Icons.directions_bus_outlined, size: 20), text: context.tr('tab_bus')),
+            const Tab(icon: Icon(Icons.groups_2_outlined, size: 20), text: 'FriendlyRide'),
+            const Tab(icon: Icon(Icons.two_wheeler_outlined, size: 20), text: 'LocalRide'),
           ]),
         ),
         body: const TabBarView(children: [

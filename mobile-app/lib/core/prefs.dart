@@ -29,6 +29,10 @@ class Prefs {
   String? get introLastShown => _p.getString('introLastShown');
   Future<void> setIntroLastShown(String v) => _p.setString('introLastShown', v);
 
+  /// Guest mode: exploring without an account. No account or token is created for guests.
+  bool get guestMode => _p.getBool('guestMode') ?? false;
+  Future<void> setGuestMode(bool v) => _p.setBool('guestMode', v);
+
   bool get driverMode => _p.getBool('driverMode') ?? false;
   Future<void> setDriverMode(bool v) => _p.setBool('driverMode', v);
 

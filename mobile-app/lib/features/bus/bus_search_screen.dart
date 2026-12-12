@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/city_picker.dart';
+import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../friendly/friendly_home_screen.dart' show SeatStepper;
@@ -85,8 +86,8 @@ class _BusSearchScreenState extends State<BusSearchScreen> {
         ]),
         const SizedBox(height: RbSpace.md),
         FilledButton.icon(key: const Key('bus_search'), onPressed: _go, icon: const Icon(Icons.search), label: Text(context.tr('search_buses'))),
-        SectionTitle(context.tr('recent_searches')),
-        AsyncView<List<Map<String, dynamic>>>(
+        if (context.watch<AppState>().loggedIn) SectionTitle(context.tr('recent_searches')),
+        if (context.watch<AppState>().loggedIn) AsyncView<List<Map<String, dynamic>>>(
           embedded: true,
           load: () async => ((await api.get('/api/bus/searches/recent')) as List).cast<Map<String, dynamic>>(),
           isEmpty: (l) => l.isEmpty,
@@ -152,7 +153,8 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
   String? _seatType;
 
   Future<List<Map<String, dynamic>>> _load() async {
-    final r = await context.read<AppState>().api.post('/api/bus/search', {
+    final s = context.read<AppState>();
+    final r = await s.api.post(s.loggedIn ? '/api/bus/search' : '/api/public/bus/search', {
       'fromCityId': widget.from.id,
       'toCityId': widget.to.id,
       'date': Fmt.apiDate(_date),

@@ -37,6 +37,26 @@ class RbColors {
   static const seatLadies = Color(0xFFF7C9D7);
 }
 
+/// Soft layered shadows (cards float a little above the warm paper background).
+class RbShadow {
+  static List<BoxShadow> card(BuildContext context) => Theme.of(context).brightness == Brightness.dark
+      ? const []
+      : const [
+          BoxShadow(color: Color(0x0F0E1A2B), blurRadius: 18, offset: Offset(0, 6)),
+          BoxShadow(color: Color(0x0A0E1A2B), blurRadius: 3, offset: Offset(0, 1)),
+        ];
+  static const List<BoxShadow> raised = [
+    BoxShadow(color: Color(0x220E1A2B), blurRadius: 28, offset: Offset(0, 12)),
+  ];
+}
+
+/// Brand colours for the three services (used for icons, chips and hero tiles in light and dark).
+class RbService {
+  static const local = Color(0xFFE08A1E); // LocalRide: saffron
+  static const bus = Color(0xFF2F5BD3); // BookTheBus: royal blue
+  static const friendly = Color(0xFF14A37F); // FriendlyRide: green
+}
+
 class RbSpace {
   static const xs = 4.0;
   static const sm = 8.0;

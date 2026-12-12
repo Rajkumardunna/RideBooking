@@ -30,3 +30,7 @@ backend/uploads/
 builds/testing/*.apk
 mobile-app/android/build/
 **/build/
+
+# Files uploaded at runtime (driver documents from tests and local runs)
+uploads/
+backend/uploads/

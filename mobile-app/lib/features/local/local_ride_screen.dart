@@ -10,6 +10,7 @@ import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
+import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../payment/payment_screens.dart';
@@ -84,7 +85,8 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
   Future<void> _getEstimate() async {
     setState(() => _busy = true);
     try {
-      final r = await context.read<AppState>().api.post('/api/localride/estimate', {
+      final st = context.read<AppState>();
+      final r = await st.api.post(st.loggedIn ? '/api/localride/estimate' : '/api/public/localride/estimate', {
         'pickupLat': _pickup!.latitude,
         'pickupLng': _pickup!.longitude,
         'dropLat': _drop!.latitude,
@@ -103,6 +105,8 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
   }
 
   Future<void> _book() async {
+    if (!await requireLogin(context, reasonKey: 'signin_reason_book')) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final r = await context.read<AppState>().api.post('/api/localride/rides', {

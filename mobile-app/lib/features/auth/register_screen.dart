@@ -22,6 +22,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   final _referral = TextEditingController();
+  final _pass2 = TextEditingController();
+  bool _hide = true;
   String? _gender;
   bool _sent = false;
   bool _busy = false;
@@ -66,7 +68,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           null,
           false);
       await s.onLoggedIn(r as Map<String, dynamic>);
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -81,12 +83,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       body: Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.all(RbSpace.lg), children: [
+          _StepHeader(step: _sent ? 2 : 1),
+          const SizedBox(height: RbSpace.lg),
           TextFormField(
             controller: _phone,
             enabled: !_sent,
             keyboardType: TextInputType.phone,
             maxLength: 10,
-            decoration: InputDecoration(labelText: context.tr('mobile_number'), prefixText: '+91  ', counterText: ''),
+            decoration: InputDecoration(
+                labelText: context.tr('mobile_number'),
+                prefixIcon: const Icon(Icons.phone_iphone_rounded),
+                prefixText: '+91  ',
+                counterText: ''),
             validator: (v) => phoneValidator(context, v),
           ),
           const SizedBox(height: RbSpace.md),
@@ -133,9 +141,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: RbSpace.md),
             TextFormField(
               controller: _pass,
-              obscureText: true,
-              decoration: InputDecoration(labelText: context.tr('password')),
+              obscureText: _hide,
+              decoration: InputDecoration(
+                labelText: context.tr('password'),
+                helperText: context.tr('password_rule'),
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  tooltip: context.tr(_hide ? 'show_password' : 'hide_password'),
+                  icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  onPressed: () => setState(() => _hide = !_hide),
+                ),
+              ),
               validator: (v) => passwordValidator(context, v),
+            ),
+            const SizedBox(height: RbSpace.md),
+            TextFormField(
+              controller: _pass2,
+              obscureText: _hide,
+              decoration: InputDecoration(labelText: context.tr('confirm_password'), prefixIcon: const Icon(Icons.lock_reset_rounded)),
+              validator: (v) => v == _pass.text ? null : context.tr('validation_password_match'),
             ),
             const SizedBox(height: RbSpace.md),
             TextFormField(controller: _referral, decoration: InputDecoration(labelText: context.tr('referral_optional'))),
@@ -145,5 +169,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ]),
       ),
     );
+  }
+}
+
+/// "Step 1 of 2" header so new users know how long sign-up takes.
+class _StepHeader extends StatelessWidget {
+  const _StepHeader({required this.step});
+  final int step;
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(context.tr(step == 1 ? 'register_step1' : 'register_step2'), style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 4),
+      Text(context.tr('register_step_of', {'step': step}), style: Theme.of(context).textTheme.bodyMedium),
+      const SizedBox(height: RbSpace.sm),
+      Row(children: [
+        for (var i = 1; i <= 2; i++) ...[
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              height: 6,
+              decoration: BoxDecoration(
+                color: i <= step ? cs.primary : cs.primary.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+          if (i == 1) const SizedBox(width: 6),
+        ],
+      ]),
+    ]);
   }
 }

@@ -65,10 +65,28 @@ class AppState extends ChangeNotifier {
   // ---------- login ----------
   bool get loggedIn => user != null;
 
+  /// Exploring without an account (public information only). Booking, payment and account screens ask to sign in.
+  bool get guest => user == null && prefs.guestMode;
+
+  Future<void> enterGuest() async {
+    await prefs.setGuestMode(true);
+    sessionExpired = false;
+    notifyListeners();
+  }
+
+  /// Back to the welcome screen from guest mode.
+  Future<void> leaveGuest() async {
+    await prefs.setGuestMode(false);
+    notifyListeners();
+  }
+
   Future<void> onLoggedIn(Map<String, dynamic> tokenResponse) async {
     await tokens.save(tokenResponse['accessToken'] as String, tokenResponse['refreshToken'] as String);
     user = UserView.fromJson(tokenResponse['user'] as Map<String, dynamic>);
     sessionExpired = false;
+    await prefs.setGuestMode(false);
+    // The backend role decides the start screen: drivers open the Driver dashboard, everyone else Customer home.
+    await prefs.setDriverMode(user!.isDriver);
     _applyUserPrefs();
     notifyListeners();
   }
@@ -138,7 +156,9 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- driver mode ----------
-  bool get driverMode => prefs.driverMode;
+  /// Driver dashboard: on by default for DRIVER accounts after login; others reach it only through
+  /// "Drive with RideBokking" (driver application and its status).
+  bool get driverMode => prefs.driverMode && loggedIn;
 
   Future<void> setDriverMode(bool v) async {
     await prefs.setDriverMode(v);

@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/city_picker.dart';
+import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../rides/ride_common.dart';
@@ -99,7 +100,8 @@ class FriendlyResultsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text('${from.name} → ${to.name}')),
       body: AsyncView<List<Map<String, dynamic>>>(
-        load: () async => ((await api.get('/api/friendlyride/search',
+        load: () async => ((await api.get(context.read<AppState>().loggedIn ? '/api/friendlyride/search' : '/api/public/friendlyride/search',
+                auth: context.read<AppState>().loggedIn,
                 query: {'fromCityId': from.id, 'toCityId': to.id, 'date': Fmt.apiDate(date), 'seats': seats})) as List)
             .cast<Map<String, dynamic>>(),
         isEmpty: (l) => l.isEmpty,
@@ -181,6 +183,8 @@ class _FriendlyTripScreenState extends State<FriendlyTripScreen> {
       showInfo(context, context.tr('price_above_cap', {'max': Fmt.money(max)}));
       return;
     }
+    if (!await requireLogin(context, reasonKey: 'signin_reason_book')) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final t = widget.view['trip'] as Map<String, dynamic>;

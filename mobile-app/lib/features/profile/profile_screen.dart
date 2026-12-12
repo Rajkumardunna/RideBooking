@@ -6,6 +6,7 @@ import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
+import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../bus/bus_account_screens.dart';
@@ -21,140 +22,130 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final u = s.user;
+    final cs = Theme.of(context).colorScheme;
+    void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+    Future<void> openSignedIn(Widget w, String reason) async {
+      if (await requireLogin(context, reasonKey: reason) && context.mounted) open(w);
+    }
+
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('nav_profile'))),
-      body: ListView(padding: const EdgeInsets.all(RbSpace.md), children: [
-        if (u != null)
-          InfoCard(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EditProfileScreen())),
-            child: Row(children: [
-              CircleAvatar(radius: 28, child: Text(u.fullName.isEmpty ? '?' : u.fullName[0].toUpperCase())),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(u.fullName, style: Theme.of(context).textTheme.titleMedium),
-                  Text('+91 ${u.phone}'),
-                  if (u.referralCode != null)
-                    Text(context.tr('referral_code', {'code': u.referralCode}), style: Theme.of(context).textTheme.bodySmall),
-                ]),
+      body: ListView(padding: const EdgeInsets.fromLTRB(RbSpace.md, RbSpace.sm, RbSpace.md, RbSpace.md), children: [
+        _ProfileHeader(onEdit: u == null ? null : () => open(const EditProfileScreen())),
+        if (u != null) ...[
+          const SizedBox(height: RbSpace.md),
+          if (u.isDriver || s.driverMode)
+            _Group(children: [
+              SwitchListTile(
+                secondary: Icon(Icons.local_taxi_outlined, color: cs.primary),
+                title: Text(context.tr('driver_mode')),
+                subtitle: Text(context.tr(s.driverMode ? 'driver_mode_on' : 'driver_mode_off')),
+                value: s.driverMode,
+                onChanged: (v) => s.setDriverMode(v),
               ),
-              const Icon(Icons.edit_outlined),
+            ])
+          else
+            _Group(children: [
+              ListTile(
+                leading: Icon(Icons.local_taxi_outlined, color: cs.primary),
+                title: Text(context.tr('drive_with_us')),
+                subtitle: Text(context.tr('drive_with_us_body')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => s.setDriverMode(true),
+              ),
             ]),
-          ),
-        const SizedBox(height: RbSpace.md),
-        Card(
-          child: SwitchListTile(
-            secondary: const Icon(Icons.local_taxi_outlined),
-            title: Text(context.tr('driver_mode')),
-            subtitle: Text(context.tr('driver_mode_help')),
-            value: s.driverMode,
-            onChanged: (v) => s.setDriverMode(v),
-          ),
-        ),
+          SectionTitle(context.tr('account')),
+          _Group(children: [
+            _Tile(Icons.badge_outlined, context.tr('personal_info'), () => open(const EditProfileScreen())),
+            _Tile(Icons.people_outline, context.tr('saved_passengers'), () => open(const SavedPassengersScreen())),
+            _Tile(Icons.receipt_long_outlined, context.tr('payment_history'), () => open(const PaymentHistoryScreen())),
+            _Tile(Icons.stars_outlined, context.tr('reward_points'), () => open(const LoyaltyScreen())),
+            _Tile(Icons.devices_outlined, context.tr('devices'), () => open(const SessionsScreen())),
+            _Tile(Icons.password_rounded, context.tr('change_password'), () => open(const ChangePasswordScreen())),
+          ]),
+        ],
         SectionTitle(context.tr('settings')),
-        Card(
-          child: Column(children: [
-            ListTile(
-              leading: const Icon(Icons.translate_rounded),
-              title: Text(context.tr('language')),
-              subtitle: Text(AppStrings.nativeNames[s.locale.languageCode] ?? s.locale.languageCode),
-              onTap: () => _pickLanguage(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.dark_mode_outlined),
-              title: Text(context.tr('theme')),
-              subtitle: Text(context.tr('theme_${s.prefs.themeMode}')),
-              onTap: () => _pickTheme(context),
-            ),
-            ListTile(
-              leading: Icon(Icons.palette_outlined, color: s.accent.color),
-              title: Text(context.tr('accent_colour')),
-              subtitle: Wrap(spacing: 10, children: [
-                for (final a in Accent.values)
-                  Semantics(
-                    button: true,
-                    selected: a == s.accent,
-                    label: context.tr('accent_${a.apiName}'),
-                    child: InkWell(
-                      onTap: () => s.setAccent(a),
-                      customBorder: const CircleBorder(),
-                      child: Container(
-                        margin: const EdgeInsets.only(top: 8),
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: a.color,
-                          shape: BoxShape.circle,
-                          border: Border.all(width: 3, color: a == s.accent ? Theme.of(context).colorScheme.onSurface : Colors.transparent),
-                        ),
+        _Group(children: [
+          ListTile(
+            leading: const Icon(Icons.translate_rounded),
+            title: Text(context.tr('language')),
+            subtitle: Text(AppStrings.nativeNames[s.locale.languageCode] ?? s.locale.languageCode),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _pickLanguage(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.dark_mode_outlined),
+            title: Text(context.tr('theme')),
+            subtitle: Text(context.tr('theme_${s.prefs.themeMode}')),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _pickTheme(context),
+          ),
+          ListTile(
+            leading: Icon(Icons.palette_outlined, color: s.accent.color),
+            title: Text(context.tr('accent_colour')),
+            subtitle: Wrap(spacing: 10, children: [
+              for (final a in Accent.values)
+                Semantics(
+                  button: true,
+                  selected: a == s.accent,
+                  label: context.tr('accent_${a.apiName}'),
+                  child: InkWell(
+                    onTap: () => s.setAccent(a),
+                    customBorder: const CircleBorder(),
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 8),
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: a.color,
+                        shape: BoxShape.circle,
+                        border: Border.all(width: 3, color: a == s.accent ? cs.onSurface : Colors.transparent),
                       ),
+                      child: a == s.accent ? const Icon(Icons.check_rounded, color: Colors.white, size: 18) : null,
                     ),
                   ),
-              ]),
-            ),
+                ),
+            ]),
+          ),
+          ListTile(
+            leading: const Icon(Icons.dns_outlined),
+            title: Text(context.tr('server_address')),
+            subtitle: Text(s.prefs.serverUrl),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => open(const ServerSettingsScreen()),
+          ),
+        ]),
+        SectionTitle(context.tr('help_section')),
+        _Group(children: [
+          _Tile(Icons.shield_outlined, context.tr('safety_title'), () => openSignedIn(const SosScreen(), 'signin_reason_safety')),
+          _Tile(Icons.support_agent_rounded, context.tr('support'), () => openSignedIn(const SupportHomeScreen(), 'signin_reason_support')),
+          _Tile(Icons.info_outline_rounded, context.tr('about'), () => showAbout(context)),
+        ]),
+        const SizedBox(height: RbSpace.md),
+        if (u != null)
+          _Group(children: [
             ListTile(
-              leading: const Icon(Icons.dns_outlined),
-              title: Text(context.tr('server_address')),
-              subtitle: Text(s.prefs.serverUrl),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServerSettingsScreen())),
-            ),
-          ]),
-        ),
-        SectionTitle(context.tr('account')),
-        Card(
-          child: Column(children: [
-            ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: Text(context.tr('payment_history')),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentHistoryScreen())),
-            ),
-            ListTile(
-              leading: const Icon(Icons.people_outline),
-              title: Text(context.tr('saved_passengers')),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SavedPassengersScreen())),
-            ),
-            ListTile(
-              leading: const Icon(Icons.stars_outlined),
-              title: Text(context.tr('reward_points')),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LoyaltyScreen())),
-            ),
-            ListTile(
-              leading: const Icon(Icons.devices_outlined),
-              title: Text(context.tr('devices')),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SessionsScreen())),
-            ),
-            ListTile(
-              leading: const Icon(Icons.password_rounded),
-              title: Text(context.tr('change_password')),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
-            ),
-            ListTile(
-              leading: const Icon(Icons.shield_outlined),
-              title: Text(context.tr('safety_title')),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SosScreen())),
-            ),
-            ListTile(
-              leading: const Icon(Icons.support_agent_rounded),
-              title: Text(context.tr('support')),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportHomeScreen())),
-            ),
-            ListTile(
-              leading: const Icon(Icons.info_outline_rounded),
-              title: Text(context.tr('about')),
-              onTap: () => showAbout(context),
-            ),
-            ListTile(
+              key: const Key('logout'),
               leading: const Icon(Icons.logout_rounded),
               title: Text(context.tr('logout')),
-              onTap: () => s.logout(),
+              onTap: () async {
+                if (await confirm(context, context.tr('logout'), context.tr('logout_confirm'))) await s.logout();
+              },
             ),
             ListTile(
-              leading: Icon(Icons.delete_forever_outlined, color: Theme.of(context).colorScheme.error),
-              title: Text(context.tr('delete_account'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              leading: Icon(Icons.delete_forever_outlined, color: cs.error),
+              title: Text(context.tr('delete_account'), style: TextStyle(color: cs.error)),
               onTap: () => _deleteAccount(context),
             ),
+          ])
+        else
+          _Group(children: [
+            ListTile(
+              leading: const Icon(Icons.exit_to_app_rounded),
+              title: Text(context.tr('leave_guest')),
+              onTap: () => s.leaveGuest(),
+            ),
           ]),
-        ),
         const SizedBox(height: RbSpace.lg),
         Center(child: Text(s.config.developerCredit, style: Theme.of(context).textTheme.bodySmall)),
         const SizedBox(height: 80),
@@ -235,6 +226,101 @@ class ProfileScreen extends StatelessWidget {
       if (context.mounted) showError(context, e);
     }
   }
+}
+
+/// Avatar, name and phone, or the guest invitation to sign in.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({this.onEdit});
+  final VoidCallback? onEdit;
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final u = s.user;
+    final accent = s.accent.color;
+    return Container(
+      padding: const EdgeInsets.all(RbSpace.md + 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [RbColors.ink, Color.lerp(RbColors.ink, accent, 0.5)!],
+        ),
+      ),
+      child: u == null
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const CircleAvatar(radius: 26, backgroundColor: Colors.white24, child: Icon(Icons.explore_outlined, color: Colors.white)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(context.tr('guest_profile_title'),
+                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text(context.tr('guest_profile_body'), style: const TextStyle(color: Color(0xFFD5DEEA))),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: RbSpace.md),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: RbColors.ink, minimumSize: const Size(0, 46)),
+                onPressed: () => requireLogin(context),
+                child: Text(context.tr('sign_in_or_create')),
+              ),
+            ])
+          : InkWell(
+              onTap: onEdit,
+              child: Row(children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: accent,
+                  child: Text(u.fullName.isEmpty ? '?' : u.fullName[0].toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(u.fullName, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text('+91 ${u.phone}', style: const TextStyle(color: Color(0xFFD5DEEA))),
+                    if (u.referralCode != null)
+                      Text(context.tr('referral_code', {'code': u.referralCode}),
+                          style: const TextStyle(color: Color(0xFFB9C6D8), fontSize: 12)),
+                  ]),
+                ),
+                const Icon(Icons.edit_outlined, color: Colors.white),
+              ]),
+            ),
+    );
+  }
+}
+
+/// A rounded group of list tiles.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 56),
+            children[i],
+          ],
+        ]),
+      );
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile(this.icon, this.title, this.onTap);
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: onTap,
+      );
 }
 
 class EditProfileScreen extends StatefulWidget {

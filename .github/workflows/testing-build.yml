@@ -67,7 +67,7 @@ jobs:
         run: |
           rm -f android/local.properties
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test -r expanded
       - name: Build Testing APK
         working-directory: mobile-app

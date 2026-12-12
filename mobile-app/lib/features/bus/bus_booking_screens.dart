@@ -5,6 +5,7 @@ import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
+import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../payment/payment_screens.dart';
@@ -27,7 +28,11 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
   bool _busy = false;
 
   Future<List<BusSeat>> _load() async {
-    final j = await context.read<AppState>().api.get('/api/bus/trips/${widget.tripId}/seats');
+    final s = context.read<AppState>();
+    // Guests see the public seat map; signed-in users also see their own seat locks.
+    final j = s.loggedIn
+        ? await s.api.get('/api/bus/trips/${widget.tripId}/seats')
+        : await s.api.get('/api/public/bus/trips/${widget.tripId}/seats', auth: false);
     final seats = (j as List).cast<Map<String, dynamic>>().map(BusSeat.fromJson).toList();
     for (final s in seats) {
       if (s.lockedByMe) _selected.add(s.number);
@@ -43,6 +48,8 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
   }
 
   Future<void> _continue(List<BusSeat> seats) async {
+    if (!await requireLogin(context, reasonKey: 'signin_reason_book')) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     final api = context.read<AppState>().api;
     try {
@@ -63,6 +70,8 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
   }
 
   Future<void> _waitlist() async {
+    if (!await requireLogin(context, reasonKey: 'signin_reason_book')) return;
+    if (!mounted) return;
     final n = await promptText(context, title: context.tr('how_many_seats'), keyboard: TextInputType.number, initial: '1');
     final seats = int.tryParse(n ?? '');
     if (seats == null || !mounted) return;
