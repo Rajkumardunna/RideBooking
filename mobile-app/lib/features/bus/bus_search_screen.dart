@@ -6,7 +6,6 @@ import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/city_picker.dart';
-import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../friendly/friendly_home_screen.dart' show SeatStepper;
