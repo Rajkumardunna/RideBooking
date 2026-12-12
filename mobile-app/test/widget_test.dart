@@ -31,6 +31,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.byKey(const Key('login_submit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('login_submit')));
     await tester.pump();
     expect(find.text('Enter a valid 10-digit mobile number'), findsOneWidget);
@@ -135,6 +136,7 @@ void main() {
     await tester.pumpWidget(wrap(s, const LoginScreen()));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('guest_continue')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('guest_continue')));
     await tester.pumpAndSettle();
     expect(s.guest, isTrue);
