@@ -7,8 +7,8 @@
 library;
 
 /// Keep in step with `version:` in pubspec.yaml (a unit test checks this).
-const appVersion = '0.1.0';
-const appBuild = 1;
+const appVersion = '0.1.1';
+const appBuild = 2;
 
 /// Compares "1.2.3" style versions. Missing or non-numeric parts count as 0.
 int compareVersions(String a, String b) {

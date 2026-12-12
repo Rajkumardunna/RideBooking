@@ -2,7 +2,8 @@
 # Why: the development PC has Windows Smart App Control ON (kept ON), which blocks Flutter and
 # PostgreSQL programs, and WSL cannot start there (no hardware virtualization).
 # What it does: backend tests on a real PostgreSQL, web dashboard tests and builds, Flutter analyze/tests,
-# and the Android TESTING APK (com.ridebokking.test, debug-signed). It never builds a Live APK and
+# and the Android TESTING APK (com.ridebokking.test), signed with the fixed TESTING key from GitHub secrets
+# (never the production key). It never builds a Live APK and
 # never uses real payment keys (sandbox simulator only).
 name: testing-build
 

@@ -34,3 +34,10 @@ mobile-app/android/build/
 # Files uploaded at runtime (driver documents from tests and local runs)
 uploads/
 backend/uploads/
+
+# Signing keys are never committed (the testing key lives in %USERPROFILE%\.ridebokking-signing and GitHub secrets)
+*.jks
+*.keystore
+*.p12
+*.dpapi
+key.properties
