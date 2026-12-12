@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { useAuth } from './lib/auth';
+import { BrandMark } from './ui/Icon';
 import { TextField, errorText } from './ui/components';
 
 /** Login for staff dashboards. `allowed` = roles that may use this dashboard. */
@@ -35,7 +36,7 @@ export function Login({ title, subtitle, allowed }: { title: string; subtitle: s
     <div className="login-wrap">
       <section className="login-art" aria-hidden="true">
         <div className="brand" style={{ padding: 0 }}>
-          <div className="brand-mark">RB</div>
+          <BrandMark />
           <div><div className="brand-name">RideBokking</div><div className="brand-sub">BookTheBus · FriendlyRide · LocalRide</div></div>
         </div>
         <div>

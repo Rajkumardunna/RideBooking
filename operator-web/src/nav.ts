@@ -14,25 +14,25 @@ export interface NavGroup { title: string; items: NavItem[] }
 
 export const NAV: NavGroup[] = [
   { title: 'Overview', items: [
-    { path: '/', label: 'Account & Status', icon: '◧', roles: ANY },
-    { path: '/analytics', label: 'Analytics & Reports', icon: '▤', roles: MANAGE },
+    { path: '/', label: 'Account & Status', icon: 'dashboard', roles: ANY },
+    { path: '/analytics', label: 'Analytics & Reports', icon: 'chart', roles: MANAGE },
   ] },
   { title: 'Fleet', items: [
-    { path: '/buses', label: 'Buses', icon: '⛍', roles: ANY },
-    { path: '/layouts', label: 'Seat Layouts', icon: '▦', roles: ANY },
-    { path: '/routes', label: 'Routes & Stops', icon: '↝', roles: ANY },
+    { path: '/buses', label: 'Buses', icon: 'bus', roles: ANY },
+    { path: '/layouts', label: 'Seat Layouts', icon: 'layout', roles: ANY },
+    { path: '/routes', label: 'Routes & Stops', icon: 'route', roles: ANY },
   ] },
   { title: 'Trips', items: [
-    { path: '/trips', label: 'Trips & Schedules', icon: '⏱', roles: ANY },
-    { path: '/pricing', label: 'Prices & Cancellation', icon: '₹', roles: ANY },
+    { path: '/trips', label: 'Trips & Schedules', icon: 'clock', roles: ANY },
+    { path: '/pricing', label: 'Prices & Cancellation', icon: 'rupee', roles: ANY },
   ] },
   { title: 'Passengers', items: [
-    { path: '/bookings', label: 'Bookings', icon: '☰', roles: BOOKINGS },
-    { path: '/boarding', label: 'Boarding Scan', icon: '⌗', roles: BOARDING },
+    { path: '/bookings', label: 'Bookings', icon: 'ticket', roles: BOOKINGS },
+    { path: '/boarding', label: 'Boarding Scan', icon: 'scan', roles: BOARDING },
   ] },
   { title: 'Business', items: [
-    { path: '/settlements', label: 'Settlements', icon: '⇄', roles: MANAGE },
-    { path: '/staff', label: 'Staff', icon: '☺', roles: MANAGE },
+    { path: '/settlements', label: 'Settlements', icon: 'swap', roles: MANAGE },
+    { path: '/staff', label: 'Staff', icon: 'users', roles: MANAGE },
   ] },
 ];
 

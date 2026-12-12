@@ -67,3 +67,13 @@ Simple English. Newest entries at the bottom of each day.
   - Tests added: `BusRouteTripAdminIT` (4), `RideReportsIT` (2).
 - **Dashboards:** Admin Routes page shows all routes; Resale list works without trip id; Reports has LocalRide/FriendlyRide tabs with CSV download. Operator Routes has Turn off/on; Trips has Edit.
 - **Docs:** 06 regenerated (293 endpoints, 24 controllers; generator no longer copies `*/` into notes), WebDashboards §7, 16 (T6, T7).
+
+## 12-Dec-2026
+
+### UI/UX redesign (stages A–D)
+- **Feature:** Guest mode, new login/OTP/register, new customer home and profile, driver dashboard redesign, portal refresh.
+- **Files:** backend `ride/PublicRideController.java` (+ `PublicGuestAccessIT`); mobile `ui/auth_gate.dart`, `app.dart`, `core/app_state.dart`, `core/prefs.dart`, `features/auth/*`, `features/home/home_shell.dart`, `features/profile/profile_screen.dart`, `features/driver/driver_home_screen.dart`, bus/friendly/local screens, ARB files; web `ui/Icon.tsx`, `Shell.tsx`, `Login.tsx`, `nav.ts`, `ui/styles.css` in both portals.
+- **Reason:** User request for a premium, consistent design with guest browsing and role-based routing.
+- **Security:** Guests only reach read-only public endpoints. Booking, payment and personal data still need login; backend RBAC unchanged.
+- **Tests:** PublicGuestAccessIT passed (PG18). Admin vitest 29/29, operator 24/24. Flutter tests run in CI.
+- **Details:** `docs/19_UI_UX_Redesign_Assessment.md` §5.

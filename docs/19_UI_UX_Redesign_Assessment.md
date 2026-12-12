@@ -89,3 +89,15 @@ All existing pages and permissions stay.
 
 Not in scope without approval: paid map tiles or SDKs (OpenStreetMap stays), real payment gateways, production
 deployment.
+
+## 5. Progress (12-Dec-2026)
+
+| Stage | Status | Evidence |
+|---|---|---|
+| A | Code done. Public guest endpoints `GET /api/public/friendlyride/search`, `POST /api/public/localride/estimate`; guest mode (no account is created), sign-in sheet that returns to the same screen; role decides the start screen; new logo + splash; login with password/OTP tabs; OTP screen with 30 s resend; 2-step register with confirm password. | `PublicGuestAccessIT` passed on PostgreSQL 18 (public = 200, protected = 401 without token). Flutter widget tests added (guest flow, role routing). |
+| B | Code done. Customer home (map hero, "Where are you going?", services, your trips, recent searches, popular routes, offers, help), guest prompts on My Trips / Alerts, alerts badge, regrouped Profile. | Flutter analyze/test/APK run in GitHub Actions (cannot run Flutter on this PC: Smart App Control). |
+| C | Code done. Driver dashboard: big online/offline button, today strip (earnings, rides, rating), request card with countdown ring and 56 px Accept/Reject, trip stepper, 8 quick links incl. support. Same APIs as before. | same as B |
+| D | Done. Both portals: SVG icon set (no new dependency), new logo, portal name by role (Super Admin / City Admin / Support Portal, Operator Portal), visual refresh, reduced-motion support. No page or permission removed. | admin vitest 29/29, operator 24/24, `tsc` clean, `vite build` OK. |
+| E | Pending: cloud APK result, phone smoke test, final docs. | — |
+
+Translations: all new strings in English, Telugu and Hindi.

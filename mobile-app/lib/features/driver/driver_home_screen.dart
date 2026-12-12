@@ -12,6 +12,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../rides/ride_common.dart';
 import '../support/sos_screen.dart';
+import '../support/support_home_screen.dart';
 import 'driver_friendly.dart';
 import 'driver_money.dart';
 import 'driver_onboarding.dart';
@@ -92,6 +93,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
   Map<String, dynamic>? _current;
   bool _busy = false;
   List<String> _problems = const [];
+  int _todayKey = 0;
 
   Map<String, dynamic> get _p => widget.view['profile'] as Map<String, dynamic>;
   bool get _online => _p['online'] == true;
@@ -198,141 +200,284 @@ class _DriverDashboardState extends State<DriverDashboard> {
   @override
   Widget build(BuildContext context) {
     final sub = widget.view['activeSubscription'] as Map<String, dynamic>?;
+    final t = Theme.of(context).textTheme;
     return RefreshIndicator(
       onRefresh: () async {
         await widget.reload();
         await _pollRide();
         await _checkProblems();
+        if (mounted) setState(() => _todayKey++);
       },
-      child: ListView(padding: const EdgeInsets.all(RbSpace.md), children: [
-        Card(
-          color: _online ? RbColors.success.withValues(alpha: 0.15) : null,
-          child: SwitchListTile(
-            key: const Key('driver_online'),
-            secondary: Icon(_online ? Icons.wifi_tethering : Icons.wifi_tethering_off, size: 32),
-            title: Text(context.tr(_online ? 'you_are_online' : 'you_are_offline'), style: Theme.of(context).textTheme.titleMedium),
-            subtitle: Text('★ ${toDouble(_p['ratingAvg']).toStringAsFixed(1)} (${_p['ratingCount'] ?? 0})'),
-            value: _online,
-            onChanged: _busy ? null : _toggleOnline,
-          ),
-        ),
-        if (!_online && _problems.isNotEmpty)
-          InfoCard(
+      child: ListView(padding: const EdgeInsets.fromLTRB(RbSpace.md, RbSpace.sm, RbSpace.md, RbSpace.md), children: [
+        _statusHero(),
+        if (!_online && _problems.isNotEmpty) ...[
+          const SizedBox(height: RbSpace.sm),
+          Container(
+            padding: const EdgeInsets.all(RbSpace.md),
+            decoration: BoxDecoration(color: RbColors.warning.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(context.tr('cannot_go_online'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              Row(children: [
+                const Icon(Icons.error_outline_rounded, color: RbColors.warning),
+                const SizedBox(width: 8),
+                Expanded(child: Text(context.tr('cannot_go_online'), style: const TextStyle(fontWeight: FontWeight.w700))),
+              ]),
+              const SizedBox(height: 6),
               for (final p in _problems) Text('• $p'),
             ]),
           ),
+        ],
+        const SizedBox(height: RbSpace.md),
+        _TodayStrip(key: ValueKey('today$_todayKey'), rating: toDouble(_p['ratingAvg']), ratingCount: toInt(_p['ratingCount'])),
         if (sub != null)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(context.tr('subscription_until', {'kind': sub['kind'], 'date': Fmt.date(toDate(sub['endAt']))}),
-                style: Theme.of(context).textTheme.bodySmall),
+            padding: const EdgeInsets.only(top: 8, left: 4),
+            child: Text(context.tr('subscription_until', {'kind': sub['kind'], 'date': Fmt.date(toDate(sub['endAt']))}), style: t.bodySmall),
           ),
-        if (_offer != null) _offerCard(_offer!),
-        if (_current != null) _rideCard(_current!),
+        if (_offer != null) ...[const SizedBox(height: RbSpace.md), _offerCard(_offer!)],
+        if (_current != null) ...[const SizedBox(height: RbSpace.md), _rideCard(_current!)],
         if (_offer == null && _current == null && _online)
-          Padding(padding: const EdgeInsets.all(RbSpace.lg), child: Text(context.tr('waiting_for_requests'), textAlign: TextAlign.center)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: RbSpace.lg),
+            child: Column(children: [
+              const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
+              const SizedBox(height: 12),
+              Text(context.tr('waiting_for_requests'), textAlign: TextAlign.center, style: t.bodyLarge),
+            ]),
+          ),
         SectionTitle(context.tr('menu')),
-        _menu(Icons.alt_route_rounded, context.tr('friendly_trips'), () => const DriverFriendlyTripsScreen()),
-        _menu(Icons.account_balance_wallet_outlined, context.tr('earnings'), () => const EarningsScreen()),
-        _menu(Icons.workspace_premium_outlined, context.tr('subscription'), () => const SubscriptionScreen()),
-        _menu(Icons.emoji_events_outlined, context.tr('bonuses'), () => const BonusesScreen()),
-        _menu(Icons.event_repeat_outlined, context.tr('settlement_cycle'), () => SettlementCycleScreen(current: '${_p['settlementCycle']}')),
-        _menu(Icons.history_rounded, context.tr('ride_history'), () => const DriverRideHistory()),
-        _menu(Icons.folder_open_outlined, context.tr('vehicles_documents'), () => const _DocsPage()),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 2.3,
+          children: [
+            _menu(Icons.account_balance_wallet_outlined, context.tr('earnings'), () => const EarningsScreen()),
+            _menu(Icons.history_rounded, context.tr('ride_history'), () => const DriverRideHistory()),
+            _menu(Icons.alt_route_rounded, context.tr('friendly_trips'), () => const DriverFriendlyTripsScreen()),
+            _menu(Icons.folder_open_outlined, context.tr('vehicles_documents'), () => const _DocsPage()),
+            _menu(Icons.workspace_premium_outlined, context.tr('subscription'), () => const SubscriptionScreen()),
+            _menu(Icons.emoji_events_outlined, context.tr('bonuses'), () => const BonusesScreen()),
+            _menu(Icons.event_repeat_outlined, context.tr('settlement_cycle'), () => SettlementCycleScreen(current: '${_p['settlementCycle']}')),
+            _menu(Icons.support_agent_rounded, context.tr('support'), () => const SupportHomeScreen()),
+          ],
+        ),
         const SizedBox(height: 80),
       ]),
     );
   }
 
-  Widget _menu(IconData i, String t, Widget Function() page) => Card(
-        child: ListTile(
-          leading: Icon(i),
-          title: Text(t),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => page()));
-            await widget.reload();
-          },
+  /// Big, touch-friendly online/offline control.
+  Widget _statusHero() {
+    final on = _online;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      padding: const EdgeInsets.all(RbSpace.md + 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: on ? const [Color(0xFF0F7A4C), Color(0xFF1E9E5A)] : const [RbColors.ink, RbColors.inkSoft],
         ),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: on ? const Color(0xFF7CF0B0) : const Color(0xFF8A97AA),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(context.tr(on ? 'you_are_online' : 'you_are_offline'),
+                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+          Icon(on ? Icons.wifi_tethering : Icons.wifi_tethering_off, color: Colors.white, size: 28),
+        ]),
+        const SizedBox(height: 4),
+        Text(context.tr(on ? 'driver_online_hint' : 'driver_offline_hint'), style: const TextStyle(color: Color(0xFFD5DEEA))),
+        const SizedBox(height: RbSpace.md),
+        SizedBox(
+          height: 56,
+          child: FilledButton.icon(
+            key: const Key('driver_online'),
+            style: FilledButton.styleFrom(
+              backgroundColor: on ? Colors.white : const Color(0xFF1E9E5A),
+              foregroundColor: on ? RbColors.ink : Colors.white,
+            ),
+            onPressed: _busy ? null : () => _toggleOnline(!on),
+            icon: _busy
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+                : Icon(on ? Icons.pause_circle_outline_rounded : Icons.power_settings_new_rounded),
+            label: Text(context.tr(on ? 'go_offline' : 'go_online')),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _menu(IconData i, String t, Widget Function() page) => InfoCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        onTap: () async {
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => page()));
+          await widget.reload();
+        },
+        child: Row(children: [
+          Icon(i, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 10),
+          Expanded(child: Text(t, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+        ]),
       );
 
   Widget _offerCard(Map<String, dynamic> o) {
     final left = (toDate(o['expiresAt'])?.difference(DateTime.now()).inSeconds ?? 0).clamp(0, 999);
+    final total = toInt(o['timeoutSeconds']) > 0 ? toInt(o['timeoutSeconds']) : 30;
     final pickup = o['pickup'] as Map? ?? {};
     final drop = o['drop'] as Map? ?? {};
-    return Card(
-      color: Theme.of(context).colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(RbSpace.md),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text(context.tr('new_ride_request'), style: Theme.of(context).textTheme.titleLarge)),
-            Semantics(
-              label: context.tr('seconds_left', {'s': left}),
-              child: CircleAvatar(radius: 22, child: Text('$left', style: const TextStyle(fontWeight: FontWeight.w800))),
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(RbSpace.md),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardTheme.color,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cs.primary, width: 2),
+        boxShadow: RbShadow.raised,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text(context.tr('new_ride_request'), style: Theme.of(context).textTheme.titleLarge)),
+          Semantics(
+            label: context.tr('seconds_left', {'s': left}),
+            child: SizedBox(
+              width: 52,
+              height: 52,
+              child: Stack(alignment: Alignment.center, children: [
+                CircularProgressIndicator(value: (left / total).clamp(0.0, 1.0), strokeWidth: 5),
+                Text('$left', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+              ]),
             ),
-          ]),
-          const SizedBox(height: 8),
-          KeyValueRow(context.tr('estimated_fare'), Fmt.money(toDouble(o['estFare'])), bold: true),
-          KeyValueRow(context.tr('to_pickup'), '${toDouble(o['distanceToPickupKm']).toStringAsFixed(1)} km'),
-          KeyValueRow(context.tr('trip_distance'), '${toDouble(o['estDistanceKm']).toStringAsFixed(1)} km'),
-          KeyValueRow(context.tr('payment'), context.tr('pay_${o['paymentMethod']}')),
-          if ('${pickup['address']}' != 'null') Text('${context.tr('pickup')}: ${pickup['address']}'),
-          if ('${drop['address']}' != 'null') Text('${context.tr('drop')}: ${drop['address']}'),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Text(Fmt.money(toDouble(o['estFare'])), style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 8),
+        _routeLine(Icons.radio_button_checked_rounded, RbColors.success, context.tr('pickup'),
+            '${pickup['address'] ?? ''}', '${toDouble(o['distanceToPickupKm']).toStringAsFixed(1)} km'),
+        _routeLine(Icons.location_on_rounded, RbColors.danger, context.tr('drop'),
+            '${drop['address'] ?? ''}', '${toDouble(o['estDistanceKm']).toStringAsFixed(1)} km'),
+        KeyValueRow(context.tr('payment'), context.tr('pay_${o['paymentMethod']}')),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: SizedBox(
+              height: 56,
               child: OutlinedButton(
                   onPressed: left == 0 ? null : () => _act('/api/driver/localride/offers/${o['offerId']}/reject'),
                   child: Text(context.tr('reject'))),
             ),
-            const SizedBox(width: 12),
-            Expanded(
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 2,
+            child: SizedBox(
+              height: 56,
               child: FilledButton(
                   onPressed: left == 0 ? null : () => _act('/api/driver/localride/offers/${o['offerId']}/accept'),
                   child: Text(context.tr('accept'))),
             ),
-          ]),
+          ),
         ]),
-      ),
+      ]),
     );
   }
+
+  Widget _routeLine(IconData icon, Color color, String label, String address, String km) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: Theme.of(context).textTheme.bodySmall),
+              Text(address.isEmpty || address == 'null' ? '—' : address, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ]),
+          ),
+          Text(km, style: const TextStyle(fontWeight: FontWeight.w700)),
+        ]),
+      );
 
   Widget _rideCard(Map<String, dynamic> v) {
     final r = v['ride'] as Map<String, dynamic>;
     final id = r['id'];
     final st = '${r['status']}';
     final person = v['person'] as Map<String, dynamic>?;
+    const steps = ['ACCEPTED', 'ARRIVED', 'STARTED', 'COMPLETED'];
+    final at = steps.indexOf(st);
+    final cs = Theme.of(context).colorScheme;
     return InfoCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Expanded(child: Text('${r['rideRef']}', style: Theme.of(context).textTheme.titleMedium)),
+          Expanded(child: Text(context.tr('current_trip'), style: Theme.of(context).textTheme.titleMedium)),
           StatusChip(st),
         ]),
-        if (person != null) Text('${context.tr('customer')}: ${person['name'] ?? ''}'),
+        Text('${r['rideRef']}', style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (var i = 0; i < steps.length; i++) ...[
+            Expanded(
+              child: Column(children: [
+                Container(
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i <= at ? cs.primary : cs.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(context.tr('step_${steps[i]}'), style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+              ]),
+            ),
+            if (i < steps.length - 1) const SizedBox(width: 4),
+          ],
+        ]),
+        const SizedBox(height: 12),
+        if (person != null) KeyValueRow(context.tr('customer'), '${person['name'] ?? ''}'),
         KeyValueRow(context.tr('estimated_fare'), Fmt.money(toDouble(r['estFare']))),
         KeyValueRow(context.tr('payment'), context.tr('pay_${r['paymentMethod']}')),
         const SizedBox(height: 8),
-        if (st == 'ACCEPTED') FilledButton(onPressed: () => _act('/api/driver/localride/rides/$id/arrived'), child: Text(context.tr('i_have_arrived'))),
+        if (st == 'ACCEPTED')
+          SizedBox(
+            height: 56,
+            child: FilledButton(onPressed: () => _act('/api/driver/localride/rides/$id/arrived'), child: Text(context.tr('i_have_arrived'))),
+          ),
         if (st == 'ARRIVED')
-          FilledButton(
-            onPressed: () async {
-              final otp = await promptText(context, title: context.tr('enter_ride_otp'), keyboard: TextInputType.number);
-              if (otp != null) await _act('/api/driver/localride/rides/$id/start', {'otp': otp});
-            },
-            child: Text(context.tr('start_ride')),
+          SizedBox(
+            height: 56,
+            child: FilledButton(
+              onPressed: () async {
+                final otp = await promptText(context, title: context.tr('enter_ride_otp'), keyboard: TextInputType.number);
+                if (otp != null) await _act('/api/driver/localride/rides/$id/start', {'otp': otp});
+              },
+              child: Text(context.tr('start_ride')),
+            ),
           ),
         if (st == 'STARTED')
-          FilledButton(
-            onPressed: () async {
-              if (await confirm(context, context.tr('complete_ride'), context.tr('are_you_sure'))) {
-                await _act('/api/driver/localride/rides/$id/complete');
-                if (mounted) _afterComplete(toInt(id), '${r['paymentMethod']}');
-              }
-            },
-            child: Text(context.tr('complete_ride')),
+          SizedBox(
+            height: 56,
+            child: FilledButton(
+              onPressed: () async {
+                if (await confirm(context, context.tr('complete_ride'), context.tr('are_you_sure'))) {
+                  await _act('/api/driver/localride/rides/$id/complete');
+                  if (mounted) _afterComplete(toInt(id), '${r['paymentMethod']}');
+                }
+              },
+              child: Text(context.tr('complete_ride')),
+            ),
           ),
         if (st == 'ACCEPTED' || st == 'ARRIVED')
           TextButton(
@@ -352,6 +497,45 @@ class _DriverDashboardState extends State<DriverDashboard> {
       await _act('/api/driver/localride/rides/$id/cash-collected');
     }
     if (mounted) await rateRide(context, 'LOCAL', id);
+  }
+}
+
+/// Today's earnings and rating at a glance.
+class _TodayStrip extends StatelessWidget {
+  const _TodayStrip({super.key, required this.rating, required this.ratingCount});
+  final double rating;
+  final int ratingCount;
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<AppState>().api;
+    return FutureBuilder<dynamic>(
+      future: api.get('/api/driver/earnings', query: {'period': 'DAILY'}).catchError((_) => null),
+      builder: (context, snap) {
+        final e = snap.data is Map ? snap.data as Map : const {};
+        Widget tile(IconData icon, String label, String value) => Expanded(
+              child: InfoCard(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  ),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                ]),
+              ),
+            );
+        return Row(children: [
+          tile(Icons.currency_rupee_rounded, context.tr('today_earnings'), Fmt.money(toDouble(e['rideEarnings']))),
+          const SizedBox(width: 10),
+          tile(Icons.flag_outlined, context.tr('today_rides'), '${e['completedRides'] ?? 0}'),
+          const SizedBox(width: 10),
+          tile(Icons.star_rounded, context.tr('rating'), ratingCount == 0 ? '—' : rating.toStringAsFixed(1)),
+        ]);
+      },
+    );
   }
 }
 

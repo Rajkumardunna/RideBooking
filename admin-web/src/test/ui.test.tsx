@@ -96,3 +96,17 @@ describe('DataTable', () => {
     expect(screen.getByText('Not available yet')).toBeInTheDocument();
   });
 });
+
+describe('portal identity and icons', () => {
+  it('names the portal from the highest admin role', async () => {
+    const { portalName } = await import('../Shell');
+    expect(portalName(['CUSTOMER', 'SUPER_ADMIN'])).toBe('Super Admin Portal');
+    expect(portalName(['CITY_ADMIN'])).toBe('City Admin Portal');
+    expect(portalName(['SUPPORT_ADMIN'])).toBe('Support Portal');
+  });
+  it('every menu item has a drawn icon', async () => {
+    const { ICON_NAMES } = await import('../ui/Icon');
+    const { NAV } = await import('../nav');
+    for (const g of NAV) for (const i of g.items) expect(ICON_NAMES).toContain(i.icon);
+  });
+});

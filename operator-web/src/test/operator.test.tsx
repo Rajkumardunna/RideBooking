@@ -69,3 +69,11 @@ describe('operator form checks', () => {
     expect(normaliseQr('   ')).toBe('');
   });
 });
+
+describe('menu icons', () => {
+  it('every menu item has a drawn icon', async () => {
+    const { ICON_NAMES } = await import('../ui/Icon');
+    const { NAV } = await import('../nav');
+    for (const g of NAV) for (const i of g.items) expect(ICON_NAMES).toContain(i.icon);
+  });
+});

@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { ACCENTS, ThemeMode, useAuth, useTheme } from './lib/auth';
 import { visibleNav } from './nav';
 import { useOperator } from './op';
+import { BrandMark, Icon } from './ui/Icon';
 import { StatusBadge } from './ui/components';
 
 export function Shell() {
@@ -15,8 +16,8 @@ export function Shell() {
     <div className="shell">
       <aside className={'sidebar' + (open ? ' open' : '')} aria-label="Main menu">
         <div className="brand">
-          <div className="brand-mark">RB</div>
-          <div><div className="brand-name">RideBokking</div><div className="brand-sub">Bus Operator</div></div>
+          <BrandMark />
+          <div><div className="brand-name">RideBokking</div><div className="brand-sub">Operator Portal</div></div>
         </div>
         <nav>
           {groups.map((g) => (
@@ -24,7 +25,7 @@ export function Shell() {
               <div className="nav-title">{g.title}</div>
               {g.items.map((i) => (
                 <NavLink key={i.path} to={i.path} end={i.path === '/'} className={({ isActive }) => 'nav-link' + (isActive ? ' active' : '')} onClick={() => setOpen(false)}>
-                  <span className="nav-icon" aria-hidden="true">{i.icon}</span>{i.label}
+                  <span className="nav-icon"><Icon name={i.icon} /></span>{i.label}
                 </NavLink>
               ))}
             </div>
@@ -34,7 +35,7 @@ export function Shell() {
       </aside>
       <div className="main">
         <header className="topbar">
-          <button className="btn btn-ghost menu-btn" aria-label="Open menu" onClick={() => setOpen(!open)}>☰</button>
+          <button className="btn btn-ghost menu-btn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button>
           <span className="env-badge" title="Testing environment: sandbox payments and test data">TESTING</span>
           <span className="small" style={{ fontWeight: 600 }}>{operator.name}</span> <StatusBadge value={operator.status} />
           <div className="spacer" />
@@ -50,7 +51,7 @@ export function Shell() {
             <div style={{ fontWeight: 600 }}>{user?.fullName}</div>
             <div className="muted">{staffRole.replace('_', ' ')}</div>
           </div>
-          <button className="btn btn-sm" onClick={() => logout()}>Log out</button>
+          <button className="btn btn-sm" onClick={() => logout()}><Icon name="logout" size={16} />Log out</button>
         </header>
         <main className="content" id="main"><Outlet /></main>
       </div>
