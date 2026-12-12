@@ -88,3 +88,10 @@ Simple English. Newest entries at the bottom of each day.
 - Admin and operator portals: top bar shows the portal name on phones, controls wrap, KPI tiles go two per row.
 - CI: the web job now also tests and builds `customer-web`.
 - Checked live on this PC against the backend: guest search → seats → sign in → seats kept → passengers → fare → sandbox payment → ticket → single-seat cancel with partial refund. No sideways scrolling at 375 px on 8 website pages and 5 admin pages.
+
+### Platform completion pass (12-Dec-2026)
+- Operators can publish and unpublish bus trips (V5 migration adds `bus_trips.published`, default true).
+- LocalRide service hours per city and vehicle type (`fare_configs.service_start/service_end`); closed types are shown but cannot be booked.
+- In-app update notice driven by Super Admin settings (`app.latest_version`, `app.latest_build`, `app.release_notes`, `app.apk_url`, `app.apk_sha256`).
+- Cloud build can sign with a fixed testing key from GitHub secrets (not set up yet).
+- New end-to-end script `tests/e2e/platform-e2e.mjs` (79 checks) and guide `docs/20_Platform_Setup_And_Delivery_Guide.md`.
