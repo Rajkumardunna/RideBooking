@@ -278,4 +278,12 @@ The end-to-end script uses the testing accounts, adds clearly named "E2E" record
 
 ## 22. Latest testing APK
 
-Filled in after the cloud build of this phase (see docs/17 change log for each build).
+* File: `builds\testing\ci-7ec4e61-run48963181070\RideBokking-Test-0.2.1.apk` (commit `7ec4e61`, 61,378,563 bytes)
+* Package `com.ridebokking.test`, version **0.2.1 (build 4)**
+* SHA-256 `a6355ca9508bec3236372fb571c4876eae0c3dac2aa23697532ee98cb830998d` (same as the cloud build's `SHA256.txt`)
+* Signing certificate SHA-256 `FD:F1:43:12:F4:77:CD:7A:3C:FA:B8:39:AD:1D:04:5F:8E:7C:57:07:69:C7:7C:78:9F:99:D0:33:7A:8D:E3:4B` (the fixed testing key)
+* Cloud build: backend tests, the three web apps, `flutter analyze` (no issues) and 42 Flutter tests passed.
+* Checked on the Android 16 emulator: installed over 0.1.1 and 0.2.0 without uninstalling (first install time unchanged, still signed in,
+  language, accent colour and trips kept); branded start screen; splash with today's Telugu quote; code boxes open the number keyboard on
+  arrival and again after Back, and typing the code signs in; LocalRide address search, route line, prices and rate card; bus "Next buses";
+  driver documents "0 of 5 approved · 5 waiting for review"; About shows `@rajkumardunna`.

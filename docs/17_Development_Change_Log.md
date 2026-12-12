@@ -125,3 +125,12 @@ Simple English. Newest entries at the bottom of each day.
 - **Tests**: backend 80 (new `PlacesAndAccessIT`, more `DriverIT`), admin 33, operator 25, customer 18, end-to-end 94
   (new section 7), new Flutter tests for daily quotes and translation completeness.
 - **Guide**: `docs/21_Final_Platform_Guide.md`.
+
+### Emulator fixes after the final audit (12-Dec-2026, app 0.2.1 build 4, commits 1567b24 and 7ec4e61)
+- Launcher icon (legacy, adaptive, monochrome) and Android start screen used Flutter's default logo; now the RideBokking mark on the brand background.
+- OTP boxes: after Back, tapping showed a letter keyboard whose keys never reached the code; the hidden field now takes the tap itself and
+  is re-attached when the keyboard is not on screen; the keyboard also opens by itself on arrival. New widget regression test.
+- LocalRide map keeps both pins clear of the address card. Telugu/Hindi Profile no longer has two rows both called "Help".
+- Translation files are decoded directly (files over 50 KB were decoded in a background isolate, which hung widget tests).
+- Data: switched off four leftover end-to-end test routes (operator action with reason; nothing deleted) so their stops no longer appear in address search.
+- APK `builds\testing\ci-7ec4e61-run48963181070\RideBokking-Test-0.2.1.apk`, SHA-256 `a6355ca9508bec3236372fb571c4876eae0c3dac2aa23697532ee98cb830998d`.
