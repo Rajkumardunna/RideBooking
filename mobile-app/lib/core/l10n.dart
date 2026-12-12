@@ -38,7 +38,10 @@ class AppStrings {
     final cached = _cache[lang];
     if (cached != null) return cached;
     try {
-      final raw = await rootBundle.loadString('assets/l10n/app_$lang.arb');
+      // Decoded here, not with loadString: loadString hands files over 50 KB (Telugu and Hindi are) to a
+      // background isolate, which is slower to start than decoding ~70 KB and never finishes inside widget tests.
+      final bytes = await rootBundle.load('assets/l10n/app_$lang.arb');
+      final raw = utf8.decode(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
       final map = (jsonDecode(raw) as Map<String, dynamic>)
         ..removeWhere((k, v) => k.startsWith('@') || v is! String);
       final result = map.map((k, v) => MapEntry(k, v as String));

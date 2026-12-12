@@ -100,3 +100,28 @@ Simple English. Newest entries at the bottom of each day.
 - One permanent testing key for `com.ridebokking.test` (RSA 4096, to 2056), kept outside the project and in GitHub secrets; password never shown.
 - Cloud builds now sign with it; app version 0.1.1 (build 2).
 - Checked: two builds have the same certificate, and build 2 installed over build 1 on the emulator keeping sign-in, trips and settings.
+
+### Final audit and improvement phase (12-Dec-2026, app 0.2.0 build 3, commit a5b06bb)
+- **Startup**: splash and a once-a-day welcome show RideBokking with a daily journey quote (28 bundled quotes in English, Telugu
+  and Hindi, one per day, no repeats until all are shown; two faith quotes can be turned off). Developer signature `@rajkumardunna`
+  on About, Profile and portal sign-in pages (not on tickets or QR codes). The "EverlastingLove" intro text is replaced.
+- **Keyboard and input**: the OTP boxes reopen the number keyboard after Back (it stayed closed before), "Paste code", SMS code
+  autofill; phone fields digits only; name, email, password and OTP fields get the right keyboards, autofill and Next/Done actions;
+  forms close the keyboard on scroll.
+- **LocalRide**: pickup and drop by address search (new `GET /api/public/places/search` and `/reverse`), current location, saved
+  and recent places, choose on map; readable labels; dashed route line; automatic estimate; rate card (base, per km, per minute,
+  minimum) from the backend (`rates` in each estimate option).
+- **Saved places**: new table `saved_places` (V6, additive), `GET/POST/PUT/DELETE /api/me/places`, private to the owner.
+- **BookTheBus**: cause of "No buses found" Hyderabad → Vijayawada on 12-Dec: no trip scheduled for that day (test schedule starts
+  13-Dec). New `GET /api/public/bus/next-available`; app and website offer "Next buses: <date>". No invented data.
+- **Driver documents**: `requirements` list with one state per document (NOT_UPLOADED, PENDING_REVIEW, APPROVED, REJECTED,
+  RESUBMIT, EXPIRED) in `/api/driver/profile` and admin vehicle detail. App and admin portal no longer show documents waiting for
+  review as "still needed". Nothing is approved automatically.
+- **Translations**: 363 missing Telugu and 363 missing Hindi labels added (every English label now has both); duplicate Hindi greeting fixed.
+- **Admin portals**: entry pages `/super-admin`, `/city-admin`, `/support-admin` (one app); signing in on the wrong one explains which is yours.
+- **Phone over Wi-Fi**: web apps call the backend on the address they were opened from; dev servers listen on the network;
+  backend CORS allows private network addresses in the testing profile only.
+- **Startup script**: `START-RIDEBOKKING.ps1` (checks, start without duplicates, health checks, addresses, `-Stop`).
+- **Tests**: backend 80 (new `PlacesAndAccessIT`, more `DriverIT`), admin 33, operator 25, customer 18, end-to-end 94
+  (new section 7), new Flutter tests for daily quotes and translation completeness.
+- **Guide**: `docs/21_Final_Platform_Guide.md`.

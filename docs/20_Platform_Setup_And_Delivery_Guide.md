@@ -1,5 +1,9 @@
 # 20 – Platform setup and delivery guide (testing environment)
 
+> **Start with [21 – Final platform guide](21_Final_Platform_Guide.md).** It replaces sections 1, 6 and 9 below
+> (one-command start, admin portal addresses, phone access over Wi-Fi, address search). This document keeps the detail on
+> signing keys and earlier builds.
+
 Last checked: 12-Dec-2026 on this PC, backend on PostgreSQL 18 (`ridebokking_dev`).
 Everything here is the **testing** environment. Nothing is deployed publicly and payments are sandbox only.
 
@@ -100,8 +104,8 @@ Start it as in section 1, then open `http://localhost:5175`. It works on desktop
 Guests can search buses (one-way and return, other dates, sort, filters, compare), FriendlyRide and LocalRide; booking asks them to sign in
 and keeps their chosen seats or pickup and drop.
 
-**Phone on the same Wi-Fi:** not yet. The backend accepts website calls only from `localhost` addresses. It needs a small backend change
-(allow the home network in testing only) before the website can be opened from a phone. The Android app works over Wi-Fi already.
+**Phone on the same Wi-Fi:** works since 12-Dec-2026 (testing only). Open `http://<PC Wi-Fi address>:5175` on the phone; the website
+calls the backend on the same PC address. The backend accepts website calls from private home-network addresses only in the testing profile.
 
 **Hosting it later:** `npm run build` makes a static site in `customer-web\dist`. It needs the public backend address at build time
 (`VITE_API_BASE`) and that website address allowed in the backend. Not deployed; needs your approval.
@@ -167,8 +171,6 @@ Earlier builds stay in their own folders under `builds\testing`.
 
 Done and tested: everything in sections 2–8 except the items below.
 
-Remaining:
-* Website from a phone over Wi-Fi (needs the backend change in section 6, on your approval).
-* Real maps search by place name: the map uses free OpenStreetMap tiles with tap-to-pick and "Use my location"; typing an address needs a
-  geocoding service (some are paid), so it is not added.
+Remaining (see doc 21 sections 20 and 21):
+* Address search uses OpenStreetMap Nominatim in testing only (free, 1 request per second); Live needs its own server or a paid service.
 * Real payment gateway and public hosting: not started, need your approval.
