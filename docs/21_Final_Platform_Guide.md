@@ -309,3 +309,16 @@ The end-to-end script uses the testing accounts, adds clearly named "E2E" record
   language, accent colour and trips kept); branded start screen; splash with today's Telugu quote; code boxes open the number keyboard on
   arrival and again after Back, and typing the code signs in; LocalRide address search, route line, prices and rate card; bus "Next buses";
   driver documents "0 of 5 approved · 5 waiting for review"; About shows `@rajkumardunna`.
+
+## 23. User guides (PDF)
+
+Detailed guides for every role and module, with screenshots of the running platform (13-Dec-2026). Markdown originals in `docs\guides`,
+PDFs in `docs\pdf`:
+
+* `00_Documentation_Inventory` (all documents and where they are), `01_Super_Admin_Guide`, `02_City_Admin_Guide`, `03_Support_Admin_Guide`,
+  `04_Bus_Operator_Guide`, `05_Driver_Guide`, `06_Customer_Guide`, `07_LocalRide_Guide`, `08_FriendlyRide_Guide`, `09_BookTheBus_Guide`,
+  `10_Payments_Refunds_Settlements_Guide`, `11_Roles_Permissions_Provisioning_Guide`, `12_Notifications_Languages_Configuration_Guide`,
+  `13_Technical_Architecture_Database_API_Guide`, `14_Testing_Deployment_APK_Update_Guide`.
+* All in one file: `docs\pdf\RideBokking_Complete_Project_Documentation.pdf`. Check results: `docs\pdf\PDF_Validation_Report.md`.
+* Rebuild: `cd scripts\docs-pdf; npm install; node screenshots.mjs; node build-guides.mjs; node validate-pdfs.mjs` (platform running).
+  Screenshots mask every mobile number except the 900000xxxx test numbers, emails outside example.com/.org and names of non-test accounts.

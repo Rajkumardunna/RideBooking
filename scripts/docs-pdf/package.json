@@ -2,7 +2,18 @@
   "name": "ridebokking-docs-pdf",
   "private": true,
   "version": "1.0.0",
-  "description": "Turns docs/*.md into PDF files (one per document + one combined) using headless Chrome.",
-  "scripts": { "build": "node build.js" },
-  "dependencies": { "marked": "^15.0.0" }
+  "description": "Turns docs/*.md and the user guides in docs/guides/*.md into PDF files using the installed Chrome (no browser download).",
+  "scripts": {
+    "build": "node build.js",
+    "shots": "node screenshots.mjs",
+    "guides": "node build-guides.mjs",
+    "validate": "node validate-pdfs.mjs"
+  },
+  "dependencies": {
+    "marked": "^15.0.0"
+  },
+  "devDependencies": {
+    "pdfjs-dist": "^4.10.38",
+    "playwright-core": "^1.66.0"
+  }
 }
