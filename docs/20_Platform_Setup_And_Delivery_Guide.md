@@ -111,12 +111,12 @@ and keeps their chosen seats or pickup and drop.
 Latest successful cloud build: commit `68033a3` (trip publishing, service hours, update notice). All jobs passed:
 backend tests, the three web apps, `flutter analyze` (no issues) and all 33 Flutter tests.
 
-* File: `builds\\testing\\ci-68033a3-run48937970964\\RideBokking-Test-0.1.0.apk`
+* File: `builds\testing\ci-68033a3-run48937970964\RideBokking-Test-0.1.0.apk`
 * Package `com.ridebokking.test`, version 0.1.0 (build 1), 60,811,671 bytes
 * SHA-256 `cc9da70f063bfe2c7a92b8cf7da64866e8c48e734d02e5d7152d51dcf9df526a` (matches the cloud build's `SHA256.txt`)
 * Signed with a throwaway debug key (see section 8).
 
-Earlier builds stay in their own folders under `builds\\testing`.
+Earlier builds stay in their own folders under `builds\testing`.
 
 On a real phone: Profile → Server address → `http://<PC address>:8080` (the PC is on the same Wi-Fi).
 
