@@ -64,7 +64,12 @@ class DriverOnboardingView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = view['profile'] as Map<String, dynamic>;
-    final missing = ((view['missing'] as List?) ?? const []).map((e) => '$e').toList();
+    final reqs = docRequirements(view);
+    final todo = reqs.where((r) => needsAction(r['state'])).toList();
+    final waiting = reqs.where((r) => r['state'] == 'PENDING_REVIEW').toList();
+    final approved = reqs.where((r) => r['state'] == 'APPROVED').length;
+    // Older servers send only the list of missing types.
+    final legacyMissing = reqs.isEmpty ? ((view['missing'] as List?) ?? const []).map((e) => '$e').toList() : const <String>[];
     final status = '${p['status']}';
     return RefreshIndicator(
       onRefresh: reload,
@@ -83,9 +88,40 @@ class DriverOnboardingView extends StatelessWidget {
             ],
           ]),
         ),
-        if (missing.isNotEmpty) ...[
+        if (reqs.isNotEmpty) ...[
+          const SizedBox(height: RbSpace.sm),
+          DocProgress(done: approved, waiting: waiting.length, total: reqs.length),
+        ],
+        if (todo.isNotEmpty) ...[
           SectionTitle(context.tr('still_needed')),
-          for (final m in missing) ListTile(dense: true, leading: const Icon(Icons.error_outline, color: RbColors.warning), title: Text(m)),
+          for (final r in todo)
+            ListTile(
+              key: Key('todo_${r['ownerType']}_${r['ownerId']}_${r['docType']}'),
+              dense: true,
+              leading: Icon(docStateIcon('${r['state']}'), color: docStateColor('${r['state']}')),
+              title: Text(docLabel(context, view, r)),
+              subtitle: Text(docStateText(context, r)),
+              trailing: TextButton(
+                onPressed: () => openDocUpload(context, r, reload),
+                child: Text(context.tr(r['state'] == 'NOT_UPLOADED' ? 'upload' : 'upload_again')),
+              ),
+            ),
+        ],
+        if (waiting.isNotEmpty) ...[
+          SectionTitle(context.tr('waiting_for_review')),
+          for (final r in waiting)
+            ListTile(
+              key: Key('waiting_${r['ownerType']}_${r['ownerId']}_${r['docType']}'),
+              dense: true,
+              leading: const Icon(Icons.hourglass_top_rounded, color: RbColors.info),
+              title: Text(docLabel(context, view, r)),
+              subtitle: Text(context.tr('doc_state_PENDING_REVIEW_help')),
+            ),
+        ],
+        if (legacyMissing.isNotEmpty) ...[
+          SectionTitle(context.tr('still_needed')),
+          for (final m in legacyMissing)
+            ListTile(dense: true, leading: const Icon(Icons.error_outline, color: RbColors.warning), title: Text(context.tr('doc_$m'))),
         ],
         DriverDocsAndVehicles(view: view, reload: reload),
         const SizedBox(height: RbSpace.md),
@@ -107,6 +143,87 @@ class DriverOnboardingView extends StatelessWidget {
   }
 }
 
+/// Document requirements from GET /api/driver/me: one entry per document the driver or a vehicle needs,
+/// with state NOT_UPLOADED, PENDING_REVIEW, APPROVED, REJECTED, RESUBMIT or EXPIRED.
+List<Map<String, dynamic>> docRequirements(Map<String, dynamic> view) =>
+    ((view['requirements'] as List?) ?? const []).cast<Map<String, dynamic>>();
+
+/// States the driver has to act on (upload or upload again).
+bool needsAction(Object? state) => const {'NOT_UPLOADED', 'REJECTED', 'RESUBMIT', 'EXPIRED'}.contains(state);
+
+/// Maps a stored document status to the requirement state (for older servers).
+String legacyDocState(String status) => switch (status) {
+      'SUBMITTED' => 'PENDING_REVIEW',
+      'MORE_INFO' => 'RESUBMIT',
+      _ => status,
+    };
+
+IconData docStateIcon(String state) => switch (state) {
+      'APPROVED' => Icons.verified_rounded,
+      'PENDING_REVIEW' => Icons.hourglass_top_rounded,
+      'REJECTED' => Icons.cancel_outlined,
+      'RESUBMIT' => Icons.assignment_return_outlined,
+      'EXPIRED' => Icons.event_busy_outlined,
+      _ => Icons.upload_file_outlined,
+    };
+
+Color docStateColor(String state) => switch (state) {
+      'APPROVED' => RbColors.success,
+      'PENDING_REVIEW' => RbColors.info,
+      'REJECTED' => RbColors.danger,
+      _ => RbColors.warning,
+    };
+
+/// "Driving licence" or "Vehicle RC · TS09AB1234".
+String docLabel(BuildContext context, Map<String, dynamic> view, Map<String, dynamic> r) {
+  final name = context.tr('doc_${r['docType']}');
+  if (r['ownerType'] != 'VEHICLE') return name;
+  final v = ((view['vehicles'] as List?) ?? const []).cast<Map<String, dynamic>>().where((v) => toInt(v['id']) == toInt(r['ownerId'])).firstOrNull;
+  return v == null ? name : '$name · ${v['registrationNumber']}';
+}
+
+String docStateText(BuildContext context, Map<String, dynamic> r) {
+  final note = '${r['note'] ?? ''}';
+  final base = context.tr('doc_state_${r['state']}');
+  return note.isEmpty ? base : '$base · ${context.tr('reason')}: $note';
+}
+
+Future<void> openDocUpload(BuildContext context, Map<String, dynamic> r, Future<void> Function() reload) async {
+  final vehicle = r['ownerType'] == 'VEHICLE';
+  final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+          builder: (_) => UploadDocScreen(ownerType: '${r['ownerType']}', vehicleId: vehicle ? toInt(r['ownerId']) : null, docType: '${r['docType']}')));
+  if (ok == true) await reload();
+}
+
+/// "2 of 5 approved · 3 waiting for review" bar.
+class DocProgress extends StatelessWidget {
+  const DocProgress({super.key, required this.done, required this.waiting, required this.total});
+  final int done;
+  final int waiting;
+  final int total;
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(context.tr('docs_progress', {'done': done, 'total': total, 'waiting': waiting}), style: Theme.of(context).textTheme.bodyMedium),
+      const SizedBox(height: 6),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(99),
+        child: SizedBox(
+          height: 8,
+          child: Row(children: [
+            if (done > 0) Expanded(flex: done, child: Container(color: RbColors.success)),
+            if (waiting > 0) Expanded(flex: waiting, child: Container(color: RbColors.info)),
+            if (total - done - waiting > 0) Expanded(flex: total - done - waiting, child: Container(color: cs.surfaceContainerHighest)),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
 /// Shows vehicles and documents with upload buttons. Used in onboarding and in the approved driver's menu.
 class DriverDocsAndVehicles extends StatelessWidget {
   const DriverDocsAndVehicles({super.key, required this.view, required this.reload});
@@ -119,6 +236,15 @@ class DriverDocsAndVehicles extends StatelessWidget {
   Map<String, dynamic>? _latest(String ownerType, int ownerId, String type) {
     final l = _docs.where((d) => d['ownerType'] == ownerType && toInt(d['ownerId']) == ownerId && d['docType'] == type && d['status'] != 'REPLACED');
     return l.isEmpty ? null : l.first;
+  }
+
+  /// Documents this vehicle needs (from the server), or every vehicle document type for older servers.
+  List<String> _vehicleTypesNeeded(int vehicleId) {
+    final fromServer = docRequirements(view)
+        .where((r) => r['ownerType'] == 'VEHICLE' && toInt(r['ownerId']) == vehicleId)
+        .map((r) => '${r['docType']}')
+        .toList();
+    return fromServer.isEmpty ? vehicleDocTypes : fromServer;
   }
 
   @override
@@ -148,7 +274,7 @@ class DriverDocsAndVehicles extends StatelessWidget {
               if (toInt(v['id']) == activeId) ...[const SizedBox(width: 6), StatusChip(context.tr('active'))],
             ]),
             children: [
-              for (final t in vehicleDocTypes) _docTile(context, 'VEHICLE', toInt(v['id']), toInt(v['id']), t),
+              for (final t in _vehicleTypesNeeded(toInt(v['id']))) _docTile(context, 'VEHICLE', toInt(v['id']), toInt(v['id']), t),
               if (v['status'] == 'APPROVED' && toInt(v['id']) != activeId)
                 TextButton(
                   onPressed: () async {
@@ -169,19 +295,22 @@ class DriverDocsAndVehicles extends StatelessWidget {
 
   Widget _docTile(BuildContext context, String ownerType, int ownerId, int? vehicleId, String type) {
     final d = _latest(ownerType, ownerId, type);
+    final req = docRequirements(view)
+        .where((r) => r['ownerType'] == ownerType && toInt(r['ownerId']) == ownerId && r['docType'] == type)
+        .firstOrNull;
+    final state = '${req?['state'] ?? (d == null ? 'NOT_UPLOADED' : legacyDocState('${d['status']}'))}';
     return ListTile(
-      leading: const Icon(Icons.description_outlined),
+      leading: Icon(docStateIcon(state), color: docStateColor(state)),
       title: Text(context.tr('doc_$type')),
-      subtitle: d == null
-          ? Text(context.tr('not_uploaded'))
-          : Text([
-              if (d['expiresOn'] != null) '${context.tr('expires')} ${d['expiresOn']}',
-              if ((d['reviewNote'] ?? '').toString().isNotEmpty) '${d['reviewNote']}',
-            ].join(' · ')),
+      subtitle: Text([
+        context.tr('doc_state_$state'),
+        if (d?['expiresOn'] != null) '${context.tr('expires')} ${d!['expiresOn']}',
+        if ((req?['note'] ?? d?['reviewNote'] ?? '').toString().isNotEmpty && state != 'APPROVED')
+          '${context.tr('reason')}: ${req?['note'] ?? d?['reviewNote']}',
+      ].join(' · ')),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (d != null) StatusChip('${d['status']}'),
         IconButton(
-          tooltip: context.tr('upload'),
+          tooltip: context.tr(state == 'NOT_UPLOADED' ? 'upload' : 'upload_again'),
           icon: const Icon(Icons.upload_file_rounded),
           onPressed: () async {
             final ok = await Navigator.push<bool>(

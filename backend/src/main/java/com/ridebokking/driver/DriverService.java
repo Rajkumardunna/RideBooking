@@ -69,7 +69,18 @@ public class DriverService {
     }
 
     public record ProfileView(DriverProfile profile, String fullName, String phone, List<Vehicle> vehicles,
-                              List<VerificationDocument> documents, List<String> missing, DriverSubscription activeSubscription) {}
+                              List<VerificationDocument> documents, List<String> missing, DriverSubscription activeSubscription,
+                              List<DocRequirement> requirements) {}
+
+    /**
+     * One required document and where it stands. "missing" (above) lists types without a valid approved document,
+     * which also includes documents still waiting for review; the app uses this list to show the real state.
+     * state: NOT_UPLOADED, PENDING_REVIEW, APPROVED, REJECTED, RESUBMIT (more information asked), EXPIRED.
+     */
+    public record DocRequirement(String ownerType, Long ownerId, String docType, String state, Long documentId, String note,
+                                 LocalDate expiresOn) {}
+
+    static final List<String> DRIVER_DOC_ORDER = List.of("IDENTITY", "DRIVING_LICENCE");
 
     // ------------------------------------------------------------------ driver side
 
@@ -91,7 +102,34 @@ public class DriverService {
         User u = users.findById(userId).orElseThrow();
         List<VerificationDocument> all = new ArrayList<>(docs.findByUserIdOrderByCreatedAtDesc(userId));
         return new ProfileView(p, u.getFullName(), u.getPhone(), vehicles.findByOwnerUserIdOrderByCreatedAtDesc(userId), all,
-                missingForDriver(userId), subscriptions.active(userId).orElse(null));
+                missingForDriver(userId), subscriptions.active(userId).orElse(null), requirements(userId));
+    }
+
+    /** Status of every document the driver and each of their vehicles need. */
+    public List<DocRequirement> requirements(Long userId) {
+        LocalDate today = LocalDate.now(IST);
+        List<DocRequirement> out = new ArrayList<>();
+        List<VerificationDocument> mine = docs.findByOwnerTypeAndOwnerIdOrderByCreatedAtDesc("DRIVER", userId);
+        for (String t : DRIVER_DOC_ORDER) out.add(requirement("DRIVER", userId, t, mine, today));
+        for (Vehicle v : vehicles.findByOwnerUserIdOrderByCreatedAtDesc(userId)) {
+            List<VerificationDocument> vd = docs.findByOwnerTypeAndOwnerIdOrderByCreatedAtDesc("VEHICLE", v.getId());
+            for (String t : neededForVehicle(v)) out.add(requirement("VEHICLE", v.getId(), t, vd, today));
+        }
+        return out;
+    }
+
+    static DocRequirement requirement(String ownerType, Long ownerId, String type, List<VerificationDocument> newestFirst, LocalDate today) {
+        VerificationDocument d = newestFirst.stream()
+                .filter(x -> type.equals(x.getDocType()) && !"REPLACED".equals(x.getStatus())).findFirst().orElse(null);
+        if (d == null) return new DocRequirement(ownerType, ownerId, type, "NOT_UPLOADED", null, null, null);
+        String state = switch (d.getStatus()) {
+            case "SUBMITTED" -> "PENDING_REVIEW";
+            case "APPROVED" -> d.isValidOn(today) ? "APPROVED" : "EXPIRED";
+            case "REJECTED" -> "REJECTED";
+            case "MORE_INFO" -> "RESUBMIT";
+            default -> d.getStatus();
+        };
+        return new DocRequirement(ownerType, ownerId, type, state, d.getId(), d.getReviewNote(), d.getExpiresOn());
     }
 
     @Transactional
@@ -269,10 +307,16 @@ public class DriverService {
         return missing;
     }
 
-    public List<String> missingForVehicle(Vehicle v) {
+    /** Documents a vehicle needs, by type (permit and fitness rules are Admin settings). */
+    public Set<String> neededForVehicle(Vehicle v) {
         Set<String> needed = new LinkedHashSet<>(List.of("VEHICLE_RC", "INSURANCE"));
         if (csv("driver.vehicle.permit_required_types", "AUTO,CAB").contains(v.getVehicleType())) needed.add("PERMIT");
         if (csv("driver.vehicle.fitness_required_types", "CAB").contains(v.getVehicleType())) needed.add("FITNESS");
+        return needed;
+    }
+
+    public List<String> missingForVehicle(Vehicle v) {
+        Set<String> needed = neededForVehicle(v);
         LocalDate today = LocalDate.now(IST);
         List<String> missing = new ArrayList<>();
         for (String t : needed) {

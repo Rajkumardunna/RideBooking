@@ -77,3 +77,35 @@ describe('LocalRide service hours', () => {
     expect(hoursText({ serviceStart: '06:00:00', serviceEnd: '23:00:00' })).toBe('06:00–23:00');
   });
 });
+
+describe('driver document requirements', () => {
+  it('keeps documents waiting for review out of "still needed"', async () => {
+    const { requirementSummary } = await import('../pages/DriverPages');
+    const vehicles = [{ id: 7, ownerUserId: 1, vehicleType: 'AUTO', registrationNumber: 'TS09AB1234', seats: 3, status: 'PENDING', createdAt: '' }];
+    const s = requirementSummary([
+      { ownerType: 'DRIVER', ownerId: 1, docType: 'IDENTITY', state: 'PENDING_REVIEW' },
+      { ownerType: 'DRIVER', ownerId: 1, docType: 'DRIVING_LICENCE', state: 'REJECTED', note: 'Blurred' },
+      { ownerType: 'VEHICLE', ownerId: 7, docType: 'INSURANCE', state: 'NOT_UPLOADED' },
+      { ownerType: 'VEHICLE', ownerId: 7, docType: 'VEHICLE_RC', state: 'APPROVED' },
+    ], [], vehicles);
+    expect(s.waiting).toBe('Identity proof');
+    expect(s.needed).toContain('Driving licence – rejected');
+    expect(s.needed).toContain('Insurance (TS09AB1234)');
+    expect(s.needed).not.toContain('Identity');
+    expect(s.needed).not.toContain('Vehicle RC');
+  });
+  it('falls back to the old missing list for older servers', async () => {
+    const { requirementSummary } = await import('../pages/DriverPages');
+    expect(requirementSummary(undefined, ['PERMIT']).needed).toBe('PERMIT');
+  });
+});
+
+describe('admin portal entry pages', () => {
+  it('maps each portal path to exactly one role', async () => {
+    const { PORTALS, portalForPath } = await import('../Login');
+    expect(PORTALS.map((p) => p.path)).toEqual(['/super-admin', '/city-admin', '/support-admin']);
+    expect(portalForPath('/city-admin/')?.role).toBe('CITY_ADMIN');
+    expect(portalForPath('/support-admin')?.role).toBe('SUPPORT_ADMIN');
+    expect(portalForPath('/')).toBeUndefined();
+  });
+});

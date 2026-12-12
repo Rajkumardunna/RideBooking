@@ -16,6 +16,7 @@ import '../../ui/widgets.dart';
 import '../payment/payment_screens.dart';
 import '../rides/ride_common.dart';
 import '../support/sos_screen.dart';
+import 'place_search.dart';
 
 const _hyderabad = LatLng(17.385, 78.4867);
 
@@ -38,7 +39,8 @@ IconData vehicleIcon(String t) => switch (t) {
       _ => Icons.local_taxi_rounded,
     };
 
-/// LocalRide booking: choose pickup + drop on the map, see fares for BIKE/AUTO/CAB, book.
+/// LocalRide booking: search or pick pickup and drop (address search, current location, saved places, or the map),
+/// see the route, distance and fares for BIKE/AUTO/CAB from the backend, then book.
 class LocalRideScreen extends StatefulWidget {
   const LocalRideScreen({super.key});
   @override
@@ -47,13 +49,17 @@ class LocalRideScreen extends StatefulWidget {
 
 class _LocalRideScreenState extends State<LocalRideScreen> {
   final _map = MapController();
-  LatLng? _pickup;
-  LatLng? _drop;
-  bool _settingPickup = true;
+  bool _mapReady = false;
+  PickedPlace? _pickup;
+  PickedPlace? _drop;
+  /// Which point a tap on the map sets: null = map taps do nothing (both chosen by search).
+  bool? _mapSets;
   Map<String, dynamic>? _estimate;
+  String? _estimateError;
   String? _type;
   String _payment = 'CASH';
   bool _busy = false;
+  bool _locating = false;
 
   @override
   void initState() {
@@ -61,37 +67,121 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
     _locate();
   }
 
-  Future<void> _locate() async {
-    final p = await currentPosition();
-    if (p == null || !mounted) return;
-    setState(() {
-      _pickup = LatLng(p.latitude, p.longitude);
-      _settingPickup = false;
-      _estimate = null;
-    });
-    _map.move(_pickup!, 14);
+  void _move(LatLng p, double zoom) {
+    if (_mapReady) _map.move(p, zoom);
   }
 
-  void _tap(LatLng p) => setState(() {
-        if (_settingPickup) {
-          _pickup = p;
-          _settingPickup = false;
-        } else {
-          _drop = p;
-        }
-        _estimate = null;
+  void _fit() {
+    if (!_mapReady) return;
+    if (_pickup != null && _drop != null) {
+      _map.fitCamera(CameraFit.coordinates(
+          coordinates: [_pickup!.point, _drop!.point], padding: const EdgeInsets.fromLTRB(60, 170, 60, 60), maxZoom: 16));
+    } else if ((_pickup ?? _drop) != null) {
+      _move((_pickup ?? _drop)!.point, 15);
+    }
+  }
+
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    final p = await currentPosition();
+    if (!mounted) return;
+    if (p == null) {
+      setState(() {
+        _locating = false;
+        _mapSets ??= true;
       });
+      return;
+    }
+    final here = LatLng(p.latitude, p.longitude);
+    final place = await describePoint(context, here);
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      _pickup = PickedPlace(name: context.tr('current_location'), address: place.address, point: here);
+      _mapSets = null;
+    });
+    _changed();
+  }
+
+  /// Opens the address search for pickup ([pickup] = true) or drop.
+  Future<void> _search(bool pickup) async {
+    final picked = await Navigator.push<PickedPlace>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlaceSearchScreen(
+          title: context.tr(pickup ? 'pickup_where' : 'drop_where'),
+          near: (_pickup ?? _drop)?.point,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked.name == PlaceSearchScreen.chooseOnMap) {
+      setState(() => _mapSets = pickup);
+      showInfo(context, context.tr(pickup ? 'tap_map_pickup' : 'tap_map_drop'));
+      return;
+    }
+    setState(() {
+      if (pickup) {
+        _pickup = picked;
+      } else {
+        _drop = picked;
+      }
+      _mapSets = null;
+    });
+    _changed();
+  }
+
+  Future<void> _tap(LatLng p) async {
+    final which = _mapSets ?? (_pickup == null ? true : (_drop == null ? false : null));
+    if (which == null) return;
+    final temp = PickedPlace(name: context.tr('dropped_pin'), address: '', point: p);
+    setState(() {
+      if (which) {
+        _pickup = temp;
+      } else {
+        _drop = temp;
+      }
+      _mapSets = which && _drop == null ? false : null;
+    });
+    _changed(fit: false);
+    final named = await describePoint(context, p);
+    if (!mounted) return;
+    setState(() {
+      if (which && _pickup?.point == p) _pickup = named;
+      if (!which && _drop?.point == p) _drop = named;
+    });
+  }
+
+  void _swap() {
+    setState(() {
+      final t = _pickup;
+      _pickup = _drop;
+      _drop = t;
+    });
+    _changed();
+  }
+
+  void _changed({bool fit = true}) {
+    setState(() {
+      _estimate = null;
+      _estimateError = null;
+    });
+    if (fit) _fit();
+    if (_pickup != null && _drop != null) _getEstimate();
+  }
 
   Future<void> _getEstimate() async {
+    final pickup = _pickup!, drop = _drop!;
     setState(() => _busy = true);
     try {
       final st = context.read<AppState>();
       final r = await st.api.post(st.loggedIn ? '/api/localride/estimate' : '/api/public/localride/estimate', {
-        'pickupLat': _pickup!.latitude,
-        'pickupLng': _pickup!.longitude,
-        'dropLat': _drop!.latitude,
-        'dropLng': _drop!.longitude,
+        'pickupLat': pickup.point.latitude,
+        'pickupLng': pickup.point.longitude,
+        'dropLat': drop.point.latitude,
+        'dropLng': drop.point.longitude,
       });
+      if (!mounted || _pickup != pickup || _drop != drop) return;
       setState(() {
         _estimate = r as Map<String, dynamic>;
         final opts = (_estimate!['options'] as List).cast<Map<String, dynamic>>();
@@ -100,7 +190,7 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
         _type = open.isEmpty ? null : '${open.first['vehicleType']}';
       });
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (mounted) setState(() => _estimateError = errorText(context, e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -113,10 +203,12 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
     try {
       final r = await context.read<AppState>().api.post('/api/localride/rides', {
         'vehicleType': _type,
-        'pickupLat': _pickup!.latitude,
-        'pickupLng': _pickup!.longitude,
-        'dropLat': _drop!.latitude,
-        'dropLng': _drop!.longitude,
+        'pickupLat': _pickup!.point.latitude,
+        'pickupLng': _pickup!.point.longitude,
+        'dropLat': _drop!.point.latitude,
+        'dropLng': _drop!.point.longitude,
+        'pickupAddress': _addressText(_pickup!),
+        'dropAddress': _addressText(_drop!),
         'paymentMethod': _payment,
       }) as Map<String, dynamic>;
       if (!mounted) return;
@@ -132,6 +224,7 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
   @override
   Widget build(BuildContext context) {
     final opts = ((_estimate?['options'] as List?) ?? const []).cast<Map<String, dynamic>>();
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('LocalRide')),
       body: Column(children: [
@@ -139,93 +232,219 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
           child: Stack(children: [
             FlutterMap(
               mapController: _map,
-              options: MapOptions(initialCenter: _pickup ?? _hyderabad, initialZoom: 13, onTap: (_, p) => _tap(p)),
+              options: MapOptions(
+                initialCenter: _pickup?.point ?? _hyderabad,
+                initialZoom: 13,
+                onMapReady: () {
+                  _mapReady = true;
+                  _fit();
+                },
+                onTap: (_, p) => _tap(p),
+              ),
               children: [
                 osmTiles(),
+                if (_pickup != null && _drop != null)
+                  PolylineLayer(polylines: [
+                    Polyline(points: [_pickup!.point, _drop!.point], color: cs.primary, strokeWidth: 5, pattern: StrokePattern.dashed(segments: const [14, 8])),
+                  ]),
                 MarkerLayer(markers: [
-                  if (_pickup != null) pin(_pickup!, RbColors.success, Icons.trip_origin_rounded, context.tr('pickup')),
-                  if (_drop != null) pin(_drop!, RbColors.danger, Icons.place_rounded, context.tr('drop')),
+                  if (_pickup != null) pin(_pickup!.point, RbColors.success, Icons.trip_origin_rounded, context.tr('pickup')),
+                  if (_drop != null) pin(_drop!.point, RbColors.danger, Icons.place_rounded, context.tr('drop')),
                 ]),
               ],
             ),
             const Positioned(
               left: 8,
               bottom: 8,
-              child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, backgroundColor: Color(0xCCFFFFFF))),
+              child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: Colors.black87, backgroundColor: Color(0xCCFFFFFF))),
             ),
             Positioned(
               left: 12,
               right: 12,
               top: 12,
               child: Card(
+                elevation: 3,
                 child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: SegmentedButton<bool>(
-                    segments: [
-                      ButtonSegment(value: true, icon: const Icon(Icons.trip_origin), label: Text(context.tr('set_pickup'))),
-                      ButtonSegment(value: false, icon: const Icon(Icons.place), label: Text(context.tr('set_drop'))),
-                    ],
-                    selected: {_settingPickup},
-                    onSelectionChanged: (s) => setState(() => _settingPickup = s.first),
-                  ),
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(children: [
+                        _AddressField(
+                          key: const Key('pickup_field'),
+                          dotColor: RbColors.success,
+                          label: context.tr('pickup'),
+                          place: _pickup,
+                          hint: context.tr(_locating ? 'finding_location' : 'pickup_where'),
+                          picking: _mapSets == true,
+                          onTap: () => _search(true),
+                        ),
+                        const Divider(height: 1, indent: 40),
+                        _AddressField(
+                          key: const Key('drop_field'),
+                          dotColor: RbColors.danger,
+                          label: context.tr('drop'),
+                          place: _drop,
+                          hint: context.tr('drop_where'),
+                          picking: _mapSets == false,
+                          onTap: () => _search(false),
+                        ),
+                      ]),
+                    ),
+                    IconButton(
+                      tooltip: context.tr('swap'),
+                      onPressed: _pickup == null && _drop == null ? null : _swap,
+                      icon: const Icon(Icons.swap_vert_rounded),
+                    ),
+                  ]),
                 ),
               ),
             ),
+            if (_mapSets != null)
+              Positioned(
+                left: 24,
+                right: 24,
+                top: 150,
+                child: Material(
+                  color: RbColors.ink.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(99),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Text(context.tr(_mapSets! ? 'tap_map_pickup' : 'tap_map_drop'),
+                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
+                  ),
+                ),
+              ),
             Positioned(
               right: 12,
               bottom: 12,
               child: FloatingActionButton.small(
                 heroTag: 'locate',
                 tooltip: context.tr('use_my_location'),
-                onPressed: _locate,
-                child: const Icon(Icons.my_location),
+                onPressed: _locating ? null : _locate,
+                child: _locating
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.my_location),
               ),
             ),
           ]),
         ),
         SafeArea(
           top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(RbSpace.md),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (_pickup == null || _drop == null)
-                Text(context.tr(_pickup == null ? 'tap_map_pickup' : 'tap_map_drop'), textAlign: TextAlign.center)
-              else if (_estimate == null)
-                FilledButton(onPressed: _busy ? null : _getEstimate, child: Text(context.tr('see_prices')))
-              else ...[
-                Text('${_estimate!['cityName']} · ${toDouble(_estimate!['distanceKm']).toStringAsFixed(1)} km · ${Fmt.duration(toInt(_estimate!['tripMinutes']))}',
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 8),
-                for (final o in opts)
-                  RadioListTileLike(
-                    selected: _type == o['vehicleType'],
-                    onTap: o['open'] == false ? null : () => setState(() => _type = '${o['vehicleType']}'),
-                    icon: vehicleIcon('${o['vehicleType']}'),
-                    title: context.tr('vehicle_${o['vehicleType']}'),
-                    subtitle: o['open'] == false
-                        ? context.tr('not_running_now', {'hours': '${o['serviceHours'] ?? '-'}'.replaceAll('-', ' - ')})
-                        : toInt(o['availableDrivers']) == 0
-                        ? context.tr('no_drivers_nearby')
-                        : context.tr('drivers_eta', {'count': o['availableDrivers'], 'min': o['pickupEtaMinutes'] ?? '-'}),
-                    trailing: Fmt.money(toDouble((o['fare'] as Map?)?['total'])),
-                    onInfo: () => showFareBreakdown(context, o['fare'] as Map<String, dynamic>),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(RbSpace.md),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                if (_pickup == null || _drop == null)
+                  Text(context.tr(_pickup == null ? 'choose_pickup_help' : 'choose_drop_help'), textAlign: TextAlign.center)
+                else if (_estimateError != null) ...[
+                  Text(_estimateError!, textAlign: TextAlign.center, style: TextStyle(color: cs.error)),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(onPressed: _busy ? null : _getEstimate, icon: const Icon(Icons.refresh_rounded), label: Text(context.tr('retry'))),
+                ] else if (_estimate == null)
+                  const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()))
+                else ...[
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Icon(Icons.route_rounded, size: 18),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                          '${_estimate!['cityName']} · ${toDouble(_estimate!['distanceKm']).toStringAsFixed(1)} km · ${Fmt.duration(toInt(_estimate!['tripMinutes']))}',
+                          key: const Key('route_summary'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  for (final o in opts)
+                    RadioListTileLike(
+                      selected: _type == o['vehicleType'],
+                      onTap: o['open'] == false ? null : () => setState(() => _type = '${o['vehicleType']}'),
+                      icon: vehicleIcon('${o['vehicleType']}'),
+                      title: context.tr('vehicle_${o['vehicleType']}'),
+                      subtitle: o['open'] == false
+                          ? context.tr('not_running_now', {'hours': '${o['serviceHours'] ?? '-'}'.replaceAll('-', ' - ')})
+                          : toInt(o['availableDrivers']) == 0
+                              ? context.tr('no_drivers_nearby')
+                              : context.tr('drivers_eta', {'count': o['availableDrivers'], 'min': o['pickupEtaMinutes'] ?? '-'}),
+                      trailing: Fmt.money(toDouble((o['fare'] as Map?)?['total'])),
+                      onInfo: () => showFareBreakdown(context, o['fare'] as Map<String, dynamic>, rates: o['rates'] as Map<String, dynamic>?),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 6),
+                    child: Text(context.tr('fare_estimate_note'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
                   ),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(value: 'CASH', icon: const Icon(Icons.payments_outlined), label: Text(context.tr('pay_CASH'))),
-                    ButtonSegment(value: 'UPI', icon: const Icon(Icons.qr_code_2), label: Text(context.tr('pay_online'))),
-                  ],
-                  selected: {_payment},
-                  onSelectionChanged: (s) => setState(() => _payment = s.first),
-                ),
-                const SizedBox(height: 8),
-                FilledButton(onPressed: _busy || _type == null ? null : _book, child: Text(context.tr('book_ride'))),
-              ],
-            ]),
+                  SegmentedButton<String>(
+                    segments: [
+                      ButtonSegment(value: 'CASH', icon: const Icon(Icons.payments_outlined), label: Text(context.tr('pay_CASH'))),
+                      ButtonSegment(value: 'UPI', icon: const Icon(Icons.qr_code_2), label: Text(context.tr('pay_online'))),
+                    ],
+                    selected: {_payment},
+                    onSelectionChanged: (s) => setState(() => _payment = s.first),
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                      key: const Key('book_local_ride'),
+                      onPressed: _busy || _type == null ? null : _book,
+                      child: Text(_type == null ? context.tr('no_vehicle_available') : context.tr('book_ride'))),
+                ],
+              ]),
+            ),
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// One line of the pickup/drop card: coloured dot, the chosen place (or a hint) and its address.
+/// Address sent with the booking (the backend keeps up to 250 characters).
+String _addressText(PickedPlace p) {
+  final a = p.address.isEmpty ? p.name : p.address;
+  return a.length > 250 ? a.substring(0, 250) : a;
+}
+
+class _AddressField extends StatelessWidget {
+  const _AddressField(
+      {super.key, required this.dotColor, required this.label, required this.place, required this.hint, required this.picking, required this.onTap});
+  final Color dotColor;
+  final String label;
+  final PickedPlace? place;
+  final String hint;
+  final bool picking;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = place;
+    return Semantics(
+      button: true,
+      label: '$label: ${p?.name ?? hint}',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Row(children: [
+            Container(width: 12, height: 12, decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: ExcludeSemantics(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(picking ? '$label · ${context.tr('tap_on_map')}' : label, style: t.labelSmall),
+                  Text(p?.name ?? hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: p == null ? t.bodyLarge?.copyWith(color: Theme.of(context).hintColor) : t.bodyLarge?.copyWith(fontWeight: FontWeight.w600)),
+                  if (p != null && p.address.isNotEmpty && p.address != p.name)
+                    Text(p.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -273,14 +492,14 @@ class RadioListTileLike extends StatelessWidget {
 }
 
 /// Shows the FareCalculator breakdown returned by the backend.
-void showFareBreakdown(BuildContext context, Map<String, dynamic> f) {
+void showFareBreakdown(BuildContext context, Map<String, dynamic> f, {Map<String, dynamic>? rates}) {
   String m(String k) => Fmt.money(toDouble(f[k]));
   showModalBottomSheet<void>(
     context: context,
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(RbSpace.lg),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(ctx.tr('fare_details'), style: Theme.of(ctx).textTheme.titleMedium),
           const SizedBox(height: 8),
           KeyValueRow(ctx.tr('base_fare'), m('baseFare')),
@@ -294,7 +513,15 @@ void showFareBreakdown(BuildContext context, Map<String, dynamic> f) {
           if (toDouble(f['previousDues']) > 0) KeyValueRow(ctx.tr('previous_dues'), m('previousDues')),
           const Divider(),
           KeyValueRow(ctx.tr('total'), m('total'), bold: true),
-        ]),
+          if (rates != null) ...[
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerLeft, child: Text(ctx.tr('rate_card'), style: Theme.of(ctx).textTheme.titleSmall)),
+            KeyValueRow(ctx.tr('base_fare'), Fmt.money(toDouble(rates['baseFare']))),
+            KeyValueRow(ctx.tr('per_km'), Fmt.money(toDouble(rates['perKm']))),
+            KeyValueRow(ctx.tr('per_minute'), Fmt.money(toDouble(rates['perMinute']))),
+            KeyValueRow(ctx.tr('minimum_fare'), Fmt.money(toDouble(rates['minimumFare']))),
+          ],
+        ])),
       ),
     ),
   );

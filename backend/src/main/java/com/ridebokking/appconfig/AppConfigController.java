@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppConfigController {
 
     public static final List<String> APPROVED_ACCENTS = List.of("TEAL", "INDIGO", "CORAL", "AMBER", "EMERALD");
-    public static final String DEVELOPER_CREDIT = "Developed by Rajkumardunna";
+    public static final String DEVELOPER_CREDIT = "@rajkumardunna";
 
     private final SettingsService settings;
     private final I18nService i18n;

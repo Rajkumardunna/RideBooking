@@ -4,7 +4,13 @@
 // - If refresh fails, tokens are cleared and listeners are told to show the login page.
 
 export const API_BASE: string =
-  (import.meta.env?.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8080';
+  (import.meta.env?.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || defaultApiBase();
+
+/** Same computer that served this page, port 8080: localhost on the laptop, the laptop's Wi-Fi address on a phone. */
+function defaultApiBase(): string {
+  const host = typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : 'localhost';
+  return `http://${host.includes(':') ? `[${host}]` : host}:8080`;
+}
 
 export interface UserView {
   id: number;

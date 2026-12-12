@@ -12,7 +12,26 @@ export interface DriverProfile {
 }
 export interface Vehicle { id: number; ownerUserId: number; vehicleType: string; registrationNumber: string; make?: string; model?: string; color?: string; seats: number; status: string; reviewNote?: string; createdAt: string }
 export interface VDoc { id: number; ownerType: string; ownerId: number; userId: number; docType: string; docNumber?: string; originalName?: string; contentType?: string; fileSize: number; expiresOn?: string; status: string; reviewNote?: string; createdAt: string }
-interface ProfileView { profile: DriverProfile; fullName: string; phone: string; vehicles: Vehicle[]; documents: VDoc[]; missing: string[]; activeSubscription?: { kind: string; status: string; endAt: string } }
+/** One document a driver or vehicle needs, with its review state (from the backend; never decided in the browser). */
+export interface DocRequirement { ownerType: string; ownerId: number; docType: string; state: string; documentId?: number; note?: string; expiresOn?: string }
+const DOC_NAMES: Record<string, string> = { IDENTITY: 'Identity proof', DRIVING_LICENCE: 'Driving licence', VEHICLE_RC: 'Vehicle RC', INSURANCE: 'Insurance', PERMIT: 'Permit', FITNESS: 'Fitness certificate' };
+const STATE_NAMES: Record<string, string> = { NOT_UPLOADED: 'Not uploaded', PENDING_REVIEW: 'Pending review', APPROVED: 'Approved', REJECTED: 'Rejected', RESUBMIT: 'Resubmission required', EXPIRED: 'Expired' };
+export const docName = (t: string) => DOC_NAMES[t] ?? t;
+export const stateName = (s: string) => STATE_NAMES[s] ?? s;
+
+/** Summary line: what is still needed and what waits for review, kept apart. */
+export function requirementSummary(reqs: DocRequirement[] | undefined, legacyMissing: string[], vehicles: Vehicle[] = []): { needed: string; waiting: string } {
+  if (!reqs) return { needed: legacyMissing.length ? legacyMissing.join(', ') : 'None', waiting: '—' };
+  const label = (r: DocRequirement) => {
+    const v = r.ownerType === 'VEHICLE' ? vehicles.find((x) => x.id === r.ownerId) : undefined;
+    return docName(r.docType) + (v ? ` (${v.registrationNumber})` : '') + (r.state === 'NOT_UPLOADED' ? '' : ` – ${stateName(r.state).toLowerCase()}`);
+  };
+  const needed = reqs.filter((r) => ['NOT_UPLOADED', 'REJECTED', 'RESUBMIT', 'EXPIRED'].includes(r.state)).map(label);
+  const waiting = reqs.filter((r) => r.state === 'PENDING_REVIEW').map((r) => docName(r.docType) + (r.ownerType === 'VEHICLE' ? ` (${vehicles.find((x) => x.id === r.ownerId)?.registrationNumber ?? 'vehicle'})` : ''));
+  return { needed: needed.length ? needed.join(', ') : 'None', waiting: waiting.length ? waiting.join(', ') : 'None' };
+}
+
+interface ProfileView { profile: DriverProfile; fullName: string; phone: string; vehicles: Vehicle[]; documents: VDoc[]; missing: string[]; requirements?: DocRequirement[]; activeSubscription?: { kind: string; status: string; endAt: string } }
 interface LedgerEntry { id?: number; entryType?: string; type?: string; amount: number; createdAt?: string; note?: string; description?: string }
 
 export const DRIVER_STATUSES = ['', 'DRAFT', 'PENDING', 'MORE_INFO', 'APPROVED', 'REJECTED', 'SUSPENDED'];
@@ -149,7 +168,9 @@ function DriverDetail({ userId, onClose }: { userId: number; onClose: () => void
           </div>
           <KeyValues data={{ Status: p.status, City: cityName(p.cityId), Online: p.online ? 'Yes' : 'No', 'Settlement cycle': p.settlementCycle,
             Subscription: data.activeSubscription ? `${data.activeSubscription.kind} until ${dateTime(data.activeSubscription.endAt)}` : 'None',
-            'Missing documents': data.missing.length ? data.missing.join(', ') : 'None', 'Review note': p.reviewNote, Restriction: p.restrictionReason }} />
+            'Still needed from driver': requirementSummary(data.requirements, data.missing, data.vehicles).needed,
+            'Waiting for your review': requirementSummary(data.requirements, data.missing, data.vehicles).waiting,
+            'Review note': p.reviewNote, Restriction: p.restrictionReason }} />
           <Tabs value={tab} onChange={setTab} tabs={[{ id: 'docs', label: 'Documents' }, { id: 'vehicles', label: 'Vehicles' }, { id: 'earnings', label: 'Earnings' }]} />
           {tab === 'docs' && <DocTable docs={data.documents} onChanged={reload} canReview={canReview} />}
           {tab === 'vehicles' && <DataTable<Vehicle> rows={data.vehicles} rowKey={(v) => v.id} caption="Vehicles" emptyText="No vehicles"
@@ -227,7 +248,7 @@ export function VehiclesPage() {
   const [status, setStatus] = useState('');
   const [open, setOpen] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
-  const detail = useAsync(async () => (open == null ? null : await api.get<{ vehicle: Vehicle; documents: VDoc[]; missing: string[] }>(`/api/admin/vehicles/${open}`)), [open, tick]);
+  const detail = useAsync(async () => (open == null ? null : await api.get<{ vehicle: Vehicle; documents: VDoc[]; missing: string[]; requirements?: DocRequirement[] }>(`/api/admin/vehicles/${open}`)), [open, tick]);
   return (
     <>
       <PageHeader title="Vehicles" subtitle="Each vehicle needs RC + insurance (and permit / fitness for some types) approved before the vehicle can be approved." />
@@ -255,7 +276,10 @@ export function VehiclesPage() {
                   path={`/api/admin/vehicles/${open}/review`} onDone={() => setTick(tick + 1)} />}
               </div>
               <KeyValues data={{ Number: detail.data.vehicle.registrationNumber, Type: detail.data.vehicle.vehicleType, Status: detail.data.vehicle.status,
-                Seats: detail.data.vehicle.seats, 'Missing documents': detail.data.missing.length ? detail.data.missing.join(', ') : 'None', 'Review note': detail.data.vehicle.reviewNote }} />
+                Seats: detail.data.vehicle.seats,
+                'Still needed from driver': requirementSummary(detail.data.requirements, detail.data.missing).needed,
+                'Waiting for your review': requirementSummary(detail.data.requirements, detail.data.missing).waiting,
+                'Review note': detail.data.vehicle.reviewNote }} />
               <DocTable docs={detail.data.documents} canReview={canReview} onChanged={() => setTick(tick + 1)} />
             </div>
           )}

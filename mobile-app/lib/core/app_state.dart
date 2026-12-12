@@ -141,6 +141,9 @@ class AppState extends ChangeNotifier {
     _saveRemote({'accentColor': a.apiName});
   }
 
+  /// Redraws screens after a phone-only setting changed (for example the daily quote preference).
+  void refresh() => notifyListeners();
+
   // ---------- language ----------
   Locale get locale {
     final l = prefs.language ?? config.defaultLanguage;

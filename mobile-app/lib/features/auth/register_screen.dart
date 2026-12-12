@@ -82,13 +82,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       appBar: AppBar(title: Text(context.tr('create_account'))),
       body: Form(
         key: _form,
-        child: ListView(padding: const EdgeInsets.all(RbSpace.lg), children: [
+        child: ListView(
+            padding: const EdgeInsets.all(RbSpace.lg),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: [
           _StepHeader(step: _sent ? 2 : 1),
           const SizedBox(height: RbSpace.lg),
           TextFormField(
             controller: _phone,
             enabled: !_sent,
             keyboardType: TextInputType.phone,
+            autofillHints: const [AutofillHints.telephoneNumberNational],
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _sent ? null : _send(),
             maxLength: 10,
             decoration: InputDecoration(
                 labelText: context.tr('mobile_number'),
@@ -105,22 +111,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextFormField(
               controller: _otp,
               keyboardType: TextInputType.number,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              textInputAction: TextInputAction.next,
               maxLength: 6,
-              decoration: InputDecoration(labelText: context.tr('otp'), counterText: ''),
+              decoration: InputDecoration(labelText: context.tr('otp'), counterText: '', prefixIcon: const Icon(Icons.pin_outlined)),
               validator: (v) => (v ?? '').trim().length < 4 ? context.tr('validation_otp') : null,
             ),
             const SizedBox(height: RbSpace.md),
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(labelText: context.tr('full_name')),
+              autofillHints: const [AutofillHints.name],
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(labelText: context.tr('full_name'), prefixIcon: const Icon(Icons.person_outline_rounded)),
               validator: (v) => (v ?? '').trim().length < 2 ? context.tr('validation_name') : null,
             ),
             const SizedBox(height: RbSpace.md),
             TextFormField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(labelText: context.tr('email_optional')),
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(labelText: context.tr('email_optional'), prefixIcon: const Icon(Icons.alternate_email_rounded)),
               validator: (v) => (v ?? '').isEmpty || RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v!.trim())
                   ? null
                   : context.tr('validation_email'),
@@ -142,6 +154,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             TextFormField(
               controller: _pass,
               obscureText: _hide,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: context.tr('password'),
                 helperText: context.tr('password_rule'),
@@ -162,7 +176,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               validator: (v) => v == _pass.text ? null : context.tr('validation_password_match'),
             ),
             const SizedBox(height: RbSpace.md),
-            TextFormField(controller: _referral, decoration: InputDecoration(labelText: context.tr('referral_optional'))),
+            TextFormField(
+                controller: _referral,
+                textCapitalization: TextCapitalization.characters,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(labelText: context.tr('referral_optional'), prefixIcon: const Icon(Icons.card_giftcard_rounded))),
             const SizedBox(height: RbSpace.lg),
             FilledButton(onPressed: _busy ? null : _register, child: Text(context.tr('create_account'))),
           ],

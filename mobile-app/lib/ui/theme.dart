@@ -29,6 +29,7 @@ class RbColors {
   static const success = Color(0xFF1E9E5A);
   static const warning = Color(0xFFD98A0B);
   static const danger = Color(0xFFD64545);
+  static const info = Color(0xFF2F6FD6);
 
   // Seat map colours (also explained in the legend, so colour is never the only signal).
   static const seatAvailable = Color(0xFFFFFFFF);

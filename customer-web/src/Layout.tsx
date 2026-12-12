@@ -76,7 +76,7 @@ export function Layout() {
             {user && <Link to="/support">Help & support</Link>}
           </div>
           <div className="muted small">
-            In an emergency call {config.emergencyNumber ?? '112'}.<br />Developed by Rajkumardunna
+            In an emergency call {config.emergencyNumber ?? '112'}.<br />@rajkumardunna
           </div>
         </div>
       </footer>

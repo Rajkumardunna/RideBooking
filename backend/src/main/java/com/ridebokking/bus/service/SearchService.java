@@ -147,6 +147,27 @@ public class SearchService {
         return out;
     }
 
+    /**
+     * The first day after [date] (within 60 days) that has a bookable trip on this route, so an empty search can
+     * point the customer to it. Null when nothing is scheduled.
+     */
+    public DateOption nextAvailable(Long from, Long to, LocalDate date) {
+        LocalDate today = LocalDate.now(PricingService.IST);
+        LocalDate startDay = (date == null || date.isBefore(today) ? today : date).plusDays(1);
+        Instant now = Instant.now();
+        Instant start = startDay.atStartOfDay(PricingService.IST).toInstant();
+        Instant end = startDay.plusDays(60).atStartOfDay(PricingService.IST).toInstant();
+        for (BusTrip t : trips.searchWindow(from, to, start, end)) {
+            if (!t.getDepartureAt().isAfter(now)) continue;
+            LocalDate d = t.getDepartureAt().atZone(PricingService.IST).toLocalDate();
+            List<TripCard> c = cardsFor(from, to, d).stream().filter(x -> x.availableSeats() > 0).toList();
+            if (!c.isEmpty()) {
+                return new DateOption(d, c.size(), c.stream().map(TripCard::fromPrice).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null));
+            }
+        }
+        return null;
+    }
+
     public record RouteOption(Long fromCityId, String fromCity, Long toCityId, String toCity) {}
 
     /** Most booked routes in the last 30 days; if there are none yet, active routes between popular cities. */

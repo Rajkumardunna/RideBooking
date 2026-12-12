@@ -16,7 +16,7 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
         get("/api/public/app-config", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.appName").value("RideBokking"))
                 .andExpect(jsonPath("$.busBrand").value("BookTheBus"))
-                .andExpect(jsonPath("$.developerCredit").value("Developed by Rajkumardunna"))
+                .andExpect(jsonPath("$.developerCredit").value("@rajkumardunna"))
                 .andExpect(jsonPath("$.environment").value("TESTING"))
                 .andExpect(jsonPath("$.defaultLanguage").value("en"))
                 .andExpect(jsonPath("$.languages.length()").value(greaterThanOrEqualTo(3)))

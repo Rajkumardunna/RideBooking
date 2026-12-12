@@ -70,6 +70,12 @@ class DriverIT extends RideITBase {
         assertFalse(profileJson.contains(stored));
 
         postJson("/api/driver/submit", tok, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+        // Regression (phone test): uploaded documents waiting for review are "pending", not "still needed".
+        get("/api/driver/profile", tok).andExpect(status().isOk())
+                .andExpect(jsonPath("$.requirements[?(@.docType=='IDENTITY')].state").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.requirements[?(@.docType=='DRIVING_LICENCE')].state").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.requirements[?(@.docType=='PERMIT')].state").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.requirements[?(@.docType=='FITNESS')]").isEmpty());
 
         // the driver cannot be approved before the documents are approved
         postJson("/api/admin/drivers/" + person.id() + "/review", admin, Map.of("decision", "APPROVE"))
@@ -77,12 +83,18 @@ class DriverIT extends RideITBase {
         // reject one document with a reason, driver re-uploads (resubmission), admin approves
         postJson("/api/admin/drivers/documents/" + dlDoc + "/review", admin, Map.of("decision", "REJECT", "note", "Photo is blurred"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REJECTED"));
+        get("/api/driver/profile", tok)
+                .andExpect(jsonPath("$.requirements[?(@.docType=='DRIVING_LICENCE')].state").value("REJECTED"))
+                .andExpect(jsonPath("$.requirements[?(@.docType=='DRIVING_LICENCE')].note").value("Photo is blurred"));
         long dl2 = readLong(upload(tok, "DRIVER", null, "DRIVING_LICENCE", in2y, PDF).andExpect(status().isOk()), "$.id");
         assertEquals("REPLACED", docs.findById(dlDoc).orElseThrow().getStatus());
         for (long d : List.of(idDoc, dl2)) {
             postJson("/api/admin/drivers/documents/" + d + "/review", admin, Map.of("decision", "APPROVE")).andExpect(status().isOk());
         }
         assertFalse(users.findById(person.id()).orElseThrow().getRoles().contains(Role.DRIVER));
+        get("/api/admin/drivers/" + person.id(), admin)
+                .andExpect(jsonPath("$.requirements[?(@.docType=='IDENTITY')].state").value("APPROVED"))
+                .andExpect(jsonPath("$.requirements[?(@.docType=='VEHICLE_RC')].state").value("PENDING_REVIEW"));
         postJson("/api/admin/drivers/" + person.id() + "/review", admin, Map.of("decision", "APPROVE"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));
         assertTrue(users.findById(person.id()).orElseThrow().getRoles().contains(Role.DRIVER), "approval grants the DRIVER role");

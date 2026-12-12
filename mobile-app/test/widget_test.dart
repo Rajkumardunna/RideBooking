@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:ridebokking/core/journey_quotes.dart';
 import 'package:ridebokking/app.dart';
 import 'package:ridebokking/core/intro_policy.dart';
 import 'package:ridebokking/core/l10n.dart';
@@ -110,14 +111,16 @@ void main() {
     expect(cont().onPressed, isNull);
   });
 
-  testWidgets('EverlastingLove intro shows once per day', (tester) async {
+  testWidgets('daily welcome with the journey quote shows once per day', (tester) async {
     final s = await makeState(prefs: {'language': 'en', 'introLastShown': '2000-01-01'});
     await tester.pumpWidget(wrap(s, const RootGate()));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(find.byType(IntroScreen), findsOneWidget);
-    expect(find.text('EverlastingLove'), findsOneWidget);
+    expect(find.text('RideBokking'), findsWidgets);
+    final quote = tester.widget<Text>(find.byKey(const Key('daily_quote'))).data;
+    expect(quote, quoteFor(DateTime.now(), 'en'));
 
-    await tester.tap(find.text('Skip'));
+    await tester.tap(find.byKey(const Key('welcome_continue')));
     await tester.pumpAndSettle();
     expect(find.byType(IntroScreen), findsNothing);
     expect(find.byType(LoginScreen), findsOneWidget);

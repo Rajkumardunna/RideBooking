@@ -57,6 +57,9 @@ class UserView {
       );
 }
 
+/// The developer signature shown on About and app information screens (never on tickets or QR codes).
+const developerSignature = '@rajkumardunna';
+
 /// Public app settings (/api/public/app-config). Defaults are safe if the call fails.
 class AppConfig {
   AppConfig({
@@ -92,7 +95,7 @@ class AppConfig {
         supportPhone: null,
         paymentMethods: const ['UPI', 'DEBIT_CARD', 'CREDIT_CARD', 'NET_BANKING', 'CASH'],
         sandboxPayments: true,
-        developerCredit: 'Developed by Rajkumardunna',
+        developerCredit: developerSignature,
         languages: const ['en', 'te', 'hi'],
       );
 
@@ -118,7 +121,6 @@ class AppConfig {
     final sb = pick(['paymentSandbox']) ?? pick(['sandboxPayments']);
     final em = pick(['emergencyNumber']) ?? pick(['safety', 'emergencyNumber']) ?? pick(['support', 'emergencyNumber']);
     final sp = pick(['supportPhone']) ?? pick(['support', 'phone']);
-    final dc = pick(['developerCredit']);
     final minV = pick(['minSupportedVersion']);
     List<String> langCodes() {
       final raw = langs is Map ? (langs['enabled'] ?? langs['list']) : langs;
@@ -135,7 +137,8 @@ class AppConfig {
       supportPhone: sp is String && sp.isNotEmpty ? sp : null,
       paymentMethods: pm is List ? pm.map((e) => '$e').toList() : fb.paymentMethods,
       sandboxPayments: sb is bool ? sb : fb.sandboxPayments,
-      developerCredit: dc is String ? dc : fb.developerCredit,
+      // The signature is fixed in the app (older servers sent a longer credit line).
+      developerCredit: developerSignature,
       languages: langCodes(),
       minSupportedVersion: minV is String && minV.isNotEmpty ? minV : fb.minSupportedVersion,
       latestRelease: ReleaseInfo.fromJson(pick(['latestRelease'])),

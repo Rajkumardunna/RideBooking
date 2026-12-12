@@ -16,6 +16,7 @@ import '../settings/app_update_ui.dart';
 import '../settings/server_settings_screen.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
+import '../local/place_search.dart' show SavedPlacesScreen;
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -60,6 +61,7 @@ class ProfileScreen extends StatelessWidget {
           _Group(children: [
             _Tile(Icons.badge_outlined, context.tr('personal_info'), () => open(const EditProfileScreen())),
             _Tile(Icons.people_outline, context.tr('saved_passengers'), () => open(const SavedPassengersScreen())),
+            _Tile(Icons.bookmark_border_rounded, context.tr('saved_places'), () => open(const SavedPlacesScreen())),
             _Tile(Icons.receipt_long_outlined, context.tr('payment_history'), () => open(const PaymentHistoryScreen())),
             _Tile(Icons.stars_outlined, context.tr('reward_points'), () => open(const LoyaltyScreen())),
             _Tile(Icons.devices_outlined, context.tr('devices'), () => open(const SessionsScreen())),
@@ -109,6 +111,17 @@ class ProfileScreen extends StatelessWidget {
                 ),
             ]),
           ),
+          SwitchListTile(
+            key: const Key('faith_quotes'),
+            secondary: const Icon(Icons.format_quote_rounded),
+            title: Text(context.tr('faith_quotes')),
+            subtitle: Text(context.tr('faith_quotes_help')),
+            value: s.prefs.faithQuotes,
+            onChanged: (v) async {
+              await s.prefs.setFaithQuotes(v);
+              s.refresh();
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.dns_outlined),
             title: Text(context.tr('server_address')),
@@ -150,14 +163,13 @@ class ProfileScreen extends StatelessWidget {
             ),
           ]),
         const SizedBox(height: RbSpace.lg),
-        Center(child: Text(s.config.developerCredit, style: Theme.of(context).textTheme.bodySmall)),
+        Center(child: Text(developerSignature, style: Theme.of(context).textTheme.bodySmall)),
         const SizedBox(height: 80),
       ]),
     );
   }
 
   static void showAbout(BuildContext context) {
-    final s = context.read<AppState>();
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -168,7 +180,7 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Text('${ctx.tr('version')} $appVersion (${ctx.tr('testing_badge')})'),
           const SizedBox(height: 12),
-          Text(s.config.developerCredit, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text('${ctx.tr('developed_by')} $developerSignature', style: const TextStyle(fontWeight: FontWeight.w700)),
         ]),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('ok')))],
       ),

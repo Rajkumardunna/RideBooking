@@ -31,7 +31,7 @@ export function Shell() {
             </div>
           ))}
         </nav>
-        <div className="sidebar-foot">BookTheBus operator console<br />Developed by Rajkumardunna</div>
+        <div className="sidebar-foot">BookTheBus operator console<br />@rajkumardunna</div>
       </aside>
       <div className="main">
         <header className="topbar">

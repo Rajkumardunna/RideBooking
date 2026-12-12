@@ -88,7 +88,13 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
     // ------------------------------------------------------------------ estimate
 
     public record Estimate(String vehicleType, FareBreakdown fare, Integer pickupEtaMinutes, int availableDrivers,
-                           boolean open, String serviceHours) {}
+                           boolean open, String serviceHours, Rates rates) {}
+
+    /** The Admin-configured rates behind a fare, shown to customers so they can see how the price is made. */
+    public record Rates(java.math.BigDecimal baseFare, java.math.BigDecimal perKm, java.math.BigDecimal perMinute,
+                        java.math.BigDecimal minimumFare, java.math.BigDecimal bookingFee) {
+        static Rates of(FareConfig f) { return new Rates(f.getBaseFare(), f.getPerKm(), f.getPerMinute(), f.getMinimumFare(), f.getBookingFee()); }
+    }
     public record EstimateResult(Long cityId, String cityName, double distanceKm, int tripMinutes, List<Estimate> options) {}
 
     /** Both points must be inside an active service area of the same city, and LocalRide must be on for that city. */
@@ -118,7 +124,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
             var cands = open ? matching.candidates(f.getVehicleType(), pLat, pLng, null, customerId, Instant.now()) : List.<MatchingService.Candidate>of();
             Integer eta = cands.isEmpty() ? null : matching.etaMinutes(matching.roadKm(cands.get(0).distanceKm()));
             out.add(new Estimate(f.getVehicleType(), FareCalculator.calculate(f, km, minutes, 0, now, dues), eta, cands.size(),
-                    open, f.serviceHoursText()));
+                    open, f.serviceHoursText(), Rates.of(f)));
         }
         if (out.isEmpty()) throw ApiException.badRequest("LOCALRIDE_NOT_AVAILABLE", "No vehicle types are set up for " + c.getName());
         return new EstimateResult(c.getId(), c.getName(), km, minutes, out);

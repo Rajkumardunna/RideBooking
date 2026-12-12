@@ -251,6 +251,41 @@ async function main() {
   const ct = await post(`/api/operator/trips/${tripId}/cancel`, op, { reason: 'e2e cleanup' });
   check('operator cancels the test trip', ct.status === 200);
   check('cancelled trip is gone from search', !(await found()));
+  const ra = await put(`/api/operator/routes/${routeId}/active`, op, { active: false, reason: 'e2e cleanup' });
+  check('operator switches the test route off', ra.status === 200, JSON.stringify(ra.data).slice(0, 150));
+
+  // ------------------------------------------------------------------ 7. final-audit additions
+  log('\n7. Address search, next buses, driver document states, saved places, phone access');
+  check('developer signature is @rajkumardunna', cfg.data.developerCredit === '@rajkumardunna', cfg.data.developerCredit);
+  const places = await get('/api/public/places/search?q=benz&lat=16.50&lng=80.64');
+  const names = (places.data || []).map((x) => x.name);
+  check('address search finds Benz Circle first', places.status === 200 && /^benz/i.test(names[0] || ''), names.slice(0, 4).join(', '));
+  check('stops of a switched-off route are not suggested', !names.includes(`E2E Benz Circle ${uniq}`), names.join(', '));
+  check('each suggestion is listed once', new Set(names.map((n, i) => n + places.data[i].lat.toFixed(3))).size === names.length, names.join(', '));
+  const rev = await get('/api/public/places/reverse?lat=17.4375&lng=78.4482');
+  check('map point gets a readable address', rev.status === 200 && !!rev.data?.name, JSON.stringify(rev.data).slice(0, 150));
+  const today = istDate(new Date());
+  const nextBus = await get(`/api/public/bus/next-available?fromCityId=${hyd.id}&toCityId=${vja.id}&date=${today}`);
+  check('next day with buses Hyderabad to Vijayawada is after the searched day', nextBus.status === 200 && nextBus.data?.date > today && nextBus.data?.trips > 0, JSON.stringify(nextBus.data));
+  const pendingDriver = await login('9000000034');
+  const dme = await get('/api/driver/profile', pendingDriver.token);
+  const reqs = dme.data?.requirements || [];
+  const STATES = ['NOT_UPLOADED', 'PENDING_REVIEW', 'APPROVED', 'REJECTED', 'RESUBMIT', 'EXPIRED'];
+  check('driver documents have one clear state each', reqs.length > 0 && reqs.every((r) => STATES.includes(r.state)), JSON.stringify(reqs).slice(0, 200));
+  const waiting = reqs.filter((r) => r.state === 'PENDING_REVIEW').map((r) => r.docType);
+  check('submitted documents show as Pending review, not as still needed', waiting.length >= 2 && reqs.filter((r) => r.state === 'NOT_UPLOADED').every((r) => !waiting.includes(r.docType) || r.ownerType !== 'DRIVER'), waiting.join(','));
+  const sp = await post('/api/me/places', cu, { label: `E2E Home ${uniq}`, address: 'Ameerpet, Hyderabad', latitude: 17.4375, longitude: 78.4482 });
+  check('customer saves a place', sp.status === 200, JSON.stringify(sp.data).slice(0, 150));
+  const others = await get('/api/me/places', S.customer2.token);
+  check('saved places are private to their owner', !JSON.stringify(others.data).includes(`E2E Home ${uniq}`));
+  if (sp.data?.id) check('customer removes the saved place', (await call('DELETE', `/api/me/places/${sp.data.id}`, cu)).status < 300);
+  const estR = await post('/api/public/localride/estimate', null, { pickupLat: 17.4375, pickupLng: 78.4482, dropLat: 17.4483, dropLng: 78.3915 });
+  const opt = (estR.data?.options || [])[0];
+  check('LocalRide estimate shows base, per-km and minimum fare from the backend', !!(opt?.rates && opt.rates.baseFare != null && opt.rates.perKm != null && opt.rates.minimumFare != null), JSON.stringify(opt?.rates));
+  const cors = await fetch(BASE + '/api/public/app-config', { method: 'OPTIONS', headers: { Origin: 'http://192.168.29.26:5175', 'Access-Control-Request-Method': 'GET' } });
+  check('website opened from a phone on the Wi-Fi may call the backend (testing)', cors.status < 300 && !!cors.headers.get('access-control-allow-origin'));
+  const corsBad = await fetch(BASE + '/api/public/app-config', { method: 'OPTIONS', headers: { Origin: 'https://evil.example.com', 'Access-Control-Request-Method': 'GET' } });
+  check('other websites may not call the backend', corsBad.status === 403);
 
   log(`\n${passed} passed, ${failures.length} failed`);
   if (failures.length) { log('Failed: ' + failures.join(' | ')); process.exit(1); }

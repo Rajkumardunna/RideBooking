@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show Clipboard, FilteringTextInputFormatter, SystemChannels;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +8,8 @@ import '../../app.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
+import '../../core/models.dart' show developerSignature;
+import '../intro/intro_screen.dart' show todaysQuote;
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../settings/server_settings_screen.dart';
@@ -74,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: Form(
         key: _form,
-        child: CustomScrollView(slivers: [
+        child: CustomScrollView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, slivers: [
           SliverToBoxAdapter(child: _WelcomeHeader(closable: widget.returnOnSuccess)),
           SliverToBoxAdapter(
             child: Container(
@@ -97,7 +100,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     key: const Key('login_phone'),
                     controller: _phone,
                     keyboardType: TextInputType.phone,
+                    autofillHints: const [AutofillHints.telephoneNumberNational],
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     textInputAction: _useOtp ? TextInputAction.done : TextInputAction.next,
+                    onFieldSubmitted: (_) => _useOtp ? _submit() : null,
                     maxLength: 10,
                     decoration: InputDecoration(
                       labelText: context.tr('mobile_number'),
@@ -118,6 +124,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               key: const Key('login_password'),
                               controller: _password,
                               obscureText: _hide,
+                              autofillHints: const [AutofillHints.password],
+                              textInputAction: TextInputAction.done,
                               onFieldSubmitted: (_) => _submit(),
                               decoration: InputDecoration(
                                 labelText: context.tr('password'),
@@ -182,7 +190,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       label: Text(context.tr('testing_server_link'), style: t.bodySmall),
                     ),
                   ),
-                  Center(child: Text(s.config.developerCredit, style: t.bodySmall)),
+                  Center(child: Text(developerSignature, style: t.bodySmall)),
                   const SizedBox(height: RbSpace.lg),
                 ]),
               ),
@@ -236,6 +244,10 @@ class _WelcomeHeader extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontSize: 28, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
         const SizedBox(height: RbSpace.sm),
         Text(context.tr('welcome_subtitle'), style: const TextStyle(color: Color(0xFFD5DEEA), fontSize: 15, height: 1.4)),
+        const SizedBox(height: RbSpace.sm),
+        Text('“${todaysQuote(context)}”',
+            key: const Key('login_quote'),
+            style: const TextStyle(color: Color(0xFFF1E9DA), fontSize: 14, height: 1.4, fontStyle: FontStyle.italic)),
         const SizedBox(height: RbSpace.md),
         Wrap(spacing: 8, runSpacing: 8, children: const [
           _ServicePill(icon: Icons.directions_bus_filled_rounded, label: 'BookTheBus', color: RbService.bus),
@@ -453,11 +465,19 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
           hasError: _error != null,
           onCompleted: (_) => _verify(),
         ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            key: const Key('otp_paste'),
+            onPressed: () => pasteOtp(_code, (_) => _verify()),
+            icon: const Icon(Icons.content_paste_rounded, size: 18),
+            label: Text(context.tr('paste_code')),
+          ),
+        ),
         if (_error != null) ...[
-          const SizedBox(height: RbSpace.sm),
           Text(_error!, style: TextStyle(color: cs.error)),
         ],
-        const SizedBox(height: RbSpace.lg),
+        const SizedBox(height: RbSpace.md),
         FilledButton(
           key: const Key('otp_verify'),
           onPressed: _verifying ? null : _verify,
@@ -509,6 +529,7 @@ class OtpBoxes extends StatelessWidget {
             focusNode: focusNode,
             autofocus: true,
             keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
             maxLength: 6,
             decoration: const InputDecoration(counterText: '', border: InputBorder.none, filled: false),
             onChanged: (v) {
@@ -522,7 +543,7 @@ class OtpBoxes extends StatelessWidget {
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => focusNode.requestFocus(),
+            onTap: () => showOtpKeyboard(focusNode),
             child: ListenableBuilder(
               listenable: Listenable.merge([controller, focusNode]),
               builder: (context, _) {
@@ -562,6 +583,26 @@ class OtpBoxes extends StatelessWidget {
   }
 }
 
+/// Opens the number keyboard for the hidden OTP field. requestFocus() alone does nothing when the field
+/// already has focus but the keyboard was closed (for example with the Back button), which left
+/// people on real phones unable to type the code.
+void showOtpKeyboard(FocusNode node) {
+  if (node.hasFocus) {
+    SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+  } else {
+    node.requestFocus();
+  }
+}
+
+/// Puts a code copied from an SMS into the OTP boxes (first 6 digits found).
+Future<void> pasteOtp(TextEditingController c, ValueChanged<String>? onCompleted) async {
+  final data = await Clipboard.getData(Clipboard.kTextPlain);
+  final digits = (data?.text ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.length < 6) return;
+  c.text = digits.substring(0, 6);
+  onCompleted?.call(c.text);
+}
+
 /// Testing build only: the backend returns the OTP so testers can continue without SMS.
 class TestOtpHint extends StatelessWidget {
   const TestOtpHint({super.key, required this.code});
@@ -592,6 +633,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _pass = TextEditingController();
   bool _sent = false;
   bool _busy = false;
+  bool _hideNew = true;
   String? _testOtp;
 
   Future<void> _send() async {
@@ -635,12 +677,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       appBar: AppBar(title: Text(context.tr('forgot_password'))),
       body: Form(
         key: _form,
-        child: ListView(padding: const EdgeInsets.all(RbSpace.lg), children: [
+        child: ListView(
+            padding: const EdgeInsets.all(RbSpace.lg),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            children: [
+          Text(context.tr('forgot_password_help'), style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: RbSpace.md),
           TextFormField(
             controller: _phone,
             keyboardType: TextInputType.phone,
+            autofillHints: const [AutofillHints.telephoneNumberNational],
             maxLength: 10,
-            decoration: InputDecoration(labelText: context.tr('mobile_number'), prefixText: '+91  ', counterText: ''),
+            enabled: !_sent,
+            decoration: InputDecoration(
+                labelText: context.tr('mobile_number'), prefixText: '+91  ', counterText: '', prefixIcon: const Icon(Icons.phone_iphone_rounded)),
             validator: (v) => phoneValidator(context, v),
           ),
           const SizedBox(height: RbSpace.md),
@@ -649,14 +699,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             TextFormField(
               controller: _otp,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: context.tr('otp')),
+              autofillHints: const [AutofillHints.oneTimeCode],
+              maxLength: 6,
+              decoration: InputDecoration(labelText: context.tr('otp'), counterText: '', prefixIcon: const Icon(Icons.pin_outlined)),
               validator: (v) => (v ?? '').trim().length < 4 ? context.tr('validation_otp') : null,
             ),
             const SizedBox(height: RbSpace.md),
             TextFormField(
               controller: _pass,
-              obscureText: true,
-              decoration: InputDecoration(labelText: context.tr('new_password')),
+              obscureText: _hideNew,
+              decoration: InputDecoration(
+                labelText: context.tr('new_password'),
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  tooltip: context.tr(_hideNew ? 'show_password' : 'hide_password'),
+                  icon: Icon(_hideNew ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  onPressed: () => setState(() => _hideNew = !_hideNew),
+                ),
+              ),
               validator: (v) => passwordValidator(context, v),
             ),
             const SizedBox(height: RbSpace.lg),

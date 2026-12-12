@@ -32,9 +32,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthFilter jwtFilter, RateLimitFilter rateLimit) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthFilter jwtFilter, RateLimitFilter rateLimit, AppProperties props) throws Exception {
         http.csrf(c -> c.disable()) // stateless API with bearer tokens, no cookies
-            .cors(c -> c.configurationSource(corsSource()))
+            .cors(c -> c.configurationSource(corsSource(props.isTesting())))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h.frameOptions(f -> f.deny()))
             .exceptionHandling(e -> e
@@ -77,10 +77,13 @@ public class SecurityConfig {
         return r;
     }
 
-    private CorsConfigurationSource corsSource() {
+    /** Allowed browser origins. Testing also allows private Wi-Fi addresses so a phone on the same network can open the websites. */
+    static CorsConfigurationSource corsSource(boolean testing) {
         CorsConfiguration c = new CorsConfiguration();
         // Web dashboards in development. Production: set the real dashboard domains here.
-        c.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        List<String> origins = new java.util.ArrayList<>(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        if (testing) origins.addAll(List.of("http://192.168.*", "http://10.*", "http://172.*"));
+        c.setAllowedOriginPatterns(origins);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         c.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "Accept-Language"));
         UrlBasedCorsConfigurationSource src = new UrlBasedCorsConfigurationSource();

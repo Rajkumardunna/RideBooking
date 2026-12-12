@@ -43,7 +43,7 @@ export function Login({ title, subtitle, allowed }: { title: string; subtitle: s
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
-        <div className="small" style={{ color: '#7c8aa5' }}>Developed by Rajkumardunna</div>
+        <div className="small" style={{ color: '#7c8aa5' }}>@rajkumardunna</div>
       </section>
       <section className="login-pane">
         <form className="card card-pad login-card stack" onSubmit={submit} noValidate>

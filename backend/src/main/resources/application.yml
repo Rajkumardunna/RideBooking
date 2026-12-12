@@ -53,6 +53,10 @@ rb:
     valid-minutes: 5
     max-attempts: 5
     test-fixed-code: ""
+  geocoding:
+    # Address search for pickup/drop: "none" = only places RideBokking knows; "nominatim" = also OpenStreetMap (free, no key).
+    provider: ${RB_GEOCODER:none}
+    url: ${RB_GEOCODER_URL:https://nominatim.openstreetmap.org}
   upload:
     dir: ${RB_UPLOAD_DIR:uploads}
     max-bytes: 5242880
@@ -81,6 +85,9 @@ rb:
   otp:
     # Test accounts (users.test_account = true) may use this code. Real numbers still get a random OTP.
     test-fixed-code: "123456"
+  geocoding:
+    # Free OpenStreetMap search for testing (max 1 request per second, cached). Live needs its own provider.
+    provider: ${RB_GEOCODER:nominatim}
 
 ---
 # PRODUCTION environment: real PostgreSQL, real providers. No test data location.

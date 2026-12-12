@@ -143,7 +143,10 @@ public class AdminDriverController {
     public Map<String, Object> vehicle(@PathVariable Long id) {
         Vehicle v = vehicles.findById(id).orElseThrow(() -> ApiException.notFound("Vehicle"));
         profiles.findById(v.getOwnerUserId()).ifPresent(p -> scope.checkCity(p.getCityId()));
-        return Map.of("vehicle", v, "documents", docs.findByOwnerTypeAndOwnerIdOrderByCreatedAtDesc("VEHICLE", id), "missing", drivers.missingForVehicle(v));
+        List<VerificationDocument> vd = docs.findByOwnerTypeAndOwnerIdOrderByCreatedAtDesc("VEHICLE", id);
+        java.time.LocalDate today = java.time.LocalDate.now(DriverService.IST);
+        return Map.of("vehicle", v, "documents", vd, "missing", drivers.missingForVehicle(v),
+                "requirements", drivers.neededForVehicle(v).stream().map(t -> DriverService.requirement("VEHICLE", id, t, vd, today)).toList());
     }
 
     @PostMapping("/vehicles/{id}/review")

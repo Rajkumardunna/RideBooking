@@ -25,9 +25,13 @@ class Prefs {
   String? get language => _p.getString('language');
   Future<void> setLanguage(String v) => _p.setString('language', v);
 
-  /// Date (yyyy-MM-dd) when the EverlastingLove intro was last shown.
+  /// Date (yyyy-MM-dd) when the daily welcome (RideBokking name and journey quote) was last shown.
   String? get introLastShown => _p.getString('introLastShown');
   Future<void> setIntroLastShown(String v) => _p.setString('introLastShown', v);
+
+  /// Daily journey quote: include the two faith-inspired quotes (on by default; can be turned off in Profile).
+  bool get faithQuotes => _p.getBool('faithQuotes') ?? true;
+  Future<void> setFaithQuotes(bool v) => _p.setBool('faithQuotes', v);
 
   /// Guest mode: exploring without an account. No account or token is created for guests.
   bool get guestMode => _p.getBool('guestMode') ?? false;

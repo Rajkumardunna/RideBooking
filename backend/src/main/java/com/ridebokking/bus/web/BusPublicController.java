@@ -42,6 +42,14 @@ public class BusPublicController {
         return search.alternativeDates(fromCityId, toCityId, date);
     }
 
+    /** Next day with seats on this route (empty body when none in the next 60 days). */
+    @GetMapping("/next-available")
+    public java.util.Map<String, Object> nextAvailable(@RequestParam Long fromCityId, @RequestParam Long toCityId,
+                                                       @RequestParam(required = false) java.time.LocalDate date) {
+        SearchService.DateOption d = search.nextAvailable(fromCityId, toCityId, date);
+        return d == null ? java.util.Map.of() : java.util.Map.of("date", d.date(), "trips", d.trips(), "lowestPrice", d.lowestPrice() == null ? 0 : d.lowestPrice());
+    }
+
     @GetMapping("/popular-routes")
     public List<SearchService.RouteOption> popular() { return search.popularRoutes(); }
 

@@ -223,10 +223,19 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
           child: AsyncView<List<Map<String, dynamic>>>(
             key: ValueKey('$_date$_sort$_ac$_seatType'),
             load: _load,
-            isEmpty: (l) => l.isEmpty,
-            emptyText: context.tr('no_buses_found'),
-            emptyIcon: Icons.directions_bus_outlined,
-            builder: (context, list, reload) => RefreshIndicator(
+            builder: (context, list, reload) => list.isEmpty
+                ? NoBusesView(
+                    from: widget.from,
+                    to: widget.to,
+                    date: _date,
+                    filtered: _ac != null || _seatType != null,
+                    onDate: (d) => setState(() => _date = d),
+                    onClearFilters: () => setState(() {
+                      _ac = null;
+                      _seatType = null;
+                    }),
+                  )
+                : RefreshIndicator(
               onRefresh: reload,
               child: ListView(padding: const EdgeInsets.all(RbSpace.md), children: [
                 for (final t in list) BusTripCard(card: t, passengers: widget.passengers),
@@ -236,6 +245,71 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
         ),
       ]),
     );
+  }
+}
+
+/// Shown when no bus runs on the chosen day: says so plainly, then offers the next day that has buses
+/// (from GET /api/public/bus/next-available), clearing filters, or another date. Never shows made-up buses.
+class NoBusesView extends StatelessWidget {
+  const NoBusesView(
+      {super.key, required this.from, required this.to, required this.date, required this.filtered, required this.onDate, required this.onClearFilters});
+  final City from;
+  final City to;
+  final DateTime date;
+  final bool filtered;
+  final ValueChanged<DateTime> onDate;
+  final VoidCallback onClearFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<AppState>().api;
+    final t = Theme.of(context).textTheme;
+    return ListView(padding: const EdgeInsets.all(RbSpace.lg), children: [
+      const Icon(Icons.directions_bus_outlined, size: 56, color: RbService.bus),
+      const SizedBox(height: RbSpace.sm),
+      Text(context.tr('no_buses_on_date', {'date': Fmt.date(date)}), key: const Key('no_buses'), textAlign: TextAlign.center, style: t.titleMedium),
+      const SizedBox(height: 6),
+      Text(context.tr(filtered ? 'no_buses_filtered_help' : 'no_buses_help', {'from': from.name, 'to': to.name}),
+          textAlign: TextAlign.center, style: t.bodyMedium),
+      const SizedBox(height: RbSpace.lg),
+      FutureBuilder<dynamic>(
+        future: api.get('/api/public/bus/next-available',
+            query: {'fromCityId': from.id, 'toCityId': to.id, 'date': Fmt.apiDate(date)}, auth: false),
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()));
+          }
+          final next = snap.data is Map ? snap.data as Map : const {};
+          final d = toDate(next['date']);
+          if (d == null) {
+            return Text(context.tr('no_upcoming_buses'), textAlign: TextAlign.center, style: t.bodySmall);
+          }
+          return FilledButton.icon(
+            key: const Key('next_buses'),
+            onPressed: () => onDate(d),
+            icon: const Icon(Icons.event_available_rounded),
+            label: Text(context.tr('next_buses_on', {
+              'date': Fmt.date(d),
+              'count': toInt(next['trips']),
+              'price': Fmt.money(toDouble(next['lowestPrice'])),
+            })),
+          );
+        },
+      ),
+      const SizedBox(height: RbSpace.sm),
+      if (filtered)
+        OutlinedButton.icon(onPressed: onClearFilters, icon: const Icon(Icons.filter_alt_off_outlined), label: Text(context.tr('clear_filters'))),
+      OutlinedButton.icon(
+        onPressed: () async {
+          final today = DateUtils.dateOnly(DateTime.now());
+          final d = await showDatePicker(
+              context: context, initialDate: date.isBefore(today) ? today : date, firstDate: today, lastDate: today.add(const Duration(days: 90)));
+          if (d != null) onDate(d);
+        },
+        icon: const Icon(Icons.calendar_month_outlined),
+        label: Text(context.tr('choose_another_date')),
+      ),
+    ]);
   }
 }
 

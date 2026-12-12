@@ -30,7 +30,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
         "rb.db.embedded-port=0",
         "rb.db.embedded-clean=false",
         "rb.db.embedded-database=ridebokking_it",
-        "rb.db.embedded-fresh-database=true"
+        "rb.db.embedded-fresh-database=true",
+        // Tests never call the online address service; known places only.
+        "rb.geocoding.provider=none"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("testing")

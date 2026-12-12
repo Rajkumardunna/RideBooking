@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:ridebokking/core/api_client.dart';
 import 'package:ridebokking/core/format.dart';
 import 'package:ridebokking/core/intro_policy.dart';
+import 'package:ridebokking/core/journey_quotes.dart';
 import 'package:ridebokking/core/l10n.dart';
 import 'package:ridebokking/core/models.dart';
 import 'package:ridebokking/core/token_store.dart';
@@ -75,7 +77,8 @@ void main() {
       expect(c.languages, ['en', 'te']);
       expect(c.paymentMethods, ['CASH', 'UPI']);
       expect(c.sandboxPayments, isTrue);
-      expect(c.developerCredit, 'Developed by Rajkumardunna');
+      // The app always shows the fixed signature, even when an older server sends the old credit line.
+      expect(c.developerCredit, '@rajkumardunna');
     });
     test('AppConfig keeps safe defaults on empty json', () {
       final c = AppConfig.fromJson({});
@@ -199,5 +202,76 @@ void main() {
       final api = ApiClient(baseUrl: () => 'http://t', tokens: MemoryTokenStore(), client: fakeServer((r) async => throw Exception('down')));
       await expectLater(api.get('/x'), throwsA(isA<ApiException>().having((e) => e.isNetwork, 'isNetwork', isTrue)));
     });
+  });
+
+  group('Daily journey quote', () {
+    final n = journeyQuotes['en']!.length;
+    test('English, Telugu and Hindi lists are parallel and not empty', () {
+      expect(n, greaterThanOrEqualTo(20));
+      expect(journeyQuotes['te']!.length, n);
+      expect(journeyQuotes['hi']!.length, n);
+      for (final l in journeyQuotes.values) {
+        expect(l.every((q) => q.trim().isNotEmpty), isTrue);
+        expect(l.toSet().length, n, reason: 'no duplicate quotes');
+      }
+    });
+    test('same quote all day, whatever the time', () {
+      expect(quoteFor(DateTime(2026, 12, 12, 0, 1), 'en'), quoteFor(DateTime(2026, 12, 12, 23, 59), 'en'));
+    });
+    test('changing language shows the same quote translated', () {
+      final d = DateTime(2026, 12, 12);
+      final i = quoteIndexFor(d);
+      expect(quoteFor(d, 'te'), journeyQuotes['te']![i]);
+      expect(quoteFor(d, 'hi'), journeyQuotes['hi']![i]);
+      expect(quoteFor(d, 'xx'), journeyQuotes['en']![i], reason: 'unknown language falls back to English');
+    });
+    test('no quote repeats until every quote has been shown', () {
+      for (final faith in [true, false]) {
+        final pool = faith ? n : n - faithQuoteIndexes.length;
+        // Start on the first day of a round, check two whole rounds.
+        var day = DateTime.utc(2020).add(Duration(days: pool * 40));
+        for (var round = 0; round < 2; round++) {
+          final seen = <int>{};
+          for (var i = 0; i < pool; i++) {
+            seen.add(quoteIndexFor(day, includeFaith: faith));
+            day = day.add(const Duration(days: 1));
+          }
+          expect(seen.length, pool, reason: 'faith=$faith round=$round');
+        }
+      }
+    });
+    test('never the same quote two days running', () {
+      var day = DateTime(2026, 1, 1);
+      var prev = -1;
+      for (var i = 0; i < 400; i++) {
+        final q = quoteIndexFor(day);
+        expect(q, isNot(prev), reason: 'day $day');
+        prev = q;
+        day = day.add(const Duration(days: 1));
+      }
+    });
+    test('faith quotes can be turned off', () {
+      var day = DateTime(2026, 1, 1);
+      for (var i = 0; i < 200; i++) {
+        expect(faithQuoteIndexes.contains(quoteIndexFor(day, includeFaith: false)), isFalse);
+        day = day.add(const Duration(days: 1));
+      }
+    });
+  });
+
+  group('Translations', () {
+    Map<String, dynamic> arb(String l) => jsonDecode(File('assets/l10n/app_$l.arb').readAsStringSync()) as Map<String, dynamic>;
+    final en = arb('en');
+    for (final l in ['te', 'hi']) {
+      test('$l has every English label with the same placeholders', () {
+        final other = arb(l);
+        final missing = en.keys.where((k) => !k.startsWith('@') && !other.containsKey(k)).toList();
+        expect(missing, isEmpty);
+        List<String> ph(String v) => RegExp(r'\{\w+\}').allMatches(v).map((m) => m.group(0)!).toList()..sort();
+        for (final k in en.keys.where((k) => !k.startsWith('@'))) {
+          expect(ph('${other[k]}'), ph('${en[k]}'), reason: '$l:$k');
+        }
+      });
+    }
   });
 }

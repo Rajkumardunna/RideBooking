@@ -49,6 +49,11 @@ export function BusResultsPage() {
   }, [a, b, date, pax, ac, seatType, sort, !!user]);
   const days = useAsync(async () => (ready ? api.pub<DateOption[]>('GET', `/api/public/bus/alternative-dates?fromCityId=${a}&toCityId=${b}&date=${date}`) : []), [a, b, date]);
 
+  // When a day has no buses, the backend says which later day has some (never invented here).
+  const nextDay = useAsync(async () => (ready && results.data && results.data.length === 0
+    ? api.pub<{ date?: string; trips?: number; lowestPrice?: number }>('GET', `/api/public/bus/next-available?fromCityId=${a}&toCityId=${b}&date=${date}`)
+    : null), [a, b, date, results.data?.length]);
+
   const setParam = (k: string, v: string) => { const n = new URLSearchParams(sp); n.set(k, v); setSp(n); setCompare([]); };
 
   return (
@@ -92,7 +97,13 @@ export function BusResultsPage() {
               {(ac !== null || seatType) && <button className="btn btn-sm mt" onClick={() => { setAc(null); setSeatType(null); }}>Clear filters</button>}
             </aside>
             <section aria-label="Buses" aria-busy={results.loading}>
-              <Async state={results} empty={(l) => (l.length ? null : <Empty icon="bus" title="No buses found">Try another date from the strip above, or remove filters.</Empty>)}>
+              <Async state={results} empty={(l) => (l.length ? null : <Empty icon="bus" title={`No buses on ${fmtDate(date)}`}>
+                <span>Operators have not scheduled a bus from {name(a)} to {name(b)}{ac !== null || seatType ? ' that matches your filters' : ''} on this day.</span>
+                {nextDay.data?.date
+                  ? <div className="mt"><button className="btn btn-primary" data-testid="next-buses" onClick={() => setParam('date', nextDay.data!.date!)}>Next buses: {fmtDate(nextDay.data.date)} · {nextDay.data.trips} from {money(nextDay.data.lowestPrice ?? 0)}</button></div>
+                  : nextDay.data && <div className="mt small muted">No buses are scheduled on this route in the next 60 days.</div>}
+                {(ac !== null || seatType) && <div className="mt"><button className="btn btn-sm" onClick={() => { setAc(null); setSeatType(null); }}>Clear filters</button></div>}
+              </Empty>)}>
                 {(list) => (
                   <>
                     <div className="row between"><span className="muted small">{list.length} bus{list.length > 1 ? 'es' : ''}</span>

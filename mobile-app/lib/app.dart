@@ -31,7 +31,7 @@ class RideBokkingApp extends StatelessWidget {
   }
 }
 
-/// Splash → (EverlastingLove intro once a day) → login or home.
+/// Splash → (daily welcome with the journey quote, once a day) → login or home.
 class RootGate extends StatefulWidget {
   const RootGate({super.key});
   @override
@@ -56,35 +56,16 @@ class _RootGateState extends State<RootGate> {
   }
 }
 
+/// First screen while the app starts: RideBokking name and today's journey quote.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [RbColors.ink, RbColors.inkSoft]),
+  Widget build(BuildContext context) => const Scaffold(
+        backgroundColor: RbColors.ink,
+        body: BrandQuoteView(
+          footer: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF8FA0B8))),
         ),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.85, end: 1),
-            duration: const Duration(milliseconds: 700),
-            curve: Curves.easeOutBack,
-            builder: (context, v, child) => Transform.scale(scale: v, child: child),
-            child: const BrandMark(size: 84),
-          ),
-          const SizedBox(height: 22),
-          const Text('RideBokking',
-              style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
-          const SizedBox(height: 6),
-          const Text('Bus · Carpool · Local rides', style: TextStyle(color: Color(0xFFB9C6D8), fontSize: 14)),
-          const SizedBox(height: 36),
-          const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)),
-        ]),
-      ),
-    );
-  }
+      );
 }
 
 /// RideBokking logo: a rounded tile with a winding route from a start ring to a destination pin.
