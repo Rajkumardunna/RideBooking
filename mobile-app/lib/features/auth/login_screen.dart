@@ -77,14 +77,8 @@ class _LoginScreenState extends State<LoginScreen> {
         child: CustomScrollView(slivers: [
           SliverToBoxAdapter(child: _WelcomeHeader(closable: widget.returnOnSuccess)),
           SliverToBoxAdapter(
-            child: Transform.translate(
-              offset: const Offset(0, -28),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(RbSpace.lg, RbSpace.lg, RbSpace.lg, 0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                ),
+            child: Container(
+                padding: const EdgeInsets.fromLTRB(RbSpace.lg, 0, RbSpace.lg, 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(context.tr('signin_title'), style: t.titleLarge),
                   const SizedBox(height: 4),
@@ -192,7 +186,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: RbSpace.lg),
                 ]),
               ),
-            ),
           ),
         ]),
       ),
@@ -209,8 +202,9 @@ class _WelcomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = context.watch<AppState>().accent.color;
     final top = MediaQuery.paddingOf(context).top;
+    // The rounded "lip" at the bottom is part of the header, so the form below needs no
+    // painted offset (an offset would hide buttons from taps after scrolling).
     return Container(
-      padding: EdgeInsets.fromLTRB(RbSpace.lg, top + RbSpace.md, RbSpace.lg, RbSpace.xl + 28),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -218,7 +212,10 @@ class _WelcomeHeader extends StatelessWidget {
           colors: [RbColors.ink, Color.lerp(RbColors.ink, accent, 0.45)!],
         ),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(RbSpace.lg, top + RbSpace.md, RbSpace.lg, RbSpace.xl),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const BrandMark(size: 44),
           const SizedBox(width: 12),
@@ -245,6 +242,15 @@ class _WelcomeHeader extends StatelessWidget {
           _ServicePill(icon: Icons.groups_2_rounded, label: 'FriendlyRide', color: RbService.friendly),
           _ServicePill(icon: Icons.two_wheeler_rounded, label: 'LocalRide', color: RbService.local),
         ]),
+          ]),
+        ),
+        Container(
+          height: 28,
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+        ),
       ]),
     );
   }
