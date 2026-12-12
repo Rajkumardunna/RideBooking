@@ -166,7 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   onPressed: () => setState(() => _hide = !_hide),
                 ),
               ),
-              validator: (v) => passwordValidator(context, v),
+              validator: (v) => newPasswordValidator(context, v),
             ),
             const SizedBox(height: RbSpace.md),
             TextFormField(

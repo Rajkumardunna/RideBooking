@@ -40,10 +40,12 @@ public abstract class IntegrationTestBase {
 
     @Autowired protected MockMvc mvc;
     @Autowired private RateLimitFilter rateLimit;
+    @Autowired private com.ridebokking.auth.AuthService authService;
 
     @BeforeEach
     void resetRateLimit() {
         rateLimit.reset();
+        authService.clearLoginFailures();
     }
 
     protected static String json(Object o) {

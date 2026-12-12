@@ -22,5 +22,25 @@ public interface UserRepository extends JpaRepository<User, Long> {
         """)
     Page<User> search(@Param("q") String q, @Param("status") String status, @Param("role") Role role, Pageable pageable);
 
+    /** People linked to the given cities: drivers registered there and customers or drivers of LocalRide rides there (City Admin view). */
+    String CITY_LINK = """
+        (u.id in (select dp.user_id from driver_profiles dp where dp.city_id in (:cities))
+          or u.id in (select lr.customer_user_id from local_rides lr where lr.city_id in (:cities))
+          or u.id in (select lr.driver_user_id from local_rides lr where lr.city_id in (:cities) and lr.driver_user_id is not null))
+        """;
+    String IN_CITIES = CITY_LINK + """
+          and (cast(:q as text) is null or lower(u.full_name) like lower(concat('%', cast(:q as text), '%')) or u.phone like concat('%', cast(:q as text), '%'))
+          and (cast(:status as text) is null or u.status = cast(:status as text))
+          and (cast(:role as text) is null or exists (select 1 from user_roles r where r.user_id = u.id and r.role = cast(:role as text)))
+        """;
+
+    @Query(value = "select u.* from users u where " + IN_CITIES + " order by u.created_at desc",
+           countQuery = "select count(*) from users u where " + IN_CITIES, nativeQuery = true)
+    Page<User> searchInCities(@Param("cities") java.util.List<Long> cities, @Param("q") String q, @Param("status") String status,
+                              @Param("role") String role, Pageable pageable);
+
+    @Query(value = "select count(*) > 0 from users u where u.id = :id and " + CITY_LINK, nativeQuery = true)
+    boolean isInCities(@Param("id") Long id, @Param("cities") java.util.List<Long> cities);
+
     long countByStatus(String status);
 }

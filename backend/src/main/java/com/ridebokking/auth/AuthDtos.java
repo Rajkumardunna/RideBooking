@@ -22,7 +22,7 @@ public final class AuthDtos {
             @NotBlank @Pattern(regexp = PHONE_REGEX, message = "Enter a valid 10-digit mobile number") String phone,
             @NotBlank @Size(min = 4, max = 8) String otp,
             @NotBlank @Size(min = 2, max = 120) String fullName,
-            @NotBlank @Size(min = 8, max = 72, message = "Password must be 8 to 72 characters") String password,
+            @NotBlank @Size(min = 8, max = 72, message = "Password must be 8 to 72 characters") @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*[0-9]).*$", message = "Password needs at least one letter and one number") String password,
             @Email String email,
             @Pattern(regexp = "MALE|FEMALE|OTHER") String gender,
             @Past LocalDate dateOfBirth,
@@ -38,7 +38,7 @@ public final class AuthDtos {
     public record ResetPasswordRequest(
             @NotBlank @Pattern(regexp = PHONE_REGEX) String phone,
             @NotBlank String otp,
-            @NotBlank @Size(min = 8, max = 72, message = "Password must be 8 to 72 characters") String newPassword) {}
+            @NotBlank @Size(min = 8, max = 72, message = "Password must be 8 to 72 characters") @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*[0-9]).*$", message = "Password needs at least one letter and one number") String newPassword) {}
 
     public record TokenResponse(String accessToken, String refreshToken, int expiresInSeconds, UserView user) {}
 

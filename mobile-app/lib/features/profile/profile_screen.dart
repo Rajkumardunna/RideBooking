@@ -10,6 +10,7 @@ import '../../core/models.dart';
 import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../auth/login_screen.dart' show newPasswordValidator;
 import '../bus/bus_account_screens.dart';
 import '../payment/payment_screens.dart';
 import '../settings/app_update_ui.dart';
@@ -57,6 +58,7 @@ class ProfileScreen extends StatelessWidget {
                 onTap: () => s.setDriverMode(true),
               ),
             ]),
+          if (staffPortalPath(u.roles) != null) StaffPortalCard(roles: u.roles, serverUrl: s.prefs.serverUrl),
           SectionTitle(context.tr('account')),
           _Group(children: [
             _Tile(Icons.badge_outlined, context.tr('personal_info'), () => open(const EditProfileScreen())),
@@ -446,7 +448,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               controller: _new,
               obscureText: true,
               decoration: InputDecoration(labelText: context.tr('new_password')),
-              validator: (v) => (v ?? '').length < 8 ? context.tr('validation_password') : null,
+              validator: (v) => newPasswordValidator(context, v),
             ),
             const SizedBox(height: RbSpace.lg),
             FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('save'))),
@@ -488,6 +490,39 @@ class SessionsScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Web portal for admin and operator accounts (they also use the app as customers). Null for customers and drivers.
+String? staffPortalPath(Set<String> roles) {
+  if (roles.contains('SUPER_ADMIN')) return ':5173/super-admin';
+  if (roles.contains('CITY_ADMIN')) return ':5173/city-admin';
+  if (roles.contains('SUPPORT_ADMIN')) return ':5173/support-admin';
+  if (roles.contains('OPERATOR')) return ':5174';
+  return null;
+}
+
+/// Tells staff where their own dashboard is: the web portal on the same computer as the server.
+class StaffPortalCard extends StatelessWidget {
+  const StaffPortalCard({super.key, required this.roles, required this.serverUrl});
+  final Set<String> roles;
+  final String serverUrl;
+  @override
+  Widget build(BuildContext context) {
+    final host = Uri.tryParse(serverUrl)?.host ?? '';
+    final url = 'http://${host.isEmpty ? '<server>' : host}${staffPortalPath(roles)}';
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: RbSpace.md),
+      child: _Group(children: [
+        ListTile(
+          key: const Key('staff_portal'),
+          leading: Icon(Icons.admin_panel_settings_outlined, color: cs.primary),
+          title: Text(context.tr('staff_portal_title')),
+          subtitle: SelectableText(context.tr('staff_portal_body', {'url': url})),
+        ),
+      ]),
     );
   }
 }

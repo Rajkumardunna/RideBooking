@@ -6,6 +6,9 @@ import { errorText } from '../ui/components';
 import { BrandMark, Icon } from '../ui/Icon';
 
 /** Only same-site paths are allowed as "next", so a link cannot send people to another website after sign-in. */
+/** Same rule as the server for new passwords: at least one letter and one number. */
+export const STRONG_PASSWORD = /^(?=.*[A-Za-z])(?=.*[0-9])/;
+
 export function safeNext(n: string | null): string {
   return n && n.startsWith('/') && !n.startsWith('//') ? n : '/';
 }
@@ -178,6 +181,7 @@ export function RegisterPage() {
     if (f.name.trim().length < 2) er.name = 'Enter your full name';
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) er.email = 'Enter a valid email or leave it empty';
     if (f.password.length < 8 || f.password.length > 72) er.password = 'Use 8 to 72 characters';
+    else if (!STRONG_PASSWORD.test(f.password)) er.password = 'Use at least one letter and one number';
     if (f.password !== f.again) er.again = 'Passwords do not match';
     setErrors(er);
     if (Object.keys(er).length) return;
@@ -239,6 +243,7 @@ export function ForgotPage() {
     e.preventDefault();
     if (!/^\d{6}$/.test(f.otp)) return setErr('Enter the 6-digit code');
     if (f.pw.length < 8 || f.pw.length > 72) return setErr('New password needs 8 to 72 characters');
+    if (!STRONG_PASSWORD.test(f.pw)) return setErr('New password needs at least one letter and one number');
     if (f.pw !== f.again) return setErr('Passwords do not match');
     setBusy(true);
     setErr(null);

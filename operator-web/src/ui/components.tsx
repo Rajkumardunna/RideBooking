@@ -146,7 +146,7 @@ export function Field({ label, error, hint, children }: FieldProps) {
     </div>
   );
 }
-export function TextField(props: { label: string; value: string; onChange: (v: string) => void; type?: string; error?: string; hint?: string; placeholder?: string; required?: boolean; disabled?: boolean; min?: string | number; max?: string | number; step?: string }) {
+export function TextField(props: { label: string; value: string; onChange: (v: string) => void; type?: string; error?: string; hint?: string; placeholder?: string; required?: boolean; disabled?: boolean; min?: string | number; max?: string | number; step?: string; inputMode?: 'text' | 'numeric' | 'tel' | 'email' | 'decimal'; autoComplete?: string }) {
   const { label, value, onChange, type = 'text', error, hint, ...rest } = props;
   return (
     <Field label={label} error={error} hint={hint}>

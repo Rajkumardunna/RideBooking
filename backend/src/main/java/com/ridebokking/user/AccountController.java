@@ -42,7 +42,7 @@ public class AccountController {
                                 @Pattern(regexp = "LIGHT|DARK|SYSTEM") String themeMode,
                                 @Pattern(regexp = "TEAL|INDIGO|CORAL|AMBER|EMERALD") String accentColor) {}
 
-    public record ChangePassword(@NotBlank String currentPassword, @NotBlank @Size(min = 8, max = 72) String newPassword) {}
+    public record ChangePassword(@NotBlank String currentPassword, @NotBlank @Size(min = 8, max = 72, message = "Password must be 8 to 72 characters") @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*[0-9]).*$", message = "Password needs at least one letter and one number") String newPassword) {}
 
     public record DeleteAccount(@NotBlank String password, String reason) {}
 

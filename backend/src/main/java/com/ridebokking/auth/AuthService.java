@@ -31,6 +31,14 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
     private static final int MAX_OTP_PER_HOUR = 5;
+    /** A new code for the same purpose is sent only after this wait (matches the app's Resend timer). */
+    static final Duration OTP_RESEND_WAIT = Duration.ofSeconds(30);
+    /** Wrong passwords allowed per mobile number in LOCK_WINDOW before password sign-in is paused for LOCK_WINDOW. */
+    static final int MAX_WRONG_PASSWORDS = 5;
+    static final Duration LOCK_WINDOW = Duration.ofMinutes(15);
+
+    /** Wrong password attempts per mobile number (one backend instance in testing; Live needs a shared store). */
+    private final java.util.concurrent.ConcurrentHashMap<String, java.util.Deque<Instant>> wrongPasswords = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final UserRepository users;
     private final OtpCodeRepository otps;
@@ -69,6 +77,13 @@ public class AuthService {
         if (otps.countByPhoneAndCreatedAtAfter(phone, Instant.now().minus(Duration.ofHours(1))) >= MAX_OTP_PER_HOUR) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "OTP_LIMIT", "Too many OTP requests. Please try after one hour.");
         }
+        otps.findFirstByPhoneAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(phone, req.purpose()).ifPresent(last -> {
+            long wait = Duration.between(Instant.now(), last.getCreatedAt().plus(OTP_RESEND_WAIT)).toSeconds();
+            if (wait > 0) {
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "OTP_RESEND_WAIT",
+                        "A code was sent just now. You can ask for a new one in " + wait + " seconds.");
+            }
+        });
         String code = Refs.digits(props.otp().length());
         OtpCode otp = new OtpCode();
         otp.setPhone(phone);
@@ -136,10 +151,16 @@ public class AuthService {
 
     @Transactional(noRollbackFor = ApiException.class)
     public TokenResponse login(LoginRequest req, String ip) {
+        if (lockedOut(req.phone())) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_LOCKED",
+                    "Too many wrong passwords. Please try again in 15 minutes, sign in with OTP, or reset your password.");
+        }
         User u = users.findByPhone(req.phone()).orElse(null);
         if (u == null || !encoder.matches(req.password(), u.getPasswordHash())) {
+            wrongPasswords.computeIfAbsent(req.phone(), k -> new java.util.concurrent.ConcurrentLinkedDeque<>()).add(Instant.now());
             throw ApiException.unauthorized("Mobile number or password is wrong");
         }
+        wrongPasswords.remove(req.phone());
         checkCanLogin(u);
         return issueTokens(u, req.device(), ip);
     }
@@ -176,11 +197,24 @@ public class AuthService {
         User u = users.findByPhone(req.phone()).orElseThrow(() -> ApiException.badRequest("PHONE_NOT_REGISTERED", "This mobile number is not registered"));
         verifyOtp(req.phone(), "RESET_PASSWORD", req.otp());
         u.setPasswordHash(encoder.encode(req.newPassword()));
+        u.setPhoneVerified(true); // the OTP just proved the number (staff accounts created by Super Admin start unverified)
         u.setUpdatedAt(Instant.now());
         users.save(u);
+        wrongPasswords.remove(u.getPhone());
         sessions.revokeAll(u.getId(), Instant.now()); // log out everywhere after a reset
         audit.record(u.getId(), "PASSWORD_RESET", "USER", u.getId(), null, null, null);
     }
+
+    private boolean lockedOut(String phone) {
+        java.util.Deque<Instant> tries = wrongPasswords.get(phone);
+        if (tries == null) return false;
+        Instant since = Instant.now().minus(LOCK_WINDOW);
+        tries.removeIf(t -> t.isBefore(since));
+        return tries.size() >= MAX_WRONG_PASSWORDS;
+    }
+
+    /** Test support: forget wrong-password counts between tests. */
+    public void clearLoginFailures() { wrongPasswords.clear(); }
 
     private void checkCanLogin(User u) {
         if (User.SUSPENDED.equals(u.getStatus())) {

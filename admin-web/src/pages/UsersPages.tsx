@@ -18,10 +18,11 @@ export function CustomersPage({ role = 'CUSTOMER', title = 'Customers' }: { role
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState({ q: '', status: '' });
   const [tick, setTick] = useState(0);
-  const { data: stats } = useAsync(() => api.get<Record<string, number>>('/api/admin/users/stats'), [tick]);
+  // Platform-wide counts are for Super and Support Admin; a City Admin sees only people of their cities.
+  const { data: stats } = useAsync(() => (canSuspend ? api.get<Record<string, number>>('/api/admin/users/stats') : Promise.resolve(null)), [tick]);
   return (
     <>
-      <PageHeader title={title} subtitle="Search accounts, see status, suspend or reactivate. Suspension logs the user out at once." />
+      <PageHeader title={title} subtitle={canSuspend ? 'Search accounts, see status, suspend or reactivate. Suspension logs the user out at once.' : 'Drivers and riders of your cities. Ask Support or Super Admin to suspend an account.'} />
       {stats && (
         <div className="row" style={{ marginBottom: 14 }}>
           <span className="badge">Total {stats.total}</span>
@@ -68,9 +69,11 @@ export function RolesPage() {
   const [search, setSearch] = useState('');
   const [tick, setTick] = useState(0);
   const [edit, setEdit] = useState<AdminUser | null>(null);
+  const [creating, setCreating] = useState(false);
   return (
     <>
-      <PageHeader title="Roles & Permissions" subtitle="Give or remove admin roles. City Admins only see their cities. Driver and Operator roles are given by their approval screens." />
+      <PageHeader title="Roles & Permissions" subtitle="Give or remove admin roles. City Admins only see their cities. Driver and Operator roles are given by their approval screens."
+        actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>Create staff account</button>} />
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-pad small muted">
           <b>Super Admin</b>: everything. <b>City Admin</b>: only assigned cities (drivers, rides, service areas, local pricing).
@@ -95,6 +98,7 @@ export function RolesPage() {
         />
       </div>
       {edit && <RolesDialog row={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setTick(tick + 1); }} />}
+      {creating && <CreateStaffDialog onClose={() => setCreating(false)} onSaved={() => { setCreating(false); setTick(tick + 1); }} />}
     </>
   );
 }
@@ -134,6 +138,70 @@ function RolesDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () =>
           </fieldset>
         )}
         <TextArea label="Reason (required)" value={reason} onChange={setReason} />
+      </div>
+    </Modal>
+  );
+}
+
+const STAFF_ROLE_LABELS: Record<string, string> = { SUPER_ADMIN: 'Super Admin', CITY_ADMIN: 'City Admin', SUPPORT_ADMIN: 'Support Admin' };
+const STAFF_PORTAL: Record<string, string> = { SUPER_ADMIN: '/super-admin', CITY_ADMIN: '/city-admin', SUPPORT_ADMIN: '/support-admin' };
+
+/** Super Admin creates an account for new admin staff. No password is set here: the person sets their own with Forgot password. */
+export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const { api } = useAuth();
+  const toast = useToast();
+  const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities'), []);
+  const [phone, setPhone] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('CITY_ADMIN');
+  const [cityIds, setCityIds] = useState<number[]>([]);
+  const [reason, setReason] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const e: Record<string, string> = {};
+    if (!/^[6-9][0-9]{9}$/.test(phone)) e.phone = 'Enter a valid 10-digit mobile number';
+    if (fullName.trim().length < 2) e.fullName = 'Enter the full name';
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) e.email = 'Enter a valid email';
+    if (role === 'CITY_ADMIN' && cityIds.length === 0) e.cities = 'City Admin needs at least one city';
+    if (reason.trim().length < 3) e.reason = 'Please write a reason';
+    setErrors(e);
+    if (Object.keys(e).length || busy) return;
+    setBusy(true);
+    try {
+      await api.post('/api/admin/users/staff', { phone, fullName: fullName.trim(), email: email.trim(), roles: [role],
+        cityIds: role === 'CITY_ADMIN' ? cityIds : [], reason: reason.trim() });
+      toast(`${STAFF_ROLE_LABELS[role]} account created. They set their password with Forgot password at ${STAFF_PORTAL[role]}.`);
+      onSaved();
+    } catch (err) {
+      setErrors({ form: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title="Create staff account" onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'Creating…' : 'Create account'}</button></>}>
+      <div className="stack">
+        {errors.form && <div className="alert alert-bad" role="alert">{errors.form}</div>}
+        <div className="small muted">For a new City Admin, Support Admin or Super Admin. No password is created or shown: the person opens their portal,
+          chooses <b>Forgot password</b> and sets their own with an OTP sent to this mobile number. Someone who already has a RideBokking
+          account gets the role with <b>Edit roles</b>.</div>
+        <TextField label="Mobile number" value={phone} onChange={(v) => setPhone(v.replace(/[^0-9]/g, '').slice(0, 10))} inputMode="numeric" autoComplete="off" error={errors.phone} />
+        <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="off" error={errors.fullName} />
+        <TextField label="Email (optional)" type="email" value={email} onChange={setEmail} inputMode="email" autoComplete="off" error={errors.email} />
+        <SelectField label="Role" value={role} onChange={setRole} options={Object.entries(STAFF_ROLE_LABELS).map(([value, label]) => ({ value, label }))} />
+        {role === 'CITY_ADMIN' && (
+          <fieldset className="card card-pad" style={{ border: '1px solid var(--border)' }}>
+            <legend className="small">Cities this City Admin manages</legend>
+            <div className="row">
+              {(cities ?? []).map((c) => <Check key={c.id} label={c.name} checked={cityIds.includes(c.id)} onChange={(on) => setCityIds(on ? [...cityIds, c.id] : cityIds.filter((x) => x !== c.id))} />)}
+            </div>
+            {errors.cities && <div className="alert alert-bad small" role="alert">{errors.cities}</div>}
+          </fieldset>
+        )}
+        <TextArea label="Reason (required, kept in the audit log)" value={reason} onChange={setReason} error={errors.reason} />
       </div>
     </Modal>
   );

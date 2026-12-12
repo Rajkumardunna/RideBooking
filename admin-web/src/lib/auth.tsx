@@ -4,6 +4,7 @@ import { ApiClient, UserView } from './api';
 interface AuthState {
   user: UserView | null;
   login: (phone: string, password: string) => Promise<UserView>;
+  loginWithOtp: (phone: string, otp: string) => Promise<UserView>;
   logout: () => Promise<void>;
   hasAny: (...roles: string[]) => boolean;
   api: ApiClient;
@@ -27,9 +28,14 @@ export function AuthProvider({ api, children }: { api: ApiClient; children: Reac
     setUser(t.user);
     return t.user;
   }, [api]);
+  const loginWithOtp = useCallback(async (phone: string, otp: string) => {
+    const t = await api.loginWithOtp(phone, otp);
+    setUser(t.user);
+    return t.user;
+  }, [api]);
   const logout = useCallback(async () => { await api.logout(); setUser(null); }, [api]);
   const hasAny = useCallback((...roles: string[]) => !!user && roles.some((r) => user.roles.includes(r)), [user]);
-  return <Ctx.Provider value={{ user, login, logout, hasAny, api }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, login, loginWithOtp, logout, hasAny, api }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth(): AuthState {

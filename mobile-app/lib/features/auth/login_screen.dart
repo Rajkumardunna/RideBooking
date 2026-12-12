@@ -21,6 +21,14 @@ String? phoneValidator(BuildContext context, String? v) =>
 String? passwordValidator(BuildContext context, String? v) =>
     (v ?? '').length < 8 ? context.tr('validation_password') : null;
 
+/// Rule for a new password (same as the server): 8 to 72 characters with at least one letter and one number.
+String? newPasswordValidator(BuildContext context, String? v) {
+  final s = v ?? '';
+  if (s.length < 8 || s.length > 72) return context.tr('validation_password');
+  if (!RegExp(r'[A-Za-z]').hasMatch(s) || !RegExp(r'[0-9]').hasMatch(s)) return context.tr('validation_password_strength');
+  return null;
+}
+
 /// Welcome + sign in. One screen for every mobile user: the backend role decides where they land
 /// (Customer home or Driver dashboard). No role choice is offered here.
 /// [returnOnSuccess]: opened from a guest's protected action; closes itself with `true` after sign-in.
@@ -729,7 +737,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   onPressed: () => setState(() => _hideNew = !_hideNew),
                 ),
               ),
-              validator: (v) => passwordValidator(context, v),
+              validator: (v) => newPasswordValidator(context, v),
             ),
             const SizedBox(height: RbSpace.lg),
             FilledButton(onPressed: _busy ? null : _reset, child: Text(context.tr('reset_password'))),

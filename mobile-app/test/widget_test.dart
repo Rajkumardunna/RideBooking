@@ -11,6 +11,7 @@ import 'package:ridebokking/core/l10n.dart';
 import 'package:ridebokking/features/auth/login_screen.dart';
 import 'package:ridebokking/features/bus/bus_booking_screens.dart';
 import 'package:ridebokking/features/intro/intro_screen.dart';
+import 'package:ridebokking/features/profile/profile_screen.dart' show staffPortalPath;
 import 'package:ridebokking/ui/auth_gate.dart';
 
 import 'helpers.dart';
@@ -96,6 +97,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(focus.hasFocus, isTrue);
     expect(tester.testTextInput.isVisible, isTrue);
+  });
+
+  testWidgets('new passwords need 8+ characters with a letter and a number (same rule as the server)', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'});
+    late BuildContext ctx;
+    await tester.pumpWidget(wrap(s, Builder(builder: (c) {
+      ctx = c;
+      return const SizedBox();
+    })));
+    await tester.pumpAndSettle();
+    expect(newPasswordValidator(ctx, 'short1'), 'Use 8 to 72 characters');
+    expect(newPasswordValidator(ctx, 'onlyletters'), 'Use at least one letter and one number');
+    expect(newPasswordValidator(ctx, '12345678'), 'Use at least one letter and one number');
+    expect(newPasswordValidator(ctx, 'Travel2026'), isNull);
+    // Signing in still accepts any existing password of 8+ characters.
+    expect(passwordValidator(ctx, 'onlyletters'), isNull);
+  });
+
+  test('staff accounts are pointed to their own web portal; customers and drivers are not', () {
+    expect(staffPortalPath({'CUSTOMER', 'SUPER_ADMIN'}), ':5173/super-admin');
+    expect(staffPortalPath({'CUSTOMER', 'CITY_ADMIN'}), ':5173/city-admin');
+    expect(staffPortalPath({'CUSTOMER', 'SUPPORT_ADMIN'}), ':5173/support-admin');
+    expect(staffPortalPath({'CUSTOMER', 'OPERATOR'}), ':5174');
+    expect(staffPortalPath({'CUSTOMER', 'DRIVER'}), isNull);
+    expect(staffPortalPath({'CUSTOMER'}), isNull);
   });
 
   testWidgets('theme switch: light → dark', (tester) async {

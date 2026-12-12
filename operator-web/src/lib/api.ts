@@ -105,6 +105,25 @@ export class ApiClient {
     return t;
   }
 
+  /** Sign in with a one-time code sent by `sendOtp(phone, 'LOGIN')`. */
+  async loginWithOtp(phone: string, otp: string): Promise<TokenResponse> {
+    const t = await this.request<TokenResponse>('POST', '/api/auth/login/otp', {
+      phone, otp, device: { deviceId: 'web-' + this.key, deviceName: 'Web dashboard', platform: 'WEB' },
+    }, { auth: false });
+    this.saveTokens(t);
+    return t;
+  }
+
+  /** Sends a 6-digit code. `testOtp` is filled only by a testing server. */
+  sendOtp(phone: string, purpose: 'LOGIN' | 'RESET_PASSWORD') {
+    return this.request<{ sent: boolean; validMinutes: number; testOtp?: string | null }>('POST', '/api/auth/otp/send', { phone, purpose }, { auth: false });
+  }
+
+  /** Sets a new password with a code sent for RESET_PASSWORD. Signs the account out everywhere. */
+  resetPassword(phone: string, otp: string, newPassword: string) {
+    return this.request<{ ok: boolean }>('POST', '/api/auth/password/reset', { phone, otp, newPassword }, { auth: false });
+  }
+
   async logout() {
     try { await this.request('POST', '/api/auth/logout', undefined, { retry: false }); } catch { /* ignore */ }
     this.clear();
