@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show Clipboard, FilteringTextInputFormatter, SystemChannels;
+import 'package:flutter/services.dart' show Clipboard, FilteringTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -383,6 +383,11 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   void initState() {
     super.initState();
     _send();
+    // Autofocus alone runs during the page transition, while Android is still closing the keyboard
+    // from the phone field, so the boxes ended up focused with no keyboard. Open it once the page is in.
+    Future<void>.delayed(const Duration(milliseconds: 450), () {
+      if (mounted) showOtpKeyboard(_focus);
+    });
   }
 
   @override
@@ -519,31 +524,10 @@ class OtpBoxes extends StatelessWidget {
       label: context.tr('otp'),
       textField: true,
       child: Stack(children: [
-        SizedBox(
-          height: 56,
-          child: Opacity(
-            opacity: 0,
-            child: TextField(
-            key: const Key('otp_field'),
-            controller: controller,
-            focusNode: focusNode,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            maxLength: 6,
-            decoration: const InputDecoration(counterText: '', border: InputBorder.none, filled: false),
-            onChanged: (v) {
-              final digits = v.replaceAll(RegExp(r'[^0-9]'), '');
-              if (digits != v) controller.text = digits;
-              if (digits.length == 6) onCompleted?.call(digits);
-            },
-          ),
-          ),
-        ),
+        // The boxes only draw the code. Taps go to the invisible text field on top, so Flutter opens
+        // (and after Back, reopens) the number keyboard through its normal text-input path.
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => showOtpKeyboard(focusNode),
+          child: IgnorePointer(
             child: ListenableBuilder(
               listenable: Listenable.merge([controller, focusNode]),
               builder: (context, _) {
@@ -578,20 +562,48 @@ class OtpBoxes extends StatelessWidget {
             ),
           ),
         ),
+        SizedBox(
+          height: 56,
+          child: Opacity(
+            opacity: 0,
+            child: TextField(
+            key: const Key('otp_field'),
+            controller: controller,
+            focusNode: focusNode,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            autofillHints: const [AutofillHints.oneTimeCode],
+            // Keyboard not on screen although the field has focus (closed with Back): re-attach it.
+            onTap: () {
+              if (MediaQuery.viewInsetsOf(context).bottom == 0) showOtpKeyboard(focusNode);
+            },
+            maxLength: 6,
+            decoration: const InputDecoration(counterText: '', border: InputBorder.none, filled: false),
+            onChanged: (v) {
+              final digits = v.replaceAll(RegExp(r'[^0-9]'), '');
+              if (digits != v) controller.text = digits;
+              if (digits.length == 6) onCompleted?.call(digits);
+            },
+          ),
+          ),
+        ),
       ]),
     );
   }
 }
 
 /// Opens the number keyboard for the hidden OTP field. requestFocus() alone does nothing when the field
-/// already has focus but the keyboard was closed (for example with the Back button), which left
-/// people on real phones unable to type the code.
+/// already has focus but the keyboard was closed (for example with the Back button).
 void showOtpKeyboard(FocusNode node) {
-  if (node.hasFocus) {
-    SystemChannels.textInput.invokeMethod<void>('TextInput.show');
-  } else {
+  if (!node.hasFocus) {
     node.requestFocus();
+    return;
   }
+  // Re-attach the field: showing the keyboard without a live text connection gave a letter keyboard
+  // whose key presses never reached the boxes.
+  node.unfocus();
+  WidgetsBinding.instance.addPostFrameCallback((_) => node.requestFocus());
+  WidgetsBinding.instance.ensureVisualUpdate();
 }
 
 /// Puts a code copied from an SMS into the OTP boxes (first 6 digits found).

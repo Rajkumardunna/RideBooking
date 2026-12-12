@@ -75,7 +75,7 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
     if (!_mapReady) return;
     if (_pickup != null && _drop != null) {
       _map.fitCamera(CameraFit.coordinates(
-          coordinates: [_pickup!.point, _drop!.point], padding: const EdgeInsets.fromLTRB(60, 170, 60, 60), maxZoom: 16));
+          coordinates: [_pickup!.point, _drop!.point], padding: const EdgeInsets.fromLTRB(60, 245, 60, 70), maxZoom: 16));
     } else if ((_pickup ?? _drop) != null) {
       _move((_pickup ?? _drop)!.point, 15);
     }

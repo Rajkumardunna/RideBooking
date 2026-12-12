@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +65,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('होम'), findsOneWidget);
     expect(s.prefs.language, 'hi');
+  });
+
+  testWidgets('OTP boxes: tapping after the keyboard was closed reopens it and typed digits fill the boxes', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'});
+    final code = TextEditingController();
+    final focus = FocusNode();
+    String? completed;
+    await tester.pumpWidget(wrap(s, Scaffold(body: OtpBoxes(controller: code, focusNode: focus, onCompleted: (v) => completed = v))));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+
+    // Keyboard closed (Back button), then the person taps the boxes again.
+    await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tap(find.byKey(const Key('otp_field')));
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await tester.enterText(find.byKey(const Key('otp_field')), '172006');
+    await tester.pump();
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
+    expect(completed, '172006');
+
+    // Re-attaching from code (used when the screen opens) keeps the field focused with the keyboard up.
+    showOtpKeyboard(focus);
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
   });
 
   testWidgets('theme switch: light → dark', (tester) async {
