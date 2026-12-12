@@ -41,6 +41,7 @@ export function Shell() {
       <div className="main">
         <header className="topbar">
           <button className="btn btn-ghost menu-btn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button>
+          <span className="topbar-brand"><BrandMark size={26} /><b>{portalName(user?.roles ?? [])}</b></span>
           <span className="env-badge" title="Testing environment: sandbox payments and test data">TESTING</span>
           <div className="spacer" />
           <label className="sr-only" htmlFor="theme">Theme</label>

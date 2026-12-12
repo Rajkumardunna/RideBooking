@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useAuth, useTheme } from './lib/auth';
+import { Toaster } from './ui/components';
+import { BrandMark, Icon } from './ui/Icon';
+
+const MAIN = [
+  { to: '/bus/search', match: '/bus', label: 'BookTheBus', icon: 'bus' },
+  { to: '/carpool', match: '/carpool', label: 'FriendlyRide', icon: 'car' },
+  { to: '/ride', match: '/ride', label: 'LocalRide', icon: 'bike' },
+];
+
+export function Layout() {
+  const { user, config } = useAuth();
+  const { mode, setMode } = useTheme();
+  const loc = useLocation();
+  const [menu, setMenu] = useState(false);
+  useEffect(() => { setMenu(false); window.scrollTo?.(0, 0); }, [loc.pathname]);
+  const dark = mode === 'DARK' || (mode === 'SYSTEM' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const first = user?.fullName?.split(' ')[0];
+
+  return (
+    <div className="site">
+      <a className="skip" href="#main">Skip to content</a>
+      <header className="site-head">
+        <div className="container head-row">
+          <Link to="/" className="logo" aria-label="RideBokking home"><BrandMark size={34} /><span>RideBokking</span></Link>
+          <nav className="main-nav" aria-label="Services">
+            {MAIN.map((m) => (
+              <NavLink key={m.to} to={m.to} className={() => 'nav-pill' + (loc.pathname.startsWith(m.match) ? ' active' : '')}>
+                <Icon name={m.icon} size={17} />{m.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="head-actions">
+            {config.environment === 'TESTING' && <span className="env-badge" title="Testing environment: sandbox payments and test data">TESTING</span>}
+            <button className="btn btn-ghost icon-btn" aria-label={dark ? 'Use light theme' : 'Use dark theme'}
+              onClick={() => setMode(dark ? 'LIGHT' : 'DARK')}>
+              <Icon name={dark ? 'sun' : 'moon'} />
+            </button>
+            {user ? (
+              <>
+                <NavLink to="/trips" className="btn btn-ghost hide-sm">My trips</NavLink>
+                <NavLink to="/account" className="avatar-btn" aria-label="Account">
+                  <span className="avatar">{(first ?? '?').charAt(0).toUpperCase()}</span><span className="hide-sm">{first}</span>
+                </NavLink>
+              </>
+            ) : (
+              <>
+                <Link to={'/login?next=' + encodeURIComponent(loc.pathname + loc.search)} className="btn btn-ghost">Sign in</Link>
+                <Link to="/register" className="btn btn-primary hide-sm">Create account</Link>
+              </>
+            )}
+            <button className="btn btn-ghost icon-btn show-sm" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu" /></button>
+          </div>
+        </div>
+        {menu && (
+          <nav className="mobile-menu container" aria-label="Menu">
+            {MAIN.map((m) => <Link key={m.to} to={m.to}><Icon name={m.icon} />{m.label}</Link>)}
+            {user ? <><Link to="/trips"><Icon name="ticket" />My trips</Link><Link to="/support"><Icon name="chat" />Help & support</Link></>
+              : <Link to="/register"><Icon name="user" />Create account</Link>}
+          </nav>
+        )}
+      </header>
+
+      <main id="main" className="site-main"><Outlet /></main>
+
+      <footer className="site-foot">
+        <div className="container foot-row">
+          <div>
+            <div className="logo"><BrandMark size={26} /><span>RideBokking</span></div>
+            <p className="muted small">Bus tickets, shared car rides and local Bike · Auto · Cab rides — one account on web and mobile.</p>
+          </div>
+          <div className="foot-links">
+            <Link to="/bus/search">BookTheBus</Link><Link to="/carpool">FriendlyRide</Link><Link to="/ride">LocalRide</Link>
+            {user && <Link to="/support">Help & support</Link>}
+          </div>
+          <div className="muted small">
+            In an emergency call {config.emergencyNumber ?? '112'}.<br />Developed by Rajkumardunna
+          </div>
+        </div>
+      </footer>
+
+      <nav className="tabbar" aria-label="Quick menu">
+        <NavLink to="/" end><Icon name="home" /><span>Home</span></NavLink>
+        <NavLink to="/bus/search"><Icon name="bus" /><span>Bus</span></NavLink>
+        <NavLink to="/ride"><Icon name="bike" /><span>Ride</span></NavLink>
+        <NavLink to="/trips"><Icon name="ticket" /><span>Trips</span></NavLink>
+        <NavLink to={user ? '/account' : '/login'}><Icon name="user" /><span>{user ? 'Account' : 'Sign in'}</span></NavLink>
+      </nav>
+      <Toaster />
+    </div>
+  );
+}

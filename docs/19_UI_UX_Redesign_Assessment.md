@@ -101,3 +101,13 @@ deployment.
 | E | Pending: cloud APK result, phone smoke test, final docs. | — |
 
 Translations: all new strings in English, Telugu and Hindi.
+
+### Web (12-Dec-2026)
+| Surface | Who | Status |
+|---|---|---|
+| Customer website (`customer-web`) | Guests and customers | Built. 17 automated tests; booking flow checked live. |
+| Driver | Drivers | Mobile app only (driver dashboard, stage C). The website sends drivers to the app. |
+| Operator Portal (`operator-web`) | Bus operators | Existing portal, now fits phones and tablets. |
+| Super Admin / City Admin / Support Portal (`admin-web`) | Admin roles | One portal; its name and menu follow the signed-in role. Fits phones and tablets. |
+
+All four web apps and the mobile app use the same backend, database and login.

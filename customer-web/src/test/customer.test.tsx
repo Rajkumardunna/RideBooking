@@ -1,0 +1,119 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { AppRoutes } from '../App';
+import { ApiClient, Storage } from '../lib/api';
+import { AuthProvider, staffPortal } from '../lib/auth';
+import { addDays, ladiesViolations, MAX_SEATS, Seat, seatTotal, toggleSeat } from '../lib/format';
+import { safeNext } from '../pages/AuthPages';
+import { project, unproject } from '../ui/TileMap';
+
+class MemStorage implements Storage {
+  m = new Map<string, string>();
+  getItem(k: string) { return this.m.get(k) ?? null; }
+  setItem(k: string, v: string) { this.m.set(k, v); }
+  removeItem(k: string) { this.m.delete(k); }
+}
+
+const CITIES = [
+  { id: 1, name: 'Hyderabad', latitude: 17.38, longitude: 78.48, busEnabled: true, friendlyRideEnabled: true, localRideEnabled: true },
+  { id: 2, name: 'Vijayawada', latitude: 16.5, longitude: 80.6, busEnabled: true, friendlyRideEnabled: true, localRideEnabled: true },
+];
+
+/** Fake backend: records calls; public endpoints answer, protected ones need a token. */
+function fakeServer(calls: { url: string; auth?: string }[]) {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+    calls.push({ url, auth });
+    const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
+    if (url.endsWith('/api/public/cities')) return json(CITIES);
+    if (url.includes('/api/public/app-config')) return json({ environment: 'TESTING', paymentSandbox: true });
+    if (url.includes('/api/public/bus/popular-routes')) return json([{ fromCityId: 1, fromCity: 'Hyderabad', toCityId: 2, toCity: 'Vijayawada' }]);
+    if (url.includes('/api/public/bus/offers')) return json([]);
+    if (url.includes('/api/public/bus/search')) return json([{ tripId: 7, operatorName: 'Test Travels', operatorRating: 4.2, ratingCount: 3, ac: true, seatType: 'SEATER', departureAt: '2030-01-01T01:30:00Z', arrivalAt: '2030-01-01T07:00:00Z', durationMinutes: 330, availableSeats: 20, totalSeats: 40, fromPrice: 650, status: 'SCHEDULED', delayMinutes: 0 }]);
+    if (url.includes('/api/public/bus/alternative-dates')) return json([]);
+    if (url.includes('/api/auth/login')) return json({ code: 'BAD_CREDENTIALS', message: 'Wrong mobile number or password' }, 401);
+    if (!auth) return json({ code: 'UNAUTHORIZED', message: 'Login required' }, 401);
+    return json([]);
+  }) as typeof fetch;
+}
+
+function renderAt(path: string, calls: { url: string; auth?: string }[] = []) {
+  const api = new ApiClient({ base: 'http://test', storageKey: 't', storage: new MemStorage(), fetchFn: fakeServer(calls) });
+  render(<AuthProvider api={api}><MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter></AuthProvider>);
+  return { api, calls };
+}
+
+describe('customer website: guest access', () => {
+  it('guests can open the home page and search buses without signing in', async () => {
+    const { calls } = renderAt('/bus/search?from=1&to=2&date=2030-01-01&pax=1');
+    expect(await screen.findByText('Test Travels')).toBeInTheDocument();
+    const search = calls.find((c) => c.url.includes('/bus/search'))!;
+    expect(search.url).toContain('/api/public/bus/search');
+    expect(search.auth).toBeUndefined();
+    expect(screen.getAllByText('Sign in').length).toBeGreaterThan(0);
+  });
+
+  it('protected pages send guests to sign in and remember where they were going', async () => {
+    renderAt('/trips?tab=local');
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /continue as guest/i })).toBeInTheDocument();
+  });
+
+  it('login validates the phone and password before calling the server', async () => {
+    const { calls } = renderAt('/login');
+    await screen.findByRole('heading', { name: 'Sign in' });
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByText('Enter a valid 10-digit mobile number')).toBeInTheDocument();
+    expect(screen.getByText('Use 8 to 72 characters')).toBeInTheDocument();
+    expect(calls.some((c) => c.url.includes('/api/auth/login'))).toBe(false);
+  });
+
+  it('shows the server message when sign-in fails', async () => {
+    renderAt('/login');
+    await screen.findByRole('heading', { name: 'Sign in' });
+    await userEvent.type(screen.getByLabelText('Mobile number'), '9000000020');
+    await userEvent.type(screen.getByLabelText('Password'), 'wrongpass1');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Wrong mobile number or password'));
+  });
+});
+
+describe('customer website: rules', () => {
+  const seat = (n: string, extra: Partial<Seat> = {}): Seat => ({ seatNumber: n, deck: 'LOWER', row: 0, col: 0, seatType: 'SEATER', ladiesOnly: false, status: 'AVAILABLE', lockedByMe: false, price: 500, ...extra });
+
+  it('seat selection: toggles, refuses booked seats, stops at the maximum', () => {
+    expect(toggleSeat([], seat('A1')).next).toEqual(['A1']);
+    expect(toggleSeat(['A1'], seat('A1')).next).toEqual([]);
+    expect(toggleSeat([], seat('A2', { status: 'BOOKED' })).result).toBe('unavailable');
+    const full = Array.from({ length: MAX_SEATS }, (_, i) => 'S' + i);
+    expect(toggleSeat(full, seat('X')).result).toBe('limit');
+    expect(seatTotal([seat('A1'), seat('A2', { price: 700 })], ['A1', 'A2'])).toBe(1200);
+  });
+
+  it('women-only seats need a female passenger', () => {
+    expect(ladiesViolations({ L1: 'MALE', L2: 'FEMALE', A3: 'MALE' }, { L1: true, L2: true, A3: false })).toEqual(['L1']);
+  });
+
+  it('sign-in only returns to pages on this site', () => {
+    expect(safeNext('/trips')).toBe('/trips');
+    expect(safeNext('https://evil.example')).toBe('/');
+    expect(safeNext('//evil.example')).toBe('/');
+    expect(safeNext(null)).toBe('/');
+  });
+
+  it('staff are pointed to their own portal', () => {
+    expect(staffPortal(['CUSTOMER', 'CITY_ADMIN'])).toBe('Admin Portal');
+    expect(staffPortal(['CUSTOMER', 'OPERATOR'])).toBe('Operator Portal');
+    expect(staffPortal(['CUSTOMER', 'DRIVER'])).toBeNull();
+  });
+
+  it('dates and map maths', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    const p = project({ lat: 17.385, lng: 78.4867 }, 13);
+    const back = unproject(p.x, p.y, 13);
+    expect(back.lat).toBeCloseTo(17.385, 5);
+    expect(back.lng).toBeCloseTo(78.4867, 5);
+  });
+});

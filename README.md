@@ -19,6 +19,7 @@ Developed by Rajkumardunna.
 | `mobile-app/` | Flutter app for Android and iOS (customer + driver) |
 | `admin-web/` | Admin dashboard (React + TypeScript) |
 | `operator-web/` | Bus operator dashboard (React + TypeScript) |
+| `customer-web/` | Customer website: BookTheBus, FriendlyRide, LocalRide (React + TypeScript) |
 | `database/` | Database notes, copies of the schema scripts, seed data notes |
 | `infrastructure/` | Deployment files (AWS-ready) |
 | `tests/` | Cross-module test plans and API test scripts |
@@ -49,6 +50,8 @@ PostgreSQL (the real database program, downloaded by Maven).
    It listens on `http://localhost:8080`. The first start takes a few minutes (it creates the database).
 2. **Run the admin dashboard**: `cd admin-web` then `npm install` and `npm run dev`
 3. **Run the operator dashboard**: `cd operator-web` then `npm install` and `npm run dev`
+   **Run the customer website**: `cd customer-web` then `npm install` and `npm run dev`, then open `http://localhost:5175`.
+   Anyone can search and look around as a guest; signing in is asked for only when booking.
 4. **Install the testing APK** from `builds/testing/` on an Android phone or emulator.
    In the app, open *Settings → Server address* and enter your PC address, for example `http://192.168.1.10:8080`.
    (The Android emulator uses `http://10.0.2.2:8080` automatically.)

@@ -1,0 +1,231 @@
+// Small fetch-based API client (same as the dashboards; customer website device name and OTP/register added).
+// - Adds "Authorization: Bearer <access token>".
+// - On 401 it calls /api/auth/refresh once (shared by all waiting calls) and retries.
+// - If refresh fails, tokens are cleared and listeners are told to show the login page.
+
+export const API_BASE: string =
+  (import.meta.env?.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8080';
+
+export interface UserView {
+  id: number;
+  phone: string;
+  email?: string;
+  fullName: string;
+  gender?: string;
+  roles: string[];
+  preferredLanguage?: string;
+  themeMode?: string;
+  accentColor?: string;
+  testAccount?: boolean;
+}
+
+export interface TokenResponse {
+  accessToken: string;
+  refreshToken: string;
+  expiresInSeconds: number;
+  user: UserView;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  details?: Record<string, string>;
+  constructor(status: number, code: string, message: string, details?: Record<string, string>) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export interface Storage {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+  removeItem(k: string): void;
+}
+
+type FetchFn = typeof fetch;
+
+export interface ApiClientOptions {
+  base?: string;
+  storageKey: string;
+  storage?: Storage;
+  fetchFn?: FetchFn;
+}
+
+export class ApiClient {
+  private base: string;
+  private key: string;
+  private storage: Storage;
+  private fetchFn: FetchFn;
+  private refreshing: Promise<boolean> | null = null;
+  private listeners = new Set<() => void>();
+
+  constructor(opts: ApiClientOptions) {
+    this.base = opts.base ?? API_BASE;
+    this.key = opts.storageKey;
+    this.storage = opts.storage ?? window.localStorage;
+    this.fetchFn = opts.fetchFn ?? ((...a: Parameters<FetchFn>) => fetch(...a));
+  }
+
+  get accessToken() { return this.storage.getItem(this.key + '.access'); }
+  get refreshToken() { return this.storage.getItem(this.key + '.refresh'); }
+  get user(): UserView | null {
+    const s = this.storage.getItem(this.key + '.user');
+    try { return s ? (JSON.parse(s) as UserView) : null; } catch { return null; }
+  }
+
+  saveTokens(t: TokenResponse) {
+    this.storage.setItem(this.key + '.access', t.accessToken);
+    this.storage.setItem(this.key + '.refresh', t.refreshToken);
+    this.storage.setItem(this.key + '.user', JSON.stringify(t.user));
+  }
+
+  clear() {
+    this.storage.removeItem(this.key + '.access');
+    this.storage.removeItem(this.key + '.refresh');
+    this.storage.removeItem(this.key + '.user');
+  }
+
+  onLogout(fn: () => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
+
+  private emitLogout() { this.listeners.forEach((f) => f()); }
+
+  async login(phone: string, password: string): Promise<TokenResponse> {
+    const t = await this.request<TokenResponse>('POST', '/api/auth/login', {
+      phone, password, device: { deviceId: 'web-' + this.key, deviceName: 'Customer website', platform: 'WEB' },
+    }, { auth: false });
+    this.saveTokens(t);
+    return t;
+  }
+
+  private device() { return { deviceId: 'web-' + this.key, deviceName: 'Customer website', platform: 'WEB' }; }
+
+  async loginOtp(phone: string, otp: string): Promise<TokenResponse> {
+    const t = await this.request<TokenResponse>('POST', '/api/auth/login/otp', { phone, otp, device: this.device() }, { auth: false });
+    this.saveTokens(t);
+    return t;
+  }
+
+  async register(body: Record<string, unknown>): Promise<TokenResponse> {
+    const t = await this.request<TokenResponse>('POST', '/api/auth/register', { ...body, device: this.device() }, { auth: false });
+    this.saveTokens(t);
+    return t;
+  }
+
+  /** Sends an OTP. In the testing environment the server also returns the code (testOtp). */
+  sendOtp(phone: string, purpose: 'LOGIN' | 'REGISTER' | 'RESET_PASSWORD') {
+    return this.request<{ testOtp?: string }>('POST', '/api/auth/otp/send', { phone, purpose }, { auth: false });
+  }
+
+  /** Public (guest) call: never sends the token. */
+  pub<T = unknown>(method: string, path: string, body?: unknown) { return this.request<T>(method, path, body, { auth: false }); }
+
+  async logout() {
+    try { await this.request('POST', '/api/auth/logout', undefined, { retry: false }); } catch { /* ignore */ }
+    this.clear();
+    this.emitLogout();
+  }
+
+  /** Only one refresh runs at a time; other callers wait for the same result. */
+  refresh(): Promise<boolean> {
+    if (!this.refreshing) {
+      const rt = this.refreshToken;
+      this.refreshing = (async () => {
+        if (!rt) return false;
+        try {
+          const res = await this.fetchFn(this.base + '/api/auth/refresh', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }),
+          });
+          if (!res.ok) return false;
+          this.saveTokens((await res.json()) as TokenResponse);
+          return true;
+        } catch {
+          return false;
+        }
+      })().finally(() => { setTimeout(() => { this.refreshing = null; }, 0); });
+    }
+    return this.refreshing;
+  }
+
+  async request<T = unknown>(method: string, path: string, body?: unknown,
+    opts: { auth?: boolean; retry?: boolean; headers?: Record<string, string> } = {}): Promise<T> {
+    const auth = opts.auth !== false;
+    const doFetch = () => {
+      const headers: Record<string, string> = { Accept: 'application/json', ...(opts.headers ?? {}) };
+      if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
+      const at = this.accessToken;
+      if (auth && at) headers.Authorization = 'Bearer ' + at;
+      return this.fetchFn(this.base + path, {
+        method, headers,
+        body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+      });
+    };
+    let res: Response;
+    try {
+      res = await doFetch();
+    } catch {
+      throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check that the backend is running.');
+    }
+    if (res.status === 401 && auth && opts.retry !== false && this.refreshToken) {
+      const ok = await this.refresh();
+      if (ok) res = await doFetch();
+      else {
+        this.clear();
+        this.emitLogout();
+      }
+    }
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    let data: unknown = undefined;
+    if (text) { try { data = JSON.parse(text); } catch { data = text; } }
+    if (!res.ok) {
+      const d = (data ?? {}) as { code?: string; message?: string; details?: Record<string, string> };
+      throw new ApiError(res.status, d.code ?? 'HTTP_' + res.status, d.message ?? 'Request failed (' + res.status + ')', d.details);
+    }
+    return data as T;
+  }
+
+  get<T = unknown>(path: string) { return this.request<T>('GET', path); }
+  post<T = unknown>(path: string, body?: unknown, headers?: Record<string, string>) { return this.request<T>('POST', path, body ?? {}, { headers }); }
+  put<T = unknown>(path: string, body?: unknown) { return this.request<T>('PUT', path, body ?? {}); }
+  patch<T = unknown>(path: string, body?: unknown) { return this.request<T>('PATCH', path, body ?? {}); }
+  del<T = unknown>(path: string, body?: unknown) { return this.request<T>('DELETE', path, body); }
+
+  /** Downloads a protected file (e.g. a driver document) with the bearer token. */
+  async blob(path: string): Promise<Blob> {
+    const go = () => this.fetchFn(this.base + path, { headers: this.accessToken ? { Authorization: 'Bearer ' + this.accessToken } : {} });
+    let res = await go();
+    if (res.status === 401 && this.refreshToken && (await this.refresh())) res = await go();
+    if (!res.ok) throw new ApiError(res.status, 'HTTP_' + res.status, 'Could not open the file (' + res.status + ')');
+    return res.blob();
+  }
+}
+
+/** Spring pages may come as {content,totalPages,number} or {content,page:{...}}. */
+export interface PageData<T> { items: T[]; page: number; totalPages: number; totalElements: number; }
+
+export function normalizePage<T>(raw: unknown): PageData<T> {
+  if (Array.isArray(raw)) return { items: raw as T[], page: 0, totalPages: 1, totalElements: raw.length };
+  const r = (raw ?? {}) as Record<string, any>;
+  const items = (r.content ?? r.items ?? []) as T[];
+  const meta = r.page && typeof r.page === 'object' ? r.page : r;
+  return {
+    items,
+    page: Number(meta.number ?? 0),
+    totalPages: Number(meta.totalPages ?? 1),
+    totalElements: Number(meta.totalElements ?? items.length),
+  };
+}
+
+export function query(params: Record<string, unknown>): string {
+  const q = Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(String(v)));
+  return q.length ? '?' + q.join('&') : '';
+}
+
+export function newIdempotencyKey(prefix = 'web'): string {
+  const rnd = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now();
+  return prefix + '-' + rnd;
+}

@@ -1,0 +1,54 @@
+import { useMemo } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ApiClient } from './lib/api';
+import { AuthProvider, useAuth } from './lib/auth';
+import { Layout } from './Layout';
+import { HomePage } from './pages/HomePage';
+import { BusResultsPage, BusTripPage } from './pages/BusPages';
+import { CarpoolPage } from './pages/CarpoolPage';
+import { LocalRidePage, LocalRideTrackPage } from './pages/LocalRidePages';
+import { BusBookingPage, TripsPage } from './pages/TripsPages';
+import { AccountPage, SupportPage } from './pages/AccountPages';
+import { ForgotPage, LoginPage, RegisterPage } from './pages/AuthPages';
+
+/** Pages that need a signed-in customer. Guests are sent to sign in and come back here afterwards. */
+export function Protected({ children }: { children: JSX.Element }) {
+  const { user } = useAuth();
+  const loc = useLocation();
+  if (!user) return <Navigate to={'/login?next=' + encodeURIComponent(loc.pathname + loc.search)} replace />;
+  return children;
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/bus/search" element={<BusResultsPage />} />
+        <Route path="/bus/trip/:id" element={<BusTripPage />} />
+        <Route path="/carpool" element={<CarpoolPage />} />
+        <Route path="/ride" element={<LocalRidePage />} />
+        <Route path="/trips" element={<Protected><TripsPage /></Protected>} />
+        <Route path="/trips/bus/:id" element={<Protected><BusBookingPage /></Protected>} />
+        <Route path="/trips/local/:id" element={<Protected><LocalRideTrackPage /></Protected>} />
+        <Route path="/account" element={<Protected><AccountPage /></Protected>} />
+        <Route path="/support" element={<Protected><SupportPage /></Protected>} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot" element={<ForgotPage />} />
+        <Route path="*" element={<div className="container state"><div className="state-title">Page not found</div><a href="/">Go home</a></div>} />
+      </Route>
+    </Routes>
+  );
+}
+
+export function App() {
+  const api = useMemo(() => new ApiClient({ storageKey: 'rb.web' }), []);
+  return (
+    <AuthProvider api={api}>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}

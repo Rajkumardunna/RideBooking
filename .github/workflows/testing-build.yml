@@ -44,7 +44,7 @@ jobs:
   web:
     runs-on: ubuntu-24.04
     strategy:
-      matrix: { app: [admin-web, operator-web] }
+      matrix: { app: [admin-web, operator-web, customer-web] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

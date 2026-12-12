@@ -77,3 +77,14 @@ Simple English. Newest entries at the bottom of each day.
 - **Security:** Guests only reach read-only public endpoints. Booking, payment and personal data still need login; backend RBAC unchanged.
 - **Tests:** PublicGuestAccessIT passed (PG18). Admin vitest 29/29, operator 24/24. Flutter tests run in CI.
 - **Details:** `docs/19_UI_UX_Redesign_Assessment.md` §5.
+
+### Customer website and responsive portals (12-Dec-2026)
+- New `customer-web/` (React + TypeScript, same stack and API client as the admin and operator dashboards; port 5175).
+  - Guest access: home, bus search (one-way and return, alternative dates, sort, filters, compare), seat map, FriendlyRide search, LocalRide map and fares. Guests use `/api/public/*` only.
+  - Booking, My trips, Account and Support need sign-in. Picked seats and LocalRide pickup/drop survive the sign-in step.
+  - Sign in with password or OTP, create account, forgot password. Same `/api/auth/*` login and role checks as the app.
+  - Payments use the sandbox screen only (success or failure). No real gateway.
+  - Staff (admins, operators) are pointed to their own portal; drivers to the mobile app.
+- Admin and operator portals: top bar shows the portal name on phones, controls wrap, KPI tiles go two per row.
+- CI: the web job now also tests and builds `customer-web`.
+- Checked live on this PC against the backend: guest search → seats → sign in → seats kept → passengers → fare → sandbox payment → ticket → single-seat cancel with partial refund. No sideways scrolling at 375 px on 8 website pages and 5 admin pages.
