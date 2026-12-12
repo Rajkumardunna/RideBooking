@@ -3,7 +3,7 @@ import { ALL_NAV_ITEMS, visibleNav } from '../nav';
 import { OperatorProvider, RequireStaff } from '../op';
 import { checkRoute } from '../pages/FleetPages';
 import { normaliseQr } from '../pages/PassengerPages';
-import { checkBulk } from '../pages/TripsPage';
+import { checkBulk, isPublished } from '../pages/TripsPage';
 import { checkRule, checkTiers } from '../ui/policy';
 
 const labels = (role: string) => visibleNav(role).flatMap((g) => g.items.map((i) => i.label));
@@ -75,5 +75,13 @@ describe('menu icons', () => {
     const { ICON_NAMES } = await import('../ui/Icon');
     const { NAV } = await import('../nav');
     for (const g of NAV) for (const i of g.items) expect(ICON_NAMES).toContain(i.icon);
+  });
+});
+
+describe('trip publishing', () => {
+  it('treats trips as published unless the backend says they are hidden', () => {
+    expect(isPublished({})).toBe(true);
+    expect(isPublished({ published: true })).toBe(true);
+    expect(isPublished({ published: false })).toBe(false);
   });
 });

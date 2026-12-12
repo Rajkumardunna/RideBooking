@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../app.dart';
 import '../../core/app_state.dart';
+import '../../core/app_update.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
@@ -11,6 +12,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../bus/bus_account_screens.dart';
 import '../payment/payment_screens.dart';
+import '../settings/app_update_ui.dart';
 import '../settings/server_settings_screen.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
@@ -114,6 +116,7 @@ class ProfileScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => open(const ServerSettingsScreen()),
           ),
+          const AppVersionTile(),
         ]),
         SectionTitle(context.tr('help_section')),
         _Group(children: [
@@ -163,7 +166,7 @@ class ProfileScreen extends StatelessWidget {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(ctx.tr('about_text')),
           const SizedBox(height: 12),
-          Text('${ctx.tr('version')} 0.1.0 (${ctx.tr('testing_badge')})'),
+          Text('${ctx.tr('version')} $appVersion (${ctx.tr('testing_badge')})'),
           const SizedBox(height: 12),
           Text(s.config.developerCredit, style: const TextStyle(fontWeight: FontWeight.w700)),
         ]),

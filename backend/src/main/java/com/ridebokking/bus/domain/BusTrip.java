@@ -32,13 +32,15 @@ public class BusTrip {
     private Instant locationUpdatedAt;
     private boolean reminderSent;
     private String cancelReason;
+    /** Unpublished trips are hidden from customer search and cannot be booked. Existing bookings stay valid. */
+    private boolean published = true;
     private Instant createdAt = Instant.now();
     @Version
     private int version;
 
     /** New bookings are allowed only before departure and while the trip is not departed/cancelled. */
     public boolean isBookable() {
-        return (SCHEDULED.equals(status) || DELAYED.equals(status) || BOARDING.equals(status)) && departureAt.isAfter(Instant.now());
+        return published && (SCHEDULED.equals(status) || DELAYED.equals(status) || BOARDING.equals(status)) && departureAt.isAfter(Instant.now());
     }
 
     public int durationMinutes() { return (int) java.time.Duration.between(departureAt, arrivalAt).toMinutes(); }

@@ -95,7 +95,9 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
       setState(() {
         _estimate = r as Map<String, dynamic>;
         final opts = (_estimate!['options'] as List).cast<Map<String, dynamic>>();
-        _type = opts.isEmpty ? null : '${opts.first['vehicleType']}';
+        // Pick the first vehicle type that is running now (outside service hours a type is shown but cannot be chosen).
+        final open = opts.where((o) => o['open'] != false).toList();
+        _type = open.isEmpty ? null : '${open.first['vehicleType']}';
       });
     } catch (e) {
       if (mounted) showError(context, e);
@@ -197,10 +199,12 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
                 for (final o in opts)
                   RadioListTileLike(
                     selected: _type == o['vehicleType'],
-                    onTap: () => setState(() => _type = '${o['vehicleType']}'),
+                    onTap: o['open'] == false ? null : () => setState(() => _type = '${o['vehicleType']}'),
                     icon: vehicleIcon('${o['vehicleType']}'),
                     title: context.tr('vehicle_${o['vehicleType']}'),
-                    subtitle: toInt(o['availableDrivers']) == 0
+                    subtitle: o['open'] == false
+                        ? context.tr('not_running_now', {'hours': '${o['serviceHours'] ?? '-'}'.replaceAll('-', ' - ')})
+                        : toInt(o['availableDrivers']) == 0
                         ? context.tr('no_drivers_nearby')
                         : context.tr('drivers_eta', {'count': o['availableDrivers'], 'min': o['pickupEtaMinutes'] ?? '-'}),
                     trailing: Fmt.money(toDouble((o['fare'] as Map?)?['total'])),
@@ -230,14 +234,15 @@ class RadioListTileLike extends StatelessWidget {
   const RadioListTileLike(
       {super.key,
       required this.selected,
-      required this.onTap,
+      this.onTap,
       required this.icon,
       required this.title,
       required this.subtitle,
       required this.trailing,
       this.onInfo});
   final bool selected;
-  final VoidCallback onTap;
+  /// null = this option cannot be chosen now (shown greyed out).
+  final VoidCallback? onTap;
   final IconData icon;
   final String title;
   final String subtitle;
@@ -253,6 +258,7 @@ class RadioListTileLike extends StatelessWidget {
         color: selected ? scheme.primaryContainer : null,
         child: ListTile(
           onTap: onTap,
+          enabled: onTap != null,
           leading: Icon(icon, size: 32),
           title: Text(title),
           subtitle: Text(subtitle),

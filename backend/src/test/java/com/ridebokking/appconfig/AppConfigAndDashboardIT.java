@@ -58,4 +58,42 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.openSos").doesNotExist());
         get("/api/admin/dashboard/summary", login(TestAccounts.CUSTOMER_MALE)).andExpect(status().isForbidden());
     }
+
+    @Test
+    void updateNoticeFollowsSuperAdminReleaseSettings() throws Exception {
+        String admin = login(TestAccounts.SUPER_ADMIN);
+        get("/api/public/app-config", null).andExpect(jsonPath("$.latestRelease.version").exists())
+                .andExpect(jsonPath("$.latestRelease.channel").value("TESTING"));
+        // bad values are refused, so apps never get a broken link or checksum
+        putJson("/api/admin/settings/app.apk_url", admin, Map.of("value", "javascript:alert(1)", "reason", "IT"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_URL"));
+        putJson("/api/admin/settings/app.apk_sha256", admin, Map.of("value", "abc", "reason", "IT"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_CHECKSUM"));
+        putJson("/api/admin/settings/app.latest_version", admin, Map.of("value", "v2", "reason", "IT"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_VERSION"));
+        // only Super Admin may publish a release
+        putJson("/api/admin/settings/app.latest_version", login(TestAccounts.CITY_ADMIN_HYD), Map.of("value", "0.2.0", "reason", "IT"))
+                .andExpect(status().isForbidden());
+        String sha = "a".repeat(64);
+        try {
+            putJson("/api/admin/settings/app.latest_version", admin, Map.of("value", "0.2.0", "reason", "IT")).andExpect(status().isOk());
+            putJson("/api/admin/settings/app.latest_build", admin, Map.of("value", "2", "reason", "IT")).andExpect(status().isOk());
+            putJson("/api/admin/settings/app.release_notes", admin, Map.of("value", "Faster search", "reason", "IT")).andExpect(status().isOk());
+            putJson("/api/admin/settings/app.apk_url", admin, Map.of("value", "https://example.org/rb.apk", "reason", "IT")).andExpect(status().isOk());
+            putJson("/api/admin/settings/app.apk_sha256", admin, Map.of("value", sha, "reason", "IT")).andExpect(status().isOk());
+            get("/api/public/app-config", null)
+                    .andExpect(jsonPath("$.latestRelease.version").value("0.2.0"))
+                    .andExpect(jsonPath("$.latestRelease.build").value(2))
+                    .andExpect(jsonPath("$.latestRelease.releaseNotes").value("Faster search"))
+                    .andExpect(jsonPath("$.latestRelease.apkUrl").value("https://example.org/rb.apk"))
+                    .andExpect(jsonPath("$.latestRelease.sha256").value(sha));
+        } finally {
+            for (var e : Map.of("app.latest_version", "0.1.0", "app.latest_build", "1", "app.release_notes", "-",
+                    "app.apk_url", "-", "app.apk_sha256", "-").entrySet()) {
+                putJson("/api/admin/settings/" + e.getKey(), admin, Map.of("value", e.getValue(), "reason", "IT restore")).andExpect(status().isOk());
+            }
+        }
+        get("/api/public/app-config", null).andExpect(jsonPath("$.latestRelease.apkUrl").doesNotExist())
+                .andExpect(jsonPath("$.latestRelease.releaseNotes").doesNotExist());
+    }
 }

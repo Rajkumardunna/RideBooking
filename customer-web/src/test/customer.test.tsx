@@ -117,3 +117,14 @@ describe('customer website: rules', () => {
     expect(back.lng).toBeCloseTo(78.4867, 5);
   });
 });
+
+describe('LocalRide vehicle notes', () => {
+  it('shows closed vehicles with their hours, open ones with drivers nearby', async () => {
+    const { optionNote, isOpen } = await import('../pages/LocalRidePages');
+    const fare = { total: 100 } as never;
+    expect(isOpen({})).toBe(true);
+    expect(optionNote({ vehicleType: 'CAB', fare, availableDrivers: 0, open: false, serviceHours: '06:00-23:00' })).toBe('Not running now · 06:00 to 23:00');
+    expect(optionNote({ vehicleType: 'BIKE', fare, availableDrivers: 2, pickupEtaMinutes: 4, open: true })).toBe('2 nearby · 4 min away');
+    expect(optionNote({ vehicleType: 'AUTO', fare, availableDrivers: 0 })).toBe('No drivers nearby now');
+  });
+});

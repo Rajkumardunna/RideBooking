@@ -87,7 +87,8 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
 
     // ------------------------------------------------------------------ estimate
 
-    public record Estimate(String vehicleType, FareBreakdown fare, Integer pickupEtaMinutes, int availableDrivers) {}
+    public record Estimate(String vehicleType, FareBreakdown fare, Integer pickupEtaMinutes, int availableDrivers,
+                           boolean open, String serviceHours) {}
     public record EstimateResult(Long cityId, String cityName, double distanceKm, int tripMinutes, List<Estimate> options) {}
 
     /** Both points must be inside an active service area of the same city, and LocalRide must be on for that city. */
@@ -113,9 +114,11 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         LocalTime now = LocalTime.now(DriverService.IST);
         List<Estimate> out = new ArrayList<>();
         for (FareConfig f : fares.findByCityIdAndActiveTrueOrderByVehicleTypeAsc(c.getId())) {
-            var cands = matching.candidates(f.getVehicleType(), pLat, pLng, null, customerId, Instant.now());
+            boolean open = f.isOpenAt(now);
+            var cands = open ? matching.candidates(f.getVehicleType(), pLat, pLng, null, customerId, Instant.now()) : List.<MatchingService.Candidate>of();
             Integer eta = cands.isEmpty() ? null : matching.etaMinutes(matching.roadKm(cands.get(0).distanceKm()));
-            out.add(new Estimate(f.getVehicleType(), FareCalculator.calculate(f, km, minutes, 0, now, dues), eta, cands.size()));
+            out.add(new Estimate(f.getVehicleType(), FareCalculator.calculate(f, km, minutes, 0, now, dues), eta, cands.size(),
+                    open, f.serviceHoursText()));
         }
         if (out.isEmpty()) throw ApiException.badRequest("LOCALRIDE_NOT_AVAILABLE", "No vehicle types are set up for " + c.getName());
         return new EstimateResult(c.getId(), c.getName(), km, minutes, out);
@@ -146,6 +149,9 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         City c = locate(r.pickupLat(), r.pickupLng(), r.dropLat(), r.dropLng());
         FareConfig f = fares.findByCityIdAndVehicleType(c.getId(), r.vehicleType()).filter(FareConfig::isActive)
                 .orElseThrow(() -> ApiException.badRequest("VEHICLE_TYPE_NOT_AVAILABLE", r.vehicleType() + " is not available in " + c.getName()));
+        if (!f.isOpenAt(LocalTime.now(DriverService.IST))) {
+            throw ApiException.badRequest("OUTSIDE_SERVICE_HOURS", r.vehicleType() + " rides in " + c.getName() + " run " + f.serviceHoursText().replace("-", " to "));
+        }
         double km = round2(matching.roadKm(GeoUtils.distanceKm(r.pickupLat(), r.pickupLng(), r.dropLat(), r.dropLng())));
         int minutes = matching.etaMinutes(km);
         FareBreakdown fb = FareCalculator.calculate(f, km, minutes, 0, LocalTime.now(DriverService.IST), unpaidFees(customerId));

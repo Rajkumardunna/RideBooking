@@ -34,6 +34,20 @@ public class FareConfig {
     private int freeCancelSeconds = 120;
     private BigDecimal driverCancelPenalty = BigDecimal.ZERO;
     private boolean active = true;
+    /** Service hours (India time). Both empty = open all day. End before start means it runs past midnight. */
+    private LocalTime serviceStart;
+    private LocalTime serviceEnd;
     private Long updatedBy;
     private Instant updatedAt = Instant.now();
+
+    public boolean isOpenAt(LocalTime t) {
+        if (serviceStart == null || serviceEnd == null || serviceStart.equals(serviceEnd)) return true;
+        return serviceStart.isBefore(serviceEnd) ? !t.isBefore(serviceStart) && t.isBefore(serviceEnd)
+                : !t.isBefore(serviceStart) || t.isBefore(serviceEnd);
+    }
+
+    /** "06:00-23:00", or null when open all day. */
+    public String serviceHoursText() {
+        return serviceStart == null || serviceEnd == null || serviceStart.equals(serviceEnd) ? null : serviceStart + "-" + serviceEnd;
+    }
 }

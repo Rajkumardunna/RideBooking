@@ -18,6 +18,7 @@ import '../friendly/friendly_home_screen.dart';
 import '../local/local_ride_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../profile/profile_screen.dart';
+import '../settings/app_update_ui.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
 
@@ -33,6 +34,15 @@ class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
   void _goTo(int i) => setState(() => _tab = i);
+
+  @override
+  void initState() {
+    super.initState();
+    // Tell the user about a newer app version once the home screen is showing.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeShowUpdateNotice(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

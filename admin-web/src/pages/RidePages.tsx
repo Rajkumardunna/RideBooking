@@ -13,6 +13,7 @@ export interface Fare {
   id: number; cityId: number; vehicleType: string; baseFare: number; perKm: number; perMinute: number; minimumFare: number; bookingFee: number;
   peakMultiplier: number; peakHours?: string; nightMultiplier: number; nightStart?: string; nightEnd?: string; waitingPerMinute: number; freeWaitingMinutes: number;
   discountPercent: number; customerCancelFee: number; freeCancelSeconds: number; driverCancelPenalty: number; active: boolean; updatedAt?: string;
+  serviceStart?: string; serviceEnd?: string;
 }
 
 /** Peak hours text like "08:00-11:00,17:00-21:00" (empty = no peak). */
@@ -41,16 +42,31 @@ export function fareFields(cities: City[]): FormField[] {
     { name: 'customerCancelFee', label: 'Customer cancel fee ₹', type: 'number', min: 0, step: '0.01' },
     { name: 'freeCancelSeconds', label: 'Free cancel window (seconds)', type: 'number', min: 0, max: 3600 },
     { name: 'driverCancelPenalty', label: 'Driver cancel penalty ₹', type: 'number', min: 0, step: '0.01' },
+    { name: 'serviceStart', label: 'Service starts', type: 'time', hint: 'Leave both empty for 24 hours' },
+    { name: 'serviceEnd', label: 'Service ends', type: 'time', hint: 'An end before the start runs past midnight' },
     { name: 'active', label: 'Active', type: 'checkbox' },
   ];
 }
+
+/** Service hours: both empty = open all day; one alone or the same time twice is a mistake. */
+export function serviceHours(start: unknown, end: unknown): { serviceStart?: string; serviceEnd?: string; allDay?: boolean } {
+  const s = start == null ? '' : String(start), e = end == null ? '' : String(end);
+  if (!s && !e) return { allDay: true };
+  if (!s || !e) throw new Error('Give both service start and end, or leave both empty for 24 hours');
+  if (s === e) throw new Error('Service start and end must be different');
+  return { serviceStart: s, serviceEnd: e };
+}
+
+export const hoursText = (f: Pick<Fare, 'serviceStart' | 'serviceEnd'>) =>
+  f.serviceStart && f.serviceEnd ? `${String(f.serviceStart).slice(0, 5)}–${String(f.serviceEnd).slice(0, 5)}` : '24 hours';
 
 function farePayload(p: Record<string, unknown>, reason: string) {
   const ph = checkPeakHours(String(p.peakHours ?? ''));
   if (ph) throw new Error(ph);
   if (Number(p.minimumFare) < Number(p.baseFare)) throw new Error('Minimum fare should not be lower than the base fare');
   if ((p.nightStart == null) !== (p.nightEnd == null)) throw new Error('Give both night start and night end, or neither');
-  return { ...p, cityId: Number(p.cityId), peakHours: p.peakHours ?? '', reason };
+  const { serviceStart: _s, serviceEnd: _e, ...rest } = p;
+  return { ...rest, ...serviceHours(_s, _e), cityId: Number(p.cityId), peakHours: p.peakHours ?? '', reason };
 }
 
 export function LocalRideFares() {
@@ -77,6 +93,7 @@ export function LocalRideFares() {
           { key: 'min', header: 'Minimum', render: (f) => money(f.minimumFare) },
           { key: 'peak', header: 'Peak / night', render: (f) => <span className="small">×{f.peakMultiplier} {f.peakHours ?? ''}<br />×{f.nightMultiplier} {f.nightStart ? `${String(f.nightStart).slice(0, 5)}–${String(f.nightEnd).slice(0, 5)}` : ''}</span> },
           { key: 'cancel', header: 'Cancel fee', render: (f) => `${money(f.customerCancelFee)} after ${f.freeCancelSeconds}s` },
+          { key: 'hours', header: 'Service hours', render: (f) => <span className="small">{hoursText(f)}</span> },
           { key: 'active', header: 'Active', render: (f) => <BoolBadge value={f.active} /> },
           { key: 'act', header: '', render: (f) => canEdit && <FormButton label="Edit" small title="Edit fare" fields={fields} reason initial={toForm(f)}
             onSubmit={(p, r) => api.put('/api/admin/localride/fares', farePayload(p, r))} onDone={reload} /> },

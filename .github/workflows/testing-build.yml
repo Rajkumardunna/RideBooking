@@ -71,12 +71,32 @@ jobs:
           flutter test -r expanded
       - name: Build Testing APK
         working-directory: mobile-app
-        run: flutter build apk --release
-      - name: Record size and checksum
+        env:
+          RB_KEYSTORE_BASE64: ${{ secrets.RB_KEYSTORE_BASE64 }}
+          RB_KEYSTORE_PASSWORD: ${{ secrets.RB_KEYSTORE_PASSWORD }}
+          RB_KEY_ALIAS: ${{ secrets.RB_KEY_ALIAS }}
+          RB_KEY_PASSWORD: ${{ secrets.RB_KEY_PASSWORD }}
         run: |
+          # With the signing-key secrets every APK has the same signature, so updates install over the old app.
+          # Without them the APK gets a new throwaway debug key each run (it cannot update an earlier install).
+          if [ -n "$RB_KEYSTORE_BASE64" ]; then
+            echo "$RB_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rb-testing.jks"
+            export RB_KEYSTORE_PATH="$RUNNER_TEMP/rb-testing.jks"
+            echo "Signing with the fixed testing key"
+          else
+            echo "::warning::No signing-key secrets: this APK cannot update an APK from another build"
+          fi
+          flutter build apk --release
+          rm -f "$RUNNER_TEMP/rb-testing.jks"
+      - name: Record version, size, checksum and signer
+        run: |
+          v=$(grep -m1 '^version:' mobile-app/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
           f=mobile-app/build/app/outputs/flutter-apk/app-release.apk
-          mkdir -p out && cp "$f" out/RideBokking-Test-0.1.0.apk
-          sha256sum out/RideBokking-Test-0.1.0.apk | tee out/SHA256.txt
-          stat -c '%s bytes' out/RideBokking-Test-0.1.0.apk | tee -a out/SHA256.txt
+          n="RideBokking-Test-$v.apk"
+          mkdir -p out && cp "$f" "out/$n"
+          sha256sum "out/$n" | tee out/SHA256.txt
+          stat -c '%s bytes' "out/$n" | tee -a out/SHA256.txt
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/apksigner" verify --print-certs "out/$n" | grep -E 'certificate (DN|SHA-256)' | tee -a out/SHA256.txt
       - uses: actions/upload-artifact@v4
         with: { name: RideBokking-Test-APK, path: out/ }

@@ -87,4 +87,38 @@ class BusRouteTripAdminIT extends BusItSupport {
                     .andExpect(status().isOk());
         }
     }
+
+    @Test
+    void unpublishedTripsAreHiddenFromCustomersButKeepTheirBookings() throws Exception {
+        String owner = login(TestAccounts.OPERATOR_OWNER);
+        String cust = login(TestAccounts.CUSTOMER_MALE);
+        BusTrip t = newTrip(130);
+        String day = t.getDepartureAt().atZone(com.ridebokking.bus.service.PricingService.IST).toLocalDate().toString();
+        Map<String, Object> search = Map.of("fromCityId", t.getFromCityId(), "toCityId", t.getToCityId(), "date", day);
+        long bookingId = bookAndPay(cust, t.getId(), pax("U6", "Ravi", 30, "MALE"));
+
+        // only the owning operator's managers may publish or unpublish
+        postJson("/api/operator/trips/" + t.getId() + "/publish", login(TestAccounts.OPERATOR2_OWNER), Map.of("published", false))
+                .andExpect(status().isNotFound());
+        postJson("/api/operator/trips/" + t.getId() + "/publish", login(TestAccounts.OPERATOR_BOARDING), Map.of("published", false))
+                .andExpect(status().isForbidden());
+        postJson("/api/operator/trips/" + t.getId() + "/publish", cust, Map.of("published", false)).andExpect(status().isForbidden());
+        postJson("/api/operator/trips/" + t.getId() + "/publish", owner, Map.of()).andExpect(status().isBadRequest());
+
+        postJson("/api/operator/trips/" + t.getId() + "/publish", owner, Map.of("published", false, "reason", "IT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(false));
+        List<Object> found = read(postJson("/api/public/bus/search", null, search).andExpect(status().isOk()), "$[?(@.tripId==" + t.getId() + ")]");
+        assertThat(found).isEmpty();
+        get("/api/public/bus/trips/" + t.getId(), null).andExpect(status().isNotFound());
+        lock(cust, t.getId(), "U7").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TRIP_NOT_BOOKABLE"));
+        // the operator still sees it, and the earlier booking is untouched
+        List<Object> mine = read(get("/api/operator/trips", owner).andExpect(status().isOk()), "$[?(@.id==" + t.getId() + ")].published");
+        assertThat(mine).containsExactly(false);
+        booking(cust, bookingId).andExpect(jsonPath("$.status").value("CONFIRMED"));
+
+        postJson("/api/operator/trips/" + t.getId() + "/publish", owner, Map.of("published", true, "reason", "IT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.published").value(true));
+        found = read(postJson("/api/public/bus/search", null, search).andExpect(status().isOk()), "$[?(@.tripId==" + t.getId() + ")]");
+        assertThat(found).hasSize(1);
+    }
 }

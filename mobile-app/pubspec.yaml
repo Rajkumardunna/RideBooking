@@ -45,6 +45,8 @@ dependencies:
   geolocator: ^14.2.0
   image_picker: ^1.2.4
   intl: ^0.20.3
+  # Opens the APK download link of an app update in the browser (the user installs it with Android's own prompt).
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:

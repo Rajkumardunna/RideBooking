@@ -56,6 +56,7 @@ public class LocalRideController {
                               @DecimalMin("0") BigDecimal waitingPerMinute, @Min(0) Integer freeWaitingMinutes,
                               @DecimalMin("0") @DecimalMax("100") BigDecimal discountPercent, @DecimalMin("0") BigDecimal customerCancelFee,
                               @Min(0) Integer freeCancelSeconds, @DecimalMin("0") BigDecimal driverCancelPenalty, Boolean active,
+                              LocalTime serviceStart, LocalTime serviceEnd, Boolean allDay,
                               @NotBlank String reason) {}
 
     // ---------------- customer ----------------
@@ -176,6 +177,15 @@ public class LocalRideController {
         if (r.freeCancelSeconds() != null) f.setFreeCancelSeconds(r.freeCancelSeconds());
         if (r.driverCancelPenalty() != null) f.setDriverCancelPenalty(r.driverCancelPenalty());
         if (r.active() != null) f.setActive(r.active());
+        // Service hours: allDay=true clears them; otherwise both times are needed to change them.
+        if (Boolean.TRUE.equals(r.allDay())) {
+            f.setServiceStart(null);
+            f.setServiceEnd(null);
+        } else if (r.serviceStart() != null && r.serviceEnd() != null) {
+            if (r.serviceStart().equals(r.serviceEnd())) throw ApiException.badRequest("INVALID_SERVICE_HOURS", "Start and end must be different");
+            f.setServiceStart(r.serviceStart());
+            f.setServiceEnd(r.serviceEnd());
+        }
         f.setUpdatedBy(CurrentUser.id());
         f.setUpdatedAt(Instant.now());
         fares.save(f);
@@ -211,6 +221,6 @@ public class LocalRideController {
                 + " booking=" + f.getBookingFee() + " peak=" + f.getPeakMultiplier() + "@" + f.getPeakHours() + " night=" + f.getNightMultiplier()
                 + "@" + f.getNightStart() + "-" + f.getNightEnd() + " wait=" + f.getWaitingPerMinute() + "/" + f.getFreeWaitingMinutes()
                 + " disc=" + f.getDiscountPercent() + " cfee=" + f.getCustomerCancelFee() + "/" + f.getFreeCancelSeconds() + "s dpen="
-                + f.getDriverCancelPenalty() + " active=" + f.isActive();
+                + f.getDriverCancelPenalty() + " active=" + f.isActive() + " hours=" + (f.serviceHoursText() == null ? "all-day" : f.serviceHoursText());
     }
 }

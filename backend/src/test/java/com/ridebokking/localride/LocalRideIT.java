@@ -298,4 +298,43 @@ class LocalRideIT extends RideITBase {
         assertTrue(cityIds.stream().allMatch(id -> id.longValue() == hyd));
         get("/api/admin/localride/fares", login(TestAccounts.CUSTOMER_MALE)).andExpect(status().isForbidden());
     }
+
+    @Test
+    void serviceHoursCloseAVehicleTypeOutsideTheirTimes() throws Exception {
+        String admin = login(TestAccounts.SUPER_ADMIN);
+        String c = login(TestAccounts.CUSTOMER_MALE);
+        Long hyd = city("HYD").getId();
+        java.time.LocalTime now = java.time.LocalTime.now(com.ridebokking.driver.DriverService.IST);
+        // a two-hour window that starts in three hours, so "now" is always outside it
+        String start = now.plusHours(3).withSecond(0).withNano(0).toString(), end = now.plusHours(5).withSecond(0).withNano(0).toString();
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("cityId", hyd, "vehicleType", "CAB", "baseFare", 50, "perKm", 16,
+                "perMinute", 2, "minimumFare", 100, "reason", "IT hours"));
+        Map<String, Object> estimate = Map.of("pickupLat", 17.40, "pickupLng", 78.47, "dropLat", 17.43, "dropLng", 78.50);
+        try {
+            body.put("serviceStart", start);
+            body.put("serviceEnd", start);
+            putJson("/api/admin/localride/fares", admin, body).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_SERVICE_HOURS"));
+            body.put("serviceEnd", end);
+            putJson("/api/admin/localride/fares", admin, body).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.serviceStart").exists());
+            ResultActions est = postJson("/api/localride/estimate", c, estimate).andExpect(status().isOk());
+            assertEquals(List.of(false), read(est, "$.options[?(@.vehicleType=='CAB')].open"));
+            assertEquals(List.of(0), read(est, "$.options[?(@.vehicleType=='CAB')].availableDrivers"));
+            List<Boolean> bike = read(est, "$.options[?(@.vehicleType=='BIKE')].open");
+            assertTrue(bike.stream().allMatch(Boolean.TRUE::equals));
+            // guests see the same through the public estimate
+            ResultActions pub = postJson("/api/public/localride/estimate", null, estimate).andExpect(status().isOk());
+            assertEquals(List.of(false), read(pub, "$.options[?(@.vehicleType=='CAB')].open"));
+            postJson("/api/localride/rides", c, Map.of("vehicleType", "CAB", "pickupLat", 17.40, "pickupLng", 78.47, "dropLat", 17.43, "dropLng", 78.50))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("OUTSIDE_SERVICE_HOURS"));
+        } finally {
+            body.put("serviceStart", null);
+            body.put("serviceEnd", null);
+            body.put("allDay", true);
+            putJson("/api/admin/localride/fares", admin, body).andExpect(status().isOk());
+        }
+        ResultActions after = postJson("/api/localride/estimate", c, estimate).andExpect(status().isOk());
+        assertEquals(List.of(true), read(after, "$.options[?(@.vehicleType=='CAB')].open"));
+    }
 }

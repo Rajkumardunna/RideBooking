@@ -199,7 +199,7 @@ public class SearchService {
                              List<CancellationRule> cancellationPolicy, String operatorContact) {}
 
     public TripDetail detail(Long tripId) {
-        BusTrip t = trips.findById(tripId).orElseThrow(() -> ApiException.notFound("Trip"));
+        BusTrip t = trips.findById(tripId).filter(BusTrip::isPublished).orElseThrow(() -> ApiException.notFound("Trip"));
         LocalDate day = t.getDepartureAt().atZone(PricingService.IST).toLocalDate();
         TripCard card = cardsFor(t.getFromCityId(), t.getToCityId(), day).stream().filter(c -> c.tripId().equals(tripId)).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Trip"));

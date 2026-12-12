@@ -283,6 +283,23 @@ public class InventoryService {
         return route;
     }
 
+    public record PublishRequest(Boolean published, String reason) {}
+
+    /** Show or hide a trip in customer search. Hiding does not cancel it: seats already booked stay booked. */
+    @org.springframework.transaction.annotation.Transactional
+    public BusTrip setPublished(OperatorAccess.Ctx ctx, Long tripId, PublishRequest r) {
+        if (r == null || r.published() == null) throw ApiException.badRequest("VALIDATION_FAILED", "Say whether the trip is published");
+        BusTrip t = trips.findById(tripId).filter(x -> x.getOperatorId().equals(ctx.operatorId()))
+                .orElseThrow(() -> ApiException.notFound("Trip"));
+        if (BusTrip.CANCELLED.equals(t.getStatus())) throw ApiException.badRequest("TRIP_NOT_EDITABLE", "Cancelled trips cannot be published");
+        boolean old = t.isPublished();
+        t.setPublished(r.published());
+        trips.save(t);
+        audit.record(ctx.userId(), r.published() ? "BUS_TRIP_PUBLISHED" : "BUS_TRIP_UNPUBLISHED", "BUS_TRIP", tripId,
+                String.valueOf(old), String.valueOf(r.published()), r.reason());
+        return t;
+    }
+
     public record TripUpdateRequest(Instant departureAt, BigDecimal baseFare, String reason) {}
 
     /**

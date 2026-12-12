@@ -136,6 +136,12 @@ public class BusOperatorController {
         return inventory.updateTrip(ctx(OperatorAccess.MANAGE), tripId, r);
     }
 
+    /** Publish (customers can find and book it) or unpublish (hidden; existing bookings stay). */
+    @PostMapping("/trips/{tripId}/publish")
+    public BusTrip publishTrip(@PathVariable Long tripId, @RequestBody InventoryService.PublishRequest r) {
+        return inventory.setPublished(ctx(OperatorAccess.MANAGE), tripId, r);
+    }
+
     @PostMapping("/trips/bulk")
     public List<BusTrip> addTrips(@RequestBody InventoryService.BulkTripRequest r) { return inventory.createTrips(ctx(OperatorAccess.MANAGE), r); }
 

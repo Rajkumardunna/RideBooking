@@ -41,6 +41,7 @@ public class AppConfigController {
         m.put("developerCredit", DEVELOPER_CREDIT);
         m.put("environment", props.isTesting() ? "TESTING" : "PRODUCTION");
         m.put("minSupportedVersion", settings.getString("app.min_supported_version", "0.1.0"));
+        m.put("latestRelease", latestRelease());
         m.put("defaultLanguage", i18n.defaultLanguage());
         m.put("languages", i18n.enabledLanguages().stream()
                 .map((Language l) -> Map.of("code", l.getCode(), "name", l.getName(), "nativeName", l.getNativeName())).toList());
@@ -60,5 +61,24 @@ public class AppConfigController {
         String phone = settings.getString("support.phone", "");
         if (!phone.isBlank()) m.put("supportPhone", phone);
         return m;
+    }
+
+    /**
+     * The newest app release for the in-app update notice. The download link is given only when it is safe:
+     * https always, plain http only in the testing environment (local network). The app never installs by itself:
+     * it opens the link, and Android asks the user to confirm the install and checks the signing key.
+     */
+    Map<String, Object> latestRelease() {
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("version", settings.getString("app.latest_version", "0.1.0"));
+        r.put("build", settings.getInt("app.latest_build", 1));
+        r.put("channel", props.isTesting() ? "TESTING" : "PRODUCTION");
+        String notes = settings.getString("app.release_notes", "-");
+        if (!"-".equals(notes)) r.put("releaseNotes", notes);
+        String url = settings.getString("app.apk_url", "-");
+        if (url.startsWith("https://") || (props.isTesting() && url.startsWith("http://"))) r.put("apkUrl", url);
+        String sha = settings.getString("app.apk_sha256", "-");
+        if (sha.matches("[0-9a-fA-F]{64}")) r.put("sha256", sha.toLowerCase());
+        return r;
     }
 }

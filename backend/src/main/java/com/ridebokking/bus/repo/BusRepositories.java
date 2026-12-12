@@ -56,6 +56,7 @@ public final class BusRepositories {
         @Query("""
             select t from BusTrip t where t.fromCityId = :from and t.toCityId = :to
               and t.departureAt >= :start and t.departureAt < :end and t.status in ('SCHEDULED','DELAYED','BOARDING')
+              and t.published = true
             order by t.departureAt
             """)
         List<BusTrip> searchWindow(Long from, Long to, Instant start, Instant end);

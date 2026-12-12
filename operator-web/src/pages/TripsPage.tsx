@@ -10,6 +10,8 @@ import { Bus, RouteView, routeLabel, useCities } from './FleetPages';
 export interface Trip {
   id: number; routeId: number; busId: number; departureAt: string; arrivalAt: string; baseFare: number; status: string;
   delayMinutes: number; statusMessage?: string; currentLat?: number; currentLng?: number; locationUpdatedAt?: string; cancelReason?: string;
+  /** false = hidden from customers (draft or paused); older backends leave it out, which means published. */
+  published?: boolean;
 }
 interface PassengerRow {
   passengerId: number; bookingRef: string; seatNumber: string; name: string; age: number; gender: string; assistance?: string;
@@ -21,6 +23,9 @@ const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'
 const istDate = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 /** Bulk schedule checks: dates in order, at most 92 days, at least one weekday, fare > 0. */
+/** Trips are published unless the backend says otherwise. */
+export const isPublished = (t: { published?: boolean }) => t.published !== false;
+
 export function checkBulk(v: { fromDate: string; toDate: string; departureTime: string; days: string[]; baseFare: string }): string[] {
   const e: string[] = [];
   if (!v.fromDate || !v.toDate) e.push('Choose the first and last date');
@@ -81,7 +86,7 @@ export function TripsPage() {
             { key: 'route', header: 'Route', render: (t) => { const r = routeOf(t.routeId); return r ? routeLabel(r.route, cities) : '#' + t.routeId; } },
             { key: 'bus', header: 'Bus', render: (t) => <span className="mono">{busOf(t.busId)?.registrationNumber ?? '#' + t.busId}</span> },
             { key: 'fare', header: 'Base fare', render: (t) => money(t.baseFare) },
-            { key: 'status', header: 'Status', render: (t) => <><StatusBadge value={t.status} />{t.delayMinutes > 0 && <div className="small">+{t.delayMinutes} min</div>}</> },
+            { key: 'status', header: 'Status', render: (t) => <><StatusBadge value={t.status} />{t.status !== 'CANCELLED' && <div className="small">{isPublished(t) ? <span className="muted">Visible to customers</span> : <b>Hidden from customers</b>}</div>}{t.delayMinutes > 0 && <div className="small">+{t.delayMinutes} min</div>}</> },
             { key: 'loc', header: 'Location', render: (t) => t.locationUpdatedAt ? <span className="small">{dateTime(t.locationUpdatedAt)}</span> : <span className="muted small">—</span> },
             { key: 'act', header: '', render: (t) => t.status === 'CANCELLED' ? <span className="small muted">{t.cancelReason}</span> : (
               <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
@@ -101,6 +106,13 @@ export function TripsPage() {
                   initial={{ baseFare: String(t.baseFare) }}
                   onSubmit={(p) => api.put(`/api/operator/trips/${t.id}`, p)}
                   onDone={reload} />}
+                {canManage && (isPublished(t)
+                  ? <ActionButton label="Unpublish" title="Hide this trip from customers"
+                      description="Customers will no longer find or book this trip. Seats already booked stay booked. You can publish it again at any time."
+                      run={(reason) => api.post(`/api/operator/trips/${t.id}/publish`, { published: false, reason })} onDone={reload} />
+                  : <ActionButton label="Publish" title="Show this trip to customers"
+                      description="Customers on the website and the app can find and book this trip again."
+                      run={(reason) => api.post(`/api/operator/trips/${t.id}/publish`, { published: true, reason })} onDone={reload} />)}
                 {canManage && <ActionButton label="Cancel trip" danger title="Cancel this trip"
                   description="All confirmed passengers get a 100% refund and are told at once. This cannot be undone."
                   run={(reason) => api.post(`/api/operator/trips/${t.id}/cancel`, { reason })} onDone={reload} />}

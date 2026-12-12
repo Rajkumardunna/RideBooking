@@ -2,6 +2,8 @@
 /// missing optional fields become null.
 library;
 
+import 'app_update.dart';
+
 double toDouble(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 int toInt(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 String? str(Object? v) => v?.toString();
@@ -66,6 +68,8 @@ class AppConfig {
     required this.sandboxPayments,
     required this.developerCredit,
     required this.languages,
+    this.minSupportedVersion = '0.1.0',
+    this.latestRelease,
   });
 
   final bool introEnabled;
@@ -76,6 +80,10 @@ class AppConfig {
   final bool sandboxPayments;
   final String developerCredit;
   final List<String> languages;
+  final String minSupportedVersion;
+
+  /// Newest app release published by the Super Admin (null when the backend does not say).
+  final ReleaseInfo? latestRelease;
 
   factory AppConfig.fallback() => AppConfig(
         introEnabled: true,
@@ -111,6 +119,7 @@ class AppConfig {
     final em = pick(['emergencyNumber']) ?? pick(['safety', 'emergencyNumber']) ?? pick(['support', 'emergencyNumber']);
     final sp = pick(['supportPhone']) ?? pick(['support', 'phone']);
     final dc = pick(['developerCredit']);
+    final minV = pick(['minSupportedVersion']);
     List<String> langCodes() {
       final raw = langs is Map ? (langs['enabled'] ?? langs['list']) : langs;
       if (raw is List) {
@@ -128,6 +137,8 @@ class AppConfig {
       sandboxPayments: sb is bool ? sb : fb.sandboxPayments,
       developerCredit: dc is String ? dc : fb.developerCredit,
       languages: langCodes(),
+      minSupportedVersion: minV is String && minV.isNotEmpty ? minV : fb.minSupportedVersion,
+      latestRelease: ReleaseInfo.fromJson(pick(['latestRelease'])),
     );
   }
 }

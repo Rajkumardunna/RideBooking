@@ -58,6 +58,7 @@ public class SettingsService {
         if (reason == null || reason.isBlank()) throw ApiException.badRequest("REASON_REQUIRED", "Please give a reason for this change");
         SystemSetting s = repo.findById(key).orElseThrow(() -> ApiException.notFound("Setting " + key));
         validateType(s.getValueType(), value);
+        validateKnown(key, value.trim());
         String old = s.getValue();
         s.setValue(value.trim());
         s.setUpdatedBy(actorId);
@@ -80,6 +81,22 @@ public class SettingsService {
     }
 
     public void clearCache() { cache.clear(); }
+
+    /** Extra checks for settings that apps act on (update notice). "-" always means "not set". */
+    static void validateKnown(String key, String v) {
+        switch (key) {
+            case "app.latest_version", "app.min_supported_version" -> {
+                if (!v.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")) throw ApiException.badRequest("INVALID_VERSION", "Use a version like 0.2.0");
+            }
+            case "app.apk_url" -> {
+                if (!v.equals("-") && !v.matches("https?://[^\\s]+")) throw ApiException.badRequest("INVALID_URL", "Use a full link starting with https://");
+            }
+            case "app.apk_sha256" -> {
+                if (!v.equals("-") && !v.matches("[0-9a-fA-F]{64}")) throw ApiException.badRequest("INVALID_CHECKSUM", "A SHA-256 checksum has 64 letters and digits");
+            }
+            default -> { }
+        }
+    }
 
     private static void validateType(String type, String value) {
         if (value == null) throw ApiException.badRequest("VALUE_REQUIRED", "Value is required");

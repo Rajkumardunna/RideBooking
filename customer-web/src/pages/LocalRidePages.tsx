@@ -10,7 +10,16 @@ import { LatLng, Marker, TileMap } from '../ui/TileMap';
 import { Row } from './BusPages';
 
 interface Fare { total: number; [k: string]: unknown }
-interface Option { vehicleType: string; fare: Fare; pickupEtaMinutes?: number; availableDrivers: number }
+interface Option { vehicleType: string; fare: Fare; pickupEtaMinutes?: number; availableDrivers: number; open?: boolean; serviceHours?: string }
+
+/** Older backends leave "open" out: treat that as open. */
+export const isOpen = (o: Pick<Option, 'open'>) => o.open !== false;
+
+/** Line under a vehicle: closed hours first, then drivers nearby. */
+export function optionNote(o: Option): string {
+  if (!isOpen(o)) return o.serviceHours ? `Not running now · ${o.serviceHours.replace('-', ' to ')}` : 'Not running now';
+  return o.availableDrivers ? `${o.availableDrivers} nearby · ${o.pickupEtaMinutes ?? '–'} min away` : 'No drivers nearby now';
+}
 interface Estimate { cityId: number; cityName: string; distanceKm: number; tripMinutes: number; options: Option[] }
 
 const VEH: Record<string, { name: string; icon: string }> = { BIKE: { name: 'Bike', icon: 'bike' }, AUTO: { name: 'Auto', icon: 'auto' }, CAB: { name: 'Cab', icon: 'car' } };
@@ -58,7 +67,8 @@ export function LocalRidePage() {
     try {
       const e = user ? await api.post<Estimate>('/api/localride/estimate', body) : await api.pub<Estimate>('POST', '/api/public/localride/estimate', body);
       setEst(e);
-      if (!e.options.some((o) => o.vehicleType === type) && e.options[0]) setType(e.options[0].vehicleType);
+      const usable = e.options.filter(isOpen);
+      if (!usable.some((o) => o.vehicleType === type) && usable[0]) setType(usable[0].vehicleType);
     } catch (e) {
       setErr(errorText(e));
     } finally {
@@ -119,10 +129,10 @@ export function LocalRidePage() {
               <p className="muted small">{est.cityName} · {Number(est.distanceKm).toFixed(1)} km · about {duration(est.tripMinutes)}</p>
               <div className="veh-list" role="radiogroup" aria-label="Vehicle">
                 {est.options.map((o) => (
-                  <button key={o.vehicleType} role="radio" aria-checked={type === o.vehicleType} className={'veh' + (type === o.vehicleType ? ' on' : '')} onClick={() => setType(o.vehicleType)}>
+                  <button key={o.vehicleType} role="radio" aria-checked={type === o.vehicleType} disabled={!isOpen(o)} className={'veh' + (type === o.vehicleType ? ' on' : '')} onClick={() => setType(o.vehicleType)}>
                     <Icon name={VEH[o.vehicleType]?.icon ?? 'car'} size={24} />
                     <span className="veh-name">{VEH[o.vehicleType]?.name ?? label(o.vehicleType)}
-                      <small className="muted">{o.availableDrivers ? `${o.availableDrivers} nearby · ${o.pickupEtaMinutes ?? '–'} min away` : 'No drivers nearby now'}</small></span>
+                      <small className="muted">{optionNote(o)}</small></span>
                     <b>{money(o.fare.total)}</b>
                   </button>
                 ))}
@@ -131,7 +141,7 @@ export function LocalRidePage() {
                 <button role="radio" aria-checked={pay === 'CASH'} className={'seg-btn' + (pay === 'CASH' ? ' on' : '')} onClick={() => setPay('CASH')}>Cash</button>
                 <button role="radio" aria-checked={pay === 'UPI'} className={'seg-btn' + (pay === 'UPI' ? ' on' : '')} onClick={() => setPay('UPI')}>Pay online</button>
               </div>
-              <button className="btn btn-primary btn-lg block mt" disabled={busy} onClick={book}>
+              <button className="btn btn-primary btn-lg block mt" disabled={busy || !est.options.some((o) => o.vehicleType === type && isOpen(o))} onClick={book}>
                 {busy ? 'Booking…' : user ? `Book ${VEH[type]?.name ?? type}` : 'Sign in to book'}</button>
               {!user && <p className="muted small">Your pickup and drop stay saved while you sign in.</p>}
             </>

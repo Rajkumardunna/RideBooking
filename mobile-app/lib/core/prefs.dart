@@ -36,6 +36,10 @@ class Prefs {
   bool get driverMode => _p.getBool('driverMode') ?? false;
   Future<void> setDriverMode(bool v) => _p.setBool('driverMode', v);
 
+  /// Build number whose optional update notice the user chose to see later (asked again for a newer build).
+  int get updateDismissedBuild => _p.getInt('updateDismissedBuild') ?? 0;
+  Future<void> setUpdateDismissedBuild(int v) => _p.setInt('updateDismissedBuild', v);
+
   String get deviceId {
     var id = _p.getString('deviceId');
     if (id == null) {

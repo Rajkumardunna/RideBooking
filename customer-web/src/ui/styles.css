@@ -367,3 +367,4 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .seg-btn { font-size: 13.5px; gap: 5px; }
 }
 @media (max-width: 420px) { .search-card .seg-btn svg { display: none; } }
+.veh:disabled { opacity: .55; cursor: not-allowed; }

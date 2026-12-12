@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { checkOffer, checkOverride } from '../pages/BusPages';
 import { checkDecision } from '../pages/DriverPages';
-import { checkPeakHours } from '../pages/RidePages';
+import { checkPeakHours, hoursText, serviceHours } from '../pages/RidePages';
 import { parseImport } from '../pages/SupportPages';
 import { ROUTES } from '../routes';
 import { ALL_NAV_ITEMS } from '../nav';
@@ -62,5 +62,18 @@ describe('insurance shows its BLOCKED state', () => {
     const api = new ApiClient({ base: 'http://x', storageKey: 't', storage, fetchFn });
     render(<ToastProvider><AuthProvider api={api}><InsurancePage /></AuthProvider></ToastProvider>);
     expect(await screen.findByText(/BLOCKED – insurance is not sold/)).toBeInTheDocument();
+  });
+});
+
+describe('LocalRide service hours', () => {
+  it('both empty means 24 hours; one alone or equal times are refused', () => {
+    expect(serviceHours('', '')).toEqual({ allDay: true });
+    expect(serviceHours(undefined, undefined)).toEqual({ allDay: true });
+    expect(serviceHours('06:00', '23:00')).toEqual({ serviceStart: '06:00', serviceEnd: '23:00' });
+    expect(serviceHours('22:00', '05:00')).toEqual({ serviceStart: '22:00', serviceEnd: '05:00' });
+    expect(() => serviceHours('06:00', '')).toThrow(/both/);
+    expect(() => serviceHours('06:00', '06:00')).toThrow(/different/);
+    expect(hoursText({})).toBe('24 hours');
+    expect(hoursText({ serviceStart: '06:00:00', serviceEnd: '23:00:00' })).toBe('06:00–23:00');
   });
 });
