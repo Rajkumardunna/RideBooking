@@ -54,6 +54,18 @@ The backend decides every permission. Hiding a button is never the only protecti
 | City Admin | admin portal `/city-admin` | drivers, vehicles, rides, LocalRide fares and service hours, routes, only for their assigned cities | other cities, system settings, payments settings |
 | Support Admin | admin portal `/support-admin` | support tickets, SOS alerts, chatbot answers, customer and booking look-ups, view payments, audit log | pricing, refunds, settlements, settings, approvals |
 
+### How each kind of account is created
+
+| Role | How the account is created | Who activates it |
+|---|---|---|
+| Customer | Sign up on the website (`/register`) or the app with mobile OTP. Sign-up never gives any other role, whatever is sent. | Active at once |
+| Driver | A signed-in customer taps **Drive with us** in the app, adds vehicle and documents | City or Super Admin approves the documents (admin portal → Drivers) |
+| Bus Operator | Customer account first, then operator portal → **Register my travels** | Super Admin approves (admin portal → Operators). The owner then adds boarding staff by mobile number |
+| Super / City / Support Admin | **No public sign-up.** Super Admin → Roles & Permissions → **Create staff account** (mobile, name, role, cities for City Admin, reason). An existing account can be given an admin role with **Edit roles** | Super Admin. Nobody else knows a password: the new person opens their portal, chooses **Forgot password?**, gets an OTP on their own phone and sets their password. The creation is in the audit log |
+
+City Admins see and act only on their assigned cities, including the people list (drivers and riders of their cities) and single
+person records. Only Super and Support Admin see platform-wide user numbers.
+
 Guests (no account) can browse and search everything. They are asked to sign in only when they book, and their chosen seats
 or pickup and drop are kept.
 
@@ -94,13 +106,19 @@ For phone access, allow Java and Node.js on **Private** networks when Windows Fi
 
 ## 6. Signing in
 
-* **Password**: mobile number and password on any app.
-* **OTP**: "OTP" on the login screen, then the 6-digit code. In testing the code is shown on screen and is `123456`; no SMS is sent.
+* **Password**: mobile number and password on any app. Every portal has Show/Hide on the password field.
+  After 5 wrong passwords in a row, password sign-in for that number pauses for 15 minutes (OTP sign-in and Forgot password still work).
+* **New passwords** (sign-up, reset, change): 8 to 72 characters with at least one letter and one number. Passwords are stored only as bcrypt hashes.
+* **OTP**: "OTP" on the app login screen or **Sign in with OTP** on any portal, then the 6-digit code (number keyboard). A code is valid
+  for 5 minutes and works once; a new code can be asked for after 30 seconds (the server enforces this too).
+  Only a testing server shows the code on screen (and accepts `123456` for test accounts); no SMS is sent. A production server never returns the code.
   The code boxes accept typing, pasting a copied code ("Paste code") and Android's SMS code suggestion.
-* **Forgot password**: OTP to the registered number, then a new password. **Change password**: Profile → Change password.
+* **Forgot password**: on every app and portal. OTP to the registered number, then a new password. **Change password**: Profile → Change password.
 * **Stay signed in**: the app keeps a refresh token in secure storage; the session ends after a long idle time or on Log out.
   Profile → Devices and sessions lists and signs out other devices.
+* **Log out** ends the session on the server at once: the old token stops working immediately (tested).
 * **After sign-in** each person lands on their own place: customers on Home, drivers on the driver dashboard, operators and admins on their portal.
+  An admin or operator who opens the Android app sees a "Your staff dashboard" card in Profile with their portal address.
 
 ## 7. Test accounts
 
@@ -234,12 +252,16 @@ Latest APK: see section 22 (path, version and SHA-256). Package `com.ridebokking
 
 | Suite | Command | Last result (12-Dec-2026) |
 |---|---|---|
-| Backend (real PostgreSQL, wipes only `ridebokking_it`) | `powershell -ExecutionPolicy Bypass -File scripts\backend-test-pg18.ps1` | 80 passed |
-| Admin portal | `cd admin-web; npm test` | 33 passed |
-| Operator portal | `cd operator-web; npm test` | 25 passed |
-| Customer website | `cd customer-web; npm test` | 18 passed |
+| Backend (real PostgreSQL, wipes only `ridebokking_it`) | `powershell -ExecutionPolicy Bypass -File scripts\backend-test-pg18.ps1` | 89 passed |
+| Admin portal | `cd admin-web; npm test` | 42 passed |
+| Operator portal | `cd operator-web; npm test` | 31 passed |
+| Customer website | `cd customer-web; npm test` | 19 passed |
 | Whole platform end to end (running backend) | `node tests/e2e/platform-e2e.mjs` | 94 passed |
 | Flutter analyze and tests, signed APK | GitHub Actions `testing-build` (Flutter cannot run on this PC because of Smart App Control) | see section 22 |
+
+`RoleLoginAndAccessIT` covers the six role sign-ins, staff account creation and first password, sign-up that tries to send admin
+roles, OTP resend wait and single use, the wrong-password pause, the password rule, City Admin limits, logout, and refused API calls
+for each wrong role.
 
 The end-to-end script uses the testing accounts, adds clearly named "E2E" records, cancels them and switches its test route off at the end. It never deletes anything.
 
@@ -278,9 +300,9 @@ The end-to-end script uses the testing accounts, adds clearly named "E2E" record
 
 ## 22. Latest testing APK
 
-* File: `builds\testing\ci-7ec4e61-run48963181070\RideBokking-Test-0.2.1.apk` (commit `7ec4e61`, 61,378,563 bytes)
-* Package `com.ridebokking.test`, version **0.2.1 (build 4)**
-* SHA-256 `a6355ca9508bec3236372fb571c4876eae0c3dac2aa23697532ee98cb830998d` (same as the cloud build's `SHA256.txt`)
+* File: `builds\testing\ci-7e43354-run48988369599\RideBokking-Test-APK\RideBokking-Test-0.2.2.apk` (commit `7e43354`, 61,395,503 bytes)
+* Package `com.ridebokking.test`, version **0.2.2 (build 5)**
+* SHA-256 `0f8ec8f816a7f16e0de65a4a1d4f1341a1bfb71fe0d4ceff8a8dda6c4c69bdcb` (same as the cloud build's `SHA256.txt`)
 * Signing certificate SHA-256 `FD:F1:43:12:F4:77:CD:7A:3C:FA:B8:39:AD:1D:04:5F:8E:7C:57:07:69:C7:7C:78:9F:99:D0:33:7A:8D:E3:4B` (the fixed testing key)
 * Cloud build: backend tests, the three web apps, `flutter analyze` (no issues) and 42 Flutter tests passed.
 * Checked on the Android 16 emulator: installed over 0.1.1 and 0.2.0 without uninstalling (first install time unchanged, still signed in,
