@@ -52,3 +52,28 @@ The Android testing APK must use the HTTPS API hostname in its Server address se
 ## Current status
 
 No cloud VM, DNS, domain, or public endpoint has been created. No database has been migrated to a hosted server. This document records the code-level findings and deployment requirements only.
+
+## Deployment files prepared on `dev_141226`
+
+- `docker-compose.dev.yml` — DEV stack for PostgreSQL, backend, three web apps, and Caddy.
+- `Dockerfile.web` and `nginx.conf` — reusable Vite static-web image and SPA routing.
+- `Caddyfile` — HTTPS host routing for the four DEV hostnames.
+- `.env.example` — names of the server-side settings required before deployment.
+
+From this directory on a Linux host with Docker Compose installed, copy `.env.example` to `.env`, replace every example hostname and secret, then validate with:
+
+```sh
+docker compose --env-file .env -f docker-compose.dev.yml config
+```
+
+Do not run `docker compose up` on a public server until the pre-deployment security checks below are complete. Do not commit the real `.env`.
+
+## Important deployment gates still open
+
+- A real VM, DNS records, and domain are still required. Ports 80 and 443 must reach the VM.
+- The current compose file selects the production Spring profile to avoid the testing profile's embedded database, test fixtures, and fixed test OTP. It does **not** make OTP delivery production-ready.
+- SMS/email/push providers are currently set to `NONE`; account registration or recovery flows that require those channels will not work until a provider is integrated and verified.
+- Review production startup validation and payment configuration before starting the stack. The sandbox payment simulator must never be exposed as a real payment flow.
+- Validate the backend image health check in a clean Docker build; the existing backend Dockerfile's health check uses `wget`, which must be present in its runtime image.
+- Backups must be copied off the VM and restore-tested. The named PostgreSQL volume is persistent but is not itself a backup.
+- The Flutter testing APK still needs its Server address changed to the final HTTPS API URL, then rebuilt and remotely smoke-tested.
