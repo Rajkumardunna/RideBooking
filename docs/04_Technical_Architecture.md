@@ -108,3 +108,12 @@ Redis is planned for caching settings, rate limits and live locations when more 
 backend server runs. In the Testing build everything runs in one server, so Redis is
 **switched off** (`RB_REDIS_ENABLED=false`) and in-memory/database versions are used.
 Redis is not installed on the development PC.
+
+## 8. Additions from the DEV cycles (14-Dec-2026)
+
+- **Payments**: `PaymentGateway` has two real implementations: the sandbox simulator (testing only) and `RazorpayPaymentGateway` (test keys only on DEV; live keys refused outside production). Order creation, signature-checked verify, signature-checked webhook (`/api/public/payments/razorpay/webhook`), idempotent status updates, duplicate-payment protection and refunds. Bus bookings and driver subscriptions use the same path.
+- **Storage**: `DocumentStorage` on top of `ObjectStore`: `LocalObjectStore` (disk, lost on Render redeploy) or `S3ObjectStore` (any S3-compatible private bucket, such as Cloudflare R2 or AWS S3, signed with SigV4). Files are type-checked by content, size-limited and served only through the API.
+- **Realtime**: `RealtimePublisher` publishes SOS, ride and bus trip events over STOMP (for example `/topic/admin/sos`); the admin SOS page checks for new alerts every 15 seconds.
+- **Push**: `FcmPushSender` (FCM HTTP v1) when `RB_PUSH_PROVIDER=FCM`; tokens kept per login session, cleared on logout or when FCM says they are dead.
+- **OTP**: `OtpPolicy` modes TEST, SMS, LOG, DISABLED; production refuses TEST and LOG at start-up.
+- **Branding**: `BrandingConfig` reads BRANDING and SPLASH settings and publishes them in `/api/public/app-config`; the app caches them and renders the Journey Begins splash.

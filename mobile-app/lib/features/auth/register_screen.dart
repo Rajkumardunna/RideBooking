@@ -27,7 +27,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _gender;
   bool _sent = false;
   bool _busy = false;
-  String? _testOtp;
+  Map<dynamic, dynamic>? _otpInfo;
 
   Future<void> _send() async {
     if (!Fmt.validPhone(_phone.text)) {
@@ -39,7 +39,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final r = await context.read<AppState>().api.post('/api/auth/otp/send', {'phone': _phone.text.trim(), 'purpose': 'REGISTER'}, null, false);
       setState(() {
         _sent = true;
-        _testOtp = (r as Map)['testOtp'] as String?;
+        _otpInfo = r as Map;
       });
     } catch (e) {
       if (mounted) showError(context, e);
@@ -107,7 +107,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           if (!_sent)
             FilledButton(onPressed: _busy ? null : _send, child: Text(context.tr('send_otp')))
           else ...[
-            if (_testOtp != null) TestOtpHint(code: _testOtp!),
+            if (_otpInfo != null) OtpDeliveryNotice(info: _otpInfo!),
             TextFormField(
               controller: _otp,
               keyboardType: TextInputType.number,

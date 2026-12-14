@@ -61,12 +61,14 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
     private final SettingsService settings;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final com.ridebokking.realtime.RealtimePublisher realtime;
 
     public LocalRideService(LocalRideRepository rides, RideOfferRepository offers, RideLocationPointRepository points,
                             FareConfigRepository fares, ServiceAreaRepository areas, CityRepository cities,
                             DriverProfileRepository profiles, VehicleRepository vehicles, DriverService drivers, UserRepository users,
                             MatchingService matching, PaymentService payments, EarningsService earnings, SettingsService settings,
-                            NotificationService notifications, AuditService audit) {
+                            NotificationService notifications, AuditService audit, com.ridebokking.realtime.RealtimePublisher realtime) {
+        this.realtime = realtime;
         this.rides = rides;
         this.offers = offers;
         this.points = points;
@@ -179,6 +181,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         ride.setPaymentMethod(method);
         ride.setStatus(LocalRide.SEARCHING);
         rides.save(ride);
+        live(ride);
         matching.dispatch(ride, Instant.now());
         return ride;
     }
@@ -206,10 +209,12 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
             if (forCustomer) {
                 User d = users.findById(r.getDriverUserId()).orElse(null);
                 if (d != null) person.put("name", d.getFullName());
+                person.put("userId", r.getDriverUserId()); // for Report / Block
                 if (p != null) person.put("rating", p.getRatingAvg());
             } else {
                 User c = users.findById(r.getCustomerUserId()).orElse(null);
                 if (c != null) person.put("name", c.getFullName());
+                person.put("userId", r.getCustomerUserId()); // for Report / Block
             }
             boolean live = Set.of(LocalRide.ACCEPTED, LocalRide.ARRIVED, LocalRide.STARTED).contains(r.getStatus());
             if (p != null && live && p.getCurrentLat() != null) {
@@ -252,6 +257,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setFeeDriverUserId(fee.signum() > 0 ? r.getDriverUserId() : null);
         r.setFeeSettled(fee.signum() == 0);
         rides.save(r);
+        live(r);
         if (r.getDriverUserId() != null) {
             notifications.notify(r.getDriverUserId(), "RIDE_UPDATE", AuthService.params("message", "The customer cancelled ride " + r.getRideRef() + "."), "Ride", "{message}");
         }
@@ -307,6 +313,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setAcceptedAt(Instant.now());
         r.setRideOtp(Refs.digits(4));
         rides.save(r);
+        live(r);
         notifications.notify(r.getCustomerUserId(), "RIDE_UPDATE", AuthService.params("message",
                 "A driver accepted ride " + r.getRideRef() + " and is on the way."), "Ride", "{message}");
         return r;
@@ -335,7 +342,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setStatus(LocalRide.ARRIVED);
         r.setArrivedAt(Instant.now());
         notifications.notify(r.getCustomerUserId(), "RIDE_UPDATE", AuthService.params("message", "Your driver has arrived. Share the ride OTP to start."), "Ride", "{message}");
-        return rides.save(r);
+        return live(rides.save(r));
     }
 
     @Transactional
@@ -350,6 +357,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setStatus(LocalRide.STARTED);
         r.setStartedAt(now);
         rides.save(r);
+        live(r);
         DriverProfile p = profiles.findById(driverId).orElseThrow();
         addPoint(r.getId(), p.getCurrentLat() != null ? p.getCurrentLat() : r.getPickupLat(), p.getCurrentLng() != null ? p.getCurrentLng() : r.getPickupLng(), now);
         return r;
@@ -397,6 +405,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setStatus(LocalRide.COMPLETED);
         r.setCompletedAt(now);
         rides.save(r);
+        live(r);
         notifications.notify(r.getCustomerUserId(), "RIDE_UPDATE", AuthService.params("message",
                 "Ride " + r.getRideRef() + " completed. Fare: Rs " + r.getFinalFare() + "."), "Ride completed", "{message}");
         return r;
@@ -435,6 +444,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setRideOtp(null);
         r.setStatus(LocalRide.SEARCHING);
         rides.save(r);
+        live(r);
         notifications.notify(r.getCustomerUserId(), "RIDE_UPDATE", AuthService.params("message",
                 "Your driver cancelled. We are finding another driver for ride " + r.getRideRef() + "."), "Ride", "{message}");
         matching.dispatch(r, Instant.now());
@@ -454,6 +464,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setCancelledBy("ADMIN");
         r.setCancelReason(reason);
         rides.save(r);
+        live(r);
         audit.record(adminId, "RIDE_ADMIN_CANCELLED", "LOCAL_RIDE", rideId, old, r.getStatus(), reason);
         notifications.notify(r.getCustomerUserId(), "RIDE_UPDATE", AuthService.params("message", "Ride " + r.getRideRef() + " was cancelled by support: " + reason), "Ride", "{message}");
         if (r.getDriverUserId() != null) notifications.notify(r.getDriverUserId(), "RIDE_UPDATE", AuthService.params("message", "Ride " + r.getRideRef() + " was cancelled by support."), "Ride", "{message}");
@@ -483,6 +494,21 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         }
     }
 
+    /**
+     * Live status to the customer and the driver (/user/queue/ride). Only ids and status: apps reload the details
+     * through the REST API, which checks who may see what. Never throws.
+     */
+    private LocalRide live(LocalRide r) {
+        Map<String, Object> event = new java.util.LinkedHashMap<>();
+        event.put("type", "LOCAL_RIDE");
+        event.put("rideId", r.getId());
+        event.put("rideRef", r.getRideRef());
+        event.put("status", r.getStatus());
+        realtime.publishToUser(r.getCustomerUserId(), "ride", event);
+        if (r.getDriverUserId() != null) realtime.publishToUser(r.getDriverUserId(), "ride", event);
+        return r;
+    }
+
     @Override public String purpose() { return PURPOSE; }
 
     @Override
@@ -494,6 +520,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setPaymentId(payment.getId());
         r.setPaymentMethod(payment.getMethod());
         rides.save(r);
+        live(r);
         boolean cash = "CASH".equals(payment.getMethod());
         String mode = cash ? "CASH" : "ONLINE";
         BigDecimal driverShare = r.getFinalFare().subtract(r.getPreviousDues());

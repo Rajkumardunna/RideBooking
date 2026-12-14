@@ -18,4 +18,16 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
 
     @Query("select s.pushToken from UserSession s where s.userId = :userId and s.revokedAt is null and s.pushToken is not null")
     List<String> activePushTokens(Long userId);
+
+    /** Firebase said the token is no longer valid (app removed or token replaced): forget it. */
+    @Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("update UserSession s set s.pushToken = null where s.pushToken = :token")
+    void clearPushToken(String token);
+
+    /** The phone registered this token on a new login: remove it from older sessions (no duplicate pushes). */
+    @Modifying
+    @org.springframework.transaction.annotation.Transactional
+    @Query("update UserSession s set s.pushToken = null where s.pushToken = :token and s.id <> :keep")
+    void clearPushTokenOnOtherSessions(String token, UUID keep);
 }

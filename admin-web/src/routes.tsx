@@ -9,6 +9,7 @@ import { PaymentsPage } from './pages/PaymentPages';
 import { BookingsPage, PricingPage } from './pages/RidePages';
 import { ChatbotPage, LanguagesPage, SosPage, SupportPage } from './pages/SupportPages';
 import { AuditPage, SettingsPage } from './pages/SystemPages';
+import { AuthPolicyPage, DevCodesPage } from './pages/AuthPages';
 import { CustomersPage, RolesPage } from './pages/UsersPages';
 
 /** Page component per menu path (all 25 sections are connected to real server APIs). */
@@ -38,4 +39,6 @@ export const ROUTES: Record<string, React.ComponentType> = {
   '/roles': RolesPage,
   '/audit': AuditPage,
   '/settings': SettingsPage,
+  '/auth-policy': AuthPolicyPage,
+  '/dev-codes': DevCodesPage,
 };

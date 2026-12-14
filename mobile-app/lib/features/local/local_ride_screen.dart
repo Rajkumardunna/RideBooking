@@ -663,6 +663,11 @@ class _LocalRideTrackScreenState extends State<LocalRideTrackScreen> {
                   onPressed: () => shareTrip(context, 'LOCAL', widget.rideId),
                   icon: const Icon(Icons.share_location),
                   label: Text(context.tr('share_trip'))),
+            if (person?['userId'] != null && st != 'SEARCHING')
+              TextButton.icon(
+                  onPressed: () => reportUser(context, userId: toInt(person!['userId']), rideType: 'LOCAL_RIDE', rideId: widget.rideId),
+                  icon: const Icon(Icons.report_gmailerrorred_rounded),
+                  label: Text(context.tr('report_block'))),
             if (st == 'COMPLETED') ...[
               if (r['paymentMethod'] != 'CASH' && r['paymentStatus'] != 'PAID')
                 FilledButton(onPressed: () => _pay(r), child: Text(context.tr('pay_now'))),

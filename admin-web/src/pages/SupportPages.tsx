@@ -1,3 +1,4 @@
+import React from 'react';
 import { useState } from 'react';
 import { query } from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
@@ -15,11 +16,36 @@ export function SosPage() {
   const [tab, setTab] = useState<'sos' | 'reports'>('sos');
   return (
     <>
-      <PageHeader title="SOS & Safety" subtitle="Open SOS alerts first. In testing, trusted-contact SMS is only written to the log (LOG_TEST) – real SMS is BLOCKED until an SMS provider is set up." />
+      <PageHeader title="SOS & Safety" subtitle="Open SOS alerts first. This page checks for new alerts every 15 seconds. Trusted-contact SMS marked TEST_ONLY was only written to the server log – real SMS needs an SMS provider." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'sos', label: 'SOS alerts' }, { id: 'reports', label: 'User reports' }]} />
       {tab === 'sos' ? <SosList /> : <Reports />}
     </>
   );
+}
+
+/** Polls the open SOS count every 15 s (the server also pushes live SOS events on /topic/admin/sos). */
+export function useNewSosWatch(onNew: () => void, everyMs = 15000) {
+  const { api } = useAuth();
+  const [fresh, setFresh] = useState(0);
+  const last = React.useRef<number | null>(null);
+  const cb = React.useRef(onNew);
+  cb.current = onNew;
+  React.useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      try {
+        const p = await api.get<{ totalElements: number }>('/api/admin/sos?status=OPEN&page=0');
+        if (!alive) return;
+        const n = p.totalElements ?? 0;
+        if (last.current != null && n > last.current) { setFresh(n - last.current); cb.current(); }
+        last.current = n;
+      } catch { /* keep the page working; the next check tries again */ }
+    };
+    check();
+    const id = window.setInterval(check, everyMs);
+    return () => { alive = false; window.clearInterval(id); };
+  }, [api, everyMs]);
+  return fresh;
 }
 
 function SosList() {
@@ -30,8 +56,10 @@ function SosList() {
   const detail = useAsync(async () => (open == null ? null : await api.get<{ incident: Sos; contactAlerts: ContactAlert[] }>(`/api/admin/sos/${open}`)), [open, tick]);
   const note: FormField[] = [{ name: 'note', label: 'Note', type: 'textarea' }];
   const inc = detail.data?.incident;
+  const fresh = useNewSosWatch(() => setTick((t) => t + 1));
   return (
     <div className="card">
+      {fresh > 0 && <div className="alert alert-bad" role="alert"><b>{fresh} new SOS alert{fresh > 1 ? 's' : ''}.</b> The list below was refreshed.</div>}
       <div className="card-head filters">
         <SelectField label="Status" value={status} onChange={setStatus} options={['', 'OPEN', 'ACKNOWLEDGED', 'RESOLVED', 'SAFE'].map((s) => ({ value: s, label: s || 'Any' }))} />
         <button className="btn btn-sm" onClick={() => setTick(tick + 1)}>Refresh</button>

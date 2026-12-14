@@ -368,3 +368,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
 }
 @media (max-width: 420px) { .search-card .seg-btn svg { display: none; } }
 .veh:disabled { opacity: .55; cursor: not-allowed; }
+
+.env-offline { background: #fecaca; color: #7f1d1d; }
+.notice { padding: 10px 0; background: none; border: 0; color: inherit; display: grid; gap: 2px; }
+.notice-unread { font-weight: 800; }

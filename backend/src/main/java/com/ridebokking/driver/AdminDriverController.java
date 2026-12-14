@@ -96,10 +96,9 @@ public class AdminDriverController {
     @GetMapping("/drivers/documents/pending")
     public Page<VerificationDocument> pendingDocs(@RequestParam(defaultValue = "0") int page) {
         var filter = scope.allowedCityIds();
-        Page<VerificationDocument> p = docs.findByStatusOrderByCreatedAtAsc("SUBMITTED", PageRequest.of(page, 50));
-        if (filter == null) return p;
-        return new org.springframework.data.domain.PageImpl<>(p.getContent().stream()
-                .filter(d -> profiles.findById(d.getUserId()).map(x -> filter.contains(x.getCityId())).orElse(false)).toList());
+        if (filter == null) return docs.findByStatusOrderByCreatedAtAsc("SUBMITTED", PageRequest.of(page, 50));
+        if (filter.isEmpty()) return Page.empty(PageRequest.of(page, 50));
+        return docs.findByStatusInCities("SUBMITTED", filter, PageRequest.of(page, 50));
     }
 
     @PostMapping("/drivers/{userId}/suspend")

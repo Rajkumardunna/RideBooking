@@ -30,7 +30,8 @@ Future<void> shareTrip(BuildContext context, String rideType, int rideId) async 
       if (name.isNotEmpty) 'contactName': name,
       if (phone != null && phone.isNotEmpty) 'contactPhone': phone,
     }) as Map<String, dynamic>;
-    final link = '${s.prefs.serverUrl}/api/public/share/${r['token']}';
+    // The server returns the customer website's share page when it knows that address; older servers do not.
+    final link = str(r['shareUrl']) ?? '${s.prefs.serverUrl}/api/public/share/${r['token']}';
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
@@ -98,6 +99,64 @@ Future<void> rateRide(BuildContext context, String rideType, int rideId, {int? t
       if (c.text.trim().isNotEmpty) 'comment': c.text.trim(),
     });
     if (context.mounted) showInfo(context, context.tr('thanks_rating'));
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+  }
+}
+
+/// Reasons accepted by POST /api/safety/reports.
+const reportReasons = ['UNSAFE_DRIVING', 'HARASSMENT', 'FRAUD', 'RUDE_BEHAVIOUR', 'NO_SHOW', 'OTHER'];
+
+/// Report the other person of a ride to the safety team and, optionally, block them
+/// (a blocked person is never matched with you again). rideType is LOCAL_RIDE, FRIENDLY_RIDE or BUS.
+Future<void> reportUser(BuildContext context, {required int userId, required String rideType, required int rideId}) async {
+  var reason = reportReasons.first;
+  var block = true;
+  final c = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: Text(ctx.tr('report_block')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              initialValue: reason,
+              decoration: InputDecoration(labelText: ctx.tr('report_reason')),
+              items: [for (final r in reportReasons) DropdownMenuItem(value: r, child: Text(ctx.tr('report_reason_$r')))],
+              onChanged: (v) => set(() => reason = v ?? reason),
+            ),
+            TextField(controller: c, maxLength: 2000, maxLines: 3, decoration: InputDecoration(hintText: ctx.tr('report_details_optional'))),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: block,
+              onChanged: (v) => set(() => block = v ?? false),
+              title: Text(ctx.tr('report_also_block')),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel'))),
+          FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.tr('submit'))),
+        ],
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final api = context.read<AppState>().api;
+  try {
+    await api.post('/api/safety/reports', {
+      'reportedUserId': userId,
+      'rideType': rideType,
+      'rideId': rideId,
+      'reason': reason,
+      if (c.text.trim().isNotEmpty) 'details': c.text.trim(),
+    });
+    if (block) await api.post('/api/safety/blocks', {'userId': userId, 'reason': reason});
+    if (context.mounted) showInfo(context, context.tr(block ? 'report_sent_blocked' : 'report_sent'));
   } catch (e) {
     if (context.mounted) showError(context, e);
   }

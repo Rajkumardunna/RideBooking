@@ -1,3 +1,4 @@
+import { EnvBadge } from './ui/EnvBadge';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth, useTheme } from './lib/auth';
@@ -11,7 +12,7 @@ const MAIN = [
 ];
 
 export function Layout() {
-  const { user, config } = useAuth();
+  const { api, user, config } = useAuth();
   const { mode, setMode } = useTheme();
   const loc = useLocation();
   const [menu, setMenu] = useState(false);
@@ -33,7 +34,7 @@ export function Layout() {
             ))}
           </nav>
           <div className="head-actions">
-            {config.environment === 'TESTING' && <span className="env-badge" title="Testing environment: sandbox payments and test data">TESTING</span>}
+            <EnvBadge api={api} />
             <button className="btn btn-ghost icon-btn" aria-label={dark ? 'Use light theme' : 'Use dark theme'}
               onClick={() => setMode(dark ? 'LIGHT' : 'DARK')}>
               <Icon name={dark ? 'sun' : 'moon'} />
@@ -41,6 +42,7 @@ export function Layout() {
             {user ? (
               <>
                 <NavLink to="/trips" className="btn btn-ghost hide-sm">My trips</NavLink>
+                <NavLink to="/notifications" className="btn btn-ghost" aria-label="Notifications"><Icon name="bell" /></NavLink>
                 <NavLink to="/account" className="avatar-btn" aria-label="Account">
                   <span className="avatar">{(first ?? '?').charAt(0).toUpperCase()}</span><span className="hide-sm">{first}</span>
                 </NavLink>
@@ -57,7 +59,7 @@ export function Layout() {
         {menu && (
           <nav className="mobile-menu container" aria-label="Menu">
             {MAIN.map((m) => <Link key={m.to} to={m.to}><Icon name={m.icon} />{m.label}</Link>)}
-            {user ? <><Link to="/trips"><Icon name="ticket" />My trips</Link><Link to="/support"><Icon name="chat" />Help & support</Link></>
+            {user ? <><Link to="/trips"><Icon name="ticket" />My trips</Link><Link to="/support"><Icon name="chat" />Help & support</Link><Link to="/safety"><Icon name="shield" />Safety & SOS</Link></>
               : <Link to="/register"><Icon name="user" />Create account</Link>}
           </nav>
         )}
@@ -73,7 +75,7 @@ export function Layout() {
           </div>
           <div className="foot-links">
             <Link to="/bus/search">BookTheBus</Link><Link to="/carpool">FriendlyRide</Link><Link to="/ride">LocalRide</Link>
-            {user && <Link to="/support">Help & support</Link>}
+            {user && <><Link to="/support">Help & support</Link><Link to="/safety">Safety & SOS</Link></>}
           </div>
           <div className="muted small">
             In an emergency call {config.emergencyNumber ?? '112'}.<br />@rajkumardunna

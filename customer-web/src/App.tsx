@@ -8,8 +8,10 @@ import { BusResultsPage, BusTripPage } from './pages/BusPages';
 import { CarpoolPage } from './pages/CarpoolPage';
 import { LocalRidePage, LocalRideTrackPage } from './pages/LocalRidePages';
 import { BusBookingPage, TripsPage } from './pages/TripsPages';
-import { AccountPage, SupportPage } from './pages/AccountPages';
+import { AccountPage, SupportPage, VerifyEmailPage } from './pages/AccountPages';
 import { ForgotPage, LoginPage, RegisterPage } from './pages/AuthPages';
+import { SafetyPage } from './pages/SafetyPages';
+import { NotificationsPage, SharedTripPage } from './pages/MorePages';
 
 /** Pages that need a signed-in customer. Guests are sent to sign in and come back here afterwards. */
 export function Protected({ children }: { children: JSX.Element }) {
@@ -33,9 +35,13 @@ export function AppRoutes() {
         <Route path="/trips/local/:id" element={<Protected><LocalRideTrackPage /></Protected>} />
         <Route path="/account" element={<Protected><AccountPage /></Protected>} />
         <Route path="/support" element={<Protected><SupportPage /></Protected>} />
+        <Route path="/safety" element={<Protected><SafetyPage /></Protected>} />
+        <Route path="/notifications" element={<Protected><NotificationsPage /></Protected>} />
+        <Route path="/share/:token" element={<SharedTripPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot" element={<ForgotPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="*" element={<div className="container state"><div className="state-title">Page not found</div><a href="/">Go home</a></div>} />
       </Route>
     </Routes>

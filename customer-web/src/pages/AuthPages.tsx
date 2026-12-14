@@ -1,3 +1,4 @@
+import { otpNotice } from '../lib/api';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -73,14 +74,14 @@ function OtpStep({ phone, purpose, onCode, busy, onChangeNumber }: { phone: stri
   const [err, setErr] = useState<string | null>(null);
   const send = async () => {
     setErr(null);
-    try { const r = await api.sendOtp(phone, purpose); setHint(r?.testOtp ?? null); setLeft(30); } catch (e) { setErr(errorText(e)); }
+    try { const r = await api.sendOtp(phone, purpose); setHint(otpNotice(r, phone)); setLeft(30); } catch (e) { setErr(errorText(e)); }
   };
   useEffect(() => { send(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (left <= 0) return; const t = window.setTimeout(() => setLeft(left - 1), 1000); return () => window.clearTimeout(t); }, [left]);
   return (
     <div className="stack">
       <p>We sent a 6-digit code to <b>+91 {phone}</b>. <button type="button" className="link-btn" onClick={onChangeNumber}>Change number</button></p>
-      {hint && <div className="alert alert-warn small">Testing environment — your code is <b className="mono">{hint}</b></div>}
+      {hint && <div className="alert alert-warn small" role="status">{hint}</div>}
       <div className="field"><label htmlFor="otp">Code</label>
         <input id="otp" className="input otp-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
           onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setCode(v); if (v.length === 6) onCode(v); }} /></div>
@@ -171,7 +172,7 @@ export function RegisterPage() {
     if (!validPhone(phone)) return setErrors({ phone: 'Enter a valid 10-digit mobile number' });
     setBusy(true);
     setErrors({});
-    try { const r = await api.sendOtp(phone, 'REGISTER'); setHint(r?.testOtp ?? null); setStep(2); } catch (err) { setErrors({ form: errorText(err) }); } finally { setBusy(false); }
+    try { const r = await api.sendOtp(phone, 'REGISTER'); setHint(otpNotice(r, phone)); setStep(2); } catch (err) { setErrors({ form: errorText(err) }); } finally { setBusy(false); }
   };
 
   const create = async (e: FormEvent) => {
@@ -203,7 +204,7 @@ export function RegisterPage() {
       ) : (
         <form className="stack" onSubmit={create} noValidate>
           <p className="small">Code sent to <b>+91 {phone}</b>. <button type="button" className="link-btn" onClick={() => setStep(1)}>Change</button></p>
-          {hint && <div className="alert alert-warn small">Testing environment — your code is <b className="mono">{hint}</b></div>}
+          {hint && <div className="alert alert-warn small" role="status">{hint}</div>}
           <div className="field"><label htmlFor="r-otp">6-digit code</label><input id="r-otp" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={f.otp} aria-invalid={!!errors.otp} onChange={(e) => setF({ ...f, otp: e.target.value.replace(/\D/g, '') })} />{errors.otp && <div className="err">{errors.otp}</div>}</div>
           <div className="field"><label htmlFor="r-name">Full name</label><input id="r-name" className="input" autoComplete="name" value={f.name} aria-invalid={!!errors.name} onChange={(e) => setF({ ...f, name: e.target.value })} />{errors.name && <div className="err">{errors.name}</div>}</div>
           <div className="form-grid">
@@ -237,7 +238,7 @@ export function ForgotPage() {
     if (!validPhone(phone)) return setErr('Enter a valid 10-digit mobile number');
     setBusy(true);
     setErr(null);
-    try { const r = await api.sendOtp(phone, 'RESET_PASSWORD'); setHint(r?.testOtp ?? null); setSent(true); } catch (x) { setErr(errorText(x)); } finally { setBusy(false); }
+    try { const r = await api.sendOtp(phone, 'RESET_PASSWORD'); setHint(otpNotice(r, phone)); setSent(true); } catch (x) { setErr(errorText(x)); } finally { setBusy(false); }
   };
   const reset = async (e: FormEvent) => {
     e.preventDefault();
@@ -263,7 +264,7 @@ export function ForgotPage() {
         </form>
       ) : (
         <form className="stack" onSubmit={reset} noValidate>
-          {hint && <div className="alert alert-warn small">Testing environment — your code is <b className="mono">{hint}</b></div>}
+          {hint && <div className="alert alert-warn small" role="status">{hint}</div>}
           <div className="field"><label htmlFor="f-otp">6-digit code</label><input id="f-otp" className="input" inputMode="numeric" maxLength={6} value={f.otp} onChange={(e) => setF({ ...f, otp: e.target.value.replace(/\D/g, '') })} /></div>
           <PasswordField id="f-pw" label="New password" value={f.pw} onChange={(v) => setF({ ...f, pw: v })} autoComplete="new-password" />
           <PasswordField id="f-pw2" label="Confirm new password" value={f.again} onChange={(v) => setF({ ...f, again: v })} autoComplete="new-password" />

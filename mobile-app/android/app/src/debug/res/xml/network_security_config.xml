@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TESTING BUILD ONLY: plain HTTP is allowed so the app can reach a local test server
+     (for example http://10.0.2.2:8080 from the emulator). A Live build must use HTTPS only. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

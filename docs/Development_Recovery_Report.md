@@ -107,3 +107,10 @@ All files are saved on disk. No build, test, download or file copy of ours is ru
 
 **Next steps after restart:** enable virtualization if `wsl --status` asks for it → `wsl --install -d Ubuntu-24.04` →
 `bash /mnt/d/Claude_Projects/RideBokking/scripts/wsl/setup-ubuntu.sh` → `scripts/wsl/backend-test.sh` → `scripts/wsl/build-apk.sh`.
+
+## 8. Final completion round (14-Dec-2026, cloud machine, nothing committed)
+
+- Work continues on `dev_141226` from base commit `52f8df7`. All changes are in one cumulative patch (`cycle-0-7-cumulative.patch`) kept in the project files; the user commits after review.
+- Added: Journey Begins splash, central branding and splash settings (V9), push token lifecycle, extra OTP, Razorpay, storage and branding tests, documentation updates.
+- If a DEV-profile start fails with "Found more than one migration with version 7", the `backend/target` folder holds a stale copy of the old seed. Run `mvn clean package` (only the build output is deleted, never source).
+- Not done here and still needed: hosted DEV verification, a real APK build (no Android SDK on the cloud machine), physical-phone testing, Razorpay test keys, object storage, Firebase.

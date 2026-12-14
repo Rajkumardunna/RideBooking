@@ -78,7 +78,7 @@ public class DriverController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"document-" + d.getId() + "\"")
                 .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(new FileSystemResource(drivers.filePath(d)));
+                .body(new org.springframework.core.io.ByteArrayResource(drivers.fileBytes(d)));
     }
 
     @PostMapping("/submit")

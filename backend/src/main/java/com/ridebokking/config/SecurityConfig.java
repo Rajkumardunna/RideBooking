@@ -57,6 +57,8 @@ public class SecurityConfig {
                 }))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/info").permitAll()
+                // DEV OTP lookup: guarded by its own X-RB-Dev-Key check and answers 404 in production.
+                .requestMatchers(HttpMethod.GET, "/api/dev/otp", "/api/dev/email-token").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/api/admin/**").hasAnyRole("SUPER_ADMIN", "CITY_ADMIN", "SUPPORT_ADMIN")

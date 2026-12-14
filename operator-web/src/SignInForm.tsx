@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import type { UserView } from './lib/api';
+import { otpNotice } from './lib/api';
+import { EnvBadge } from './ui/EnvBadge';
 import { useAuth } from './lib/auth';
 import { Field, TextField, errorText } from './ui/components';
 
@@ -71,8 +73,8 @@ export function SignInForm({ heading, notice, onSignedIn, children }: { heading:
       const r = await api.sendOtp(phone, mode === 'reset' ? 'RESET_PASSWORD' : 'LOGIN');
       setCodeSent(true);
       setTestCode(r.testOtp ?? null);
-      setWait(RESEND_SECONDS);
-      setInfo(`We sent a 6-digit code to +91 ${phone}. It is valid for ${r.validMinutes} minutes.`);
+      setWait(r.resendAfterSeconds ?? RESEND_SECONDS);
+      setInfo(otpNotice(r, phone));
     });
   };
 
@@ -111,7 +113,7 @@ export function SignInForm({ heading, notice, onSignedIn, children }: { heading:
   return (
     <form className="card card-pad login-card stack" onSubmit={submit} noValidate aria-busy={busy}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h2>{title}</h2><span className="env-badge">TESTING</span>
+        <h2>{title}</h2><EnvBadge api={api} />
       </div>
       {notice && !errors.form && !info && <div className="alert alert-bad" role="alert">{notice}</div>}
       {errors.form && <div className="alert alert-bad" role="alert">{errors.form}</div>}

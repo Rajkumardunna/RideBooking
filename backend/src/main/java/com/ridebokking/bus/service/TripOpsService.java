@@ -31,10 +31,12 @@ public class TripOpsService {
     private final SettingsService settings;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final com.ridebokking.realtime.RealtimePublisher realtime;
 
     public TripOpsService(TripRepository trips, PassengerRepository passengers, BookingRepository bookings, BoardingScanRepository scans,
                           BusRepository buses, StopRepository stops, OperatorRepository operators, RatingRepository ratings,
-                          SettingsService settings, NotificationService notifications, AuditService audit) {
+                          SettingsService settings, NotificationService notifications, AuditService audit, com.ridebokking.realtime.RealtimePublisher realtime) {
+        this.realtime = realtime;
         this.trips = trips;
         this.passengers = passengers;
         this.bookings = bookings;
@@ -151,7 +153,11 @@ public class TripOpsService {
         t.setCurrentLat(lat);
         t.setCurrentLng(lng);
         t.setLocationUpdatedAt(Instant.now());
-        return trips.save(t);
+        BusTrip saved = trips.save(t);
+        // Live position for ticket holders' tracking screens (/topic/bus-trip/{id}/location).
+        realtime.publishToTopic("bus-trip/" + tripId + "/location",
+                Map.of("tripId", tripId, "lat", lat, "lng", lng, "at", saved.getLocationUpdatedAt().toString()));
+        return saved;
     }
 
     public record Tracking(Long tripId, String status, int delayMinutes, String statusMessage, Instant departureAt, Instant expectedArrival,

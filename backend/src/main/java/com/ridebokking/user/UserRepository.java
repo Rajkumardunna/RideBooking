@@ -13,6 +13,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByReferralCode(String code);
     boolean existsByPhone(String phone);
 
+    /** True when any user (any status) has the role. Used by the one-time Super Admin bootstrap. */
+    @Query("select count(u) > 0 from User u where :role member of u.roles")
+    boolean existsWithRole(@Param("role") Role role);
+
     @Query("""
         select u from User u
         where (:q is null or lower(u.fullName) like lower(concat('%', cast(:q as string), '%')) or u.phone like concat('%', cast(:q as string), '%'))
@@ -43,4 +47,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean isInCities(@Param("id") Long id, @Param("cities") java.util.List<Long> cities);
 
     long countByStatus(String status);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update User u set u.failedLoginCount = 0, u.loginLockedUntil = null where u.failedLoginCount <> 0 or u.loginLockedUntil is not null")
+    int clearLoginLocks();
 }

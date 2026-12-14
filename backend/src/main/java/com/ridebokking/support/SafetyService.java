@@ -29,6 +29,15 @@ public class SafetyService {
 
     public static final int MAX_TRUSTED_CONTACTS = 5;
     public static final Set<String> RIDE_TYPES = Set.of("BUS", "FRIENDLY_RIDE", "LOCAL_RIDE");
+
+    /** Ratings and trip sharing say LOCAL / FRIENDLY; safety records use the long names. Accept both. */
+    static String canonicalRideType(String rideType) {
+        if (rideType == null || rideType.isBlank()) return null;
+        String t = rideType.trim().toUpperCase();
+        String c = switch (t) { case "LOCAL" -> "LOCAL_RIDE"; case "FRIENDLY" -> "FRIENDLY_RIDE"; default -> t; };
+        if (!RIDE_TYPES.contains(c)) throw ApiException.badRequest("INVALID_RIDE_TYPE", "Unknown ride type");
+        return c;
+    }
     public static final Set<String> REPORT_REASONS = Set.of("UNSAFE_DRIVING", "RUDE_BEHAVIOUR", "HARASSMENT", "FRAUD", "NO_SHOW", "OTHER");
     public static final Set<String> REVIEW_STATUSES = Set.of("REVIEWED", "ACTION_TAKEN", "DISMISSED");
 
@@ -42,11 +51,13 @@ public class SafetyService {
     private final AuditService audit;
     private final SettingsService settings;
     private final ChannelSender smsSender;
+    private final com.ridebokking.realtime.RealtimePublisher realtime;
 
     public SafetyService(TrustedContactRepository contacts, SosIncidentRepository incidents, SosContactAlertRepository alerts,
                          UserBlockRepository blocks, UserReportRepository reports, UserRepository users,
                          NotificationService notifications, AuditService audit, SettingsService settings,
-                         List<ChannelSender> senders) {
+                         List<ChannelSender> senders, com.ridebokking.realtime.RealtimePublisher realtime) {
+        this.realtime = realtime;
         this.contacts = contacts;
         this.incidents = incidents;
         this.alerts = alerts;
@@ -90,7 +101,7 @@ public class SafetyService {
 
     @Transactional
     public SosResult raiseSos(Long userId, String rideType, Long rideId, BigDecimal lat, BigDecimal lng, String message) {
-        if (rideType != null && !RIDE_TYPES.contains(rideType)) throw ApiException.badRequest("INVALID_RIDE_TYPE", "Unknown ride type");
+        rideType = canonicalRideType(rideType);
         User user = users.findById(userId).orElseThrow(() -> ApiException.unauthorized("Please log in"));
         SosIncident s = new SosIncident();
         s.setIncidentRef(Refs.next("SOS", 8));
@@ -121,7 +132,8 @@ public class SafetyService {
                     target.setPhone(c.getPhone());
                     target.setFullName(c.getName());
                     smsSender.send(target, "SOS alert", text);
-                    a.setStatus("SENT");
+                    // Log-only test sender: nothing reached the contact, so do not report SENT (gap C7).
+                    a.setStatus(NotificationService.TEST_PROVIDER.equals(smsSender.providerName()) ? "TEST_ONLY" : "SENT");
                 } catch (RuntimeException e) {
                     a.setStatus("FAILED");
                     a.setFailureReason(e.getMessage());
@@ -132,6 +144,7 @@ public class SafetyService {
         notifications.notify(userId, "SOS_ALERT", Map.of("message", "SOS " + s.getIncidentRef()
                 + " recorded. Trusted contacts alerted. If you are in danger call " + emergencyNumber() + "."), "SOS alert", "SOS recorded");
         audit.record(userId, "SOS_RAISED", "SOS", s.getId(), null, s.getIncidentRef(), message);
+        publishSos("SOS_RAISED", s);
         return new SosResult(s, alerts.findByIncidentIdOrderByIdAsc(s.getId()), emergencyNumber(), "sos.notice");
     }
 
@@ -156,6 +169,7 @@ public class SafetyService {
             s.setResolvedAt(Instant.now());
             s.setResolutionNote("User marked safe");
             audit.record(userId, "SOS_MARKED_SAFE", "SOS", id, old, "RESOLVED", null);
+            publishSos("SOS_RESOLVED", s);
         }
         return incidents.save(s);
     }
@@ -168,6 +182,7 @@ public class SafetyService {
         s.setAcknowledgedBy(adminId);
         s.setAcknowledgedAt(Instant.now());
         audit.record(adminId, "SOS_ACKNOWLEDGED", "SOS", id, "OPEN", "ACKNOWLEDGED", note);
+        publishSos("SOS_ACKNOWLEDGED", s);
         notifications.notify(s.getUserId(), "SOS_ALERT", Map.of("message", "Support team has seen your SOS " + s.getIncidentRef()
                 + ". If you are in danger call " + emergencyNumber() + "."), "SOS alert", "Support has seen your SOS");
         return incidents.save(s);
@@ -184,7 +199,19 @@ public class SafetyService {
         s.setResolvedAt(Instant.now());
         s.setResolutionNote(note.trim());
         audit.record(adminId, "SOS_RESOLVED", "SOS", id, old, "RESOLVED", note);
+        publishSos("SOS_RESOLVED", s);
         return incidents.save(s);
+    }
+
+    /**
+     * Live signal to staff SOS screens (/topic/admin/sos, admins only; see WebSocketAuthorization). It carries no
+     * personal data: the screen reloads the list through the city-scoped REST API. The user also gets the update
+     * on their own queue (/user/queue/sos).
+     */
+    private void publishSos(String type, SosIncident s) {
+        Map<String, Object> event = Map.of("type", type, "incidentId", s.getId(), "status", s.getStatus(), "at", Instant.now().toString());
+        realtime.publishToTopic("admin/sos", event);
+        realtime.publishToUser(s.getUserId(), "sos", event);
     }
 
     public List<SosContactAlert> alertsFor(Long incidentId) { return alerts.findByIncidentIdOrderByIdAsc(incidentId); }
@@ -226,7 +253,7 @@ public class SafetyService {
     public UserReport report(Long reporter, Long reported, String rideType, Long rideId, String reason, String details) {
         if (reporter.equals(reported)) throw ApiException.badRequest("SELF_ACTION", "You cannot report yourself");
         users.findById(reported).orElseThrow(() -> ApiException.notFound("User"));
-        if (rideType != null && !RIDE_TYPES.contains(rideType)) throw ApiException.badRequest("INVALID_RIDE_TYPE", "Unknown ride type");
+        rideType = canonicalRideType(rideType);
         String r = reason == null ? "OTHER" : reason.toUpperCase();
         if (!REPORT_REASONS.contains(r)) throw ApiException.badRequest("INVALID_REASON", "Unknown reason");
         UserReport rep = new UserReport();

@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- TESTING BUILD ONLY: plain HTTP is allowed so the app can reach a local test server
-     (for example http://10.0.2.2:8080 from the emulator). A Live build must use HTTPS only. -->
+<!-- Release builds (DEV APK and Live): HTTPS only. Plain HTTP is allowed only to the emulator's view of the
+     developer PC (10.0.2.2) and the phone itself, for local testing with a release build.
+     Debug builds use src/debug/res/xml/network_security_config.xml (any local test server). -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
 </network-security-config>

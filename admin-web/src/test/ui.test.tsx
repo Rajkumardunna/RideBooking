@@ -19,8 +19,8 @@ function clientWithRoles(roles: string[], fetchFn: typeof fetch = async () => ne
 }
 
 describe('role-based navigation and guard', () => {
-  it('has all 25 admin sections', () => {
-    expect(ALL_NAV_ITEMS.length).toBe(25);
+  it('has all 27 admin sections', () => {
+    expect(ALL_NAV_ITEMS.length).toBe(27);
   });
   it('City Admin does not see money/platform admin pages', () => {
     const labels = visibleNav(['CUSTOMER', 'CITY_ADMIN']).flatMap((g) => g.items.map((i) => i.label));
@@ -32,7 +32,7 @@ describe('role-based navigation and guard', () => {
     expect(labels).not.toContain('Audit Logs');
   });
   it('Super Admin sees everything', () => {
-    expect(visibleNav(['SUPER_ADMIN']).flatMap((g) => g.items).length).toBe(25);
+    expect(visibleNav(['SUPER_ADMIN']).flatMap((g) => g.items).length).toBe(27);
   });
   it('RequireRole hides content from other roles', () => {
     render(<AuthProvider api={clientWithRoles(['SUPPORT_ADMIN'])}><RequireRole roles={['SUPER_ADMIN']}><p>secret</p></RequireRole></AuthProvider>);
@@ -108,5 +108,22 @@ describe('portal identity and icons', () => {
     const { ICON_NAMES } = await import('../ui/Icon');
     const { NAV } = await import('../nav');
     for (const g of NAV) for (const i of g.items) expect(ICON_NAMES).toContain(i.icon);
+  });
+});
+
+describe('sign-in policy and DEV codes navigation', () => {
+  it('only Super Admin sees the OTP policy and System Configuration; Support Admin gets DEV codes', () => {
+    const support = visibleNav(['SUPPORT_ADMIN']).flatMap((g) => g.items.map((i) => i.label));
+    expect(support).toContain('DEV Test Codes');
+    expect(support).not.toContain('Sign-in & OTP');
+    expect(support).not.toContain('System Configuration');
+    const city = visibleNav(['CITY_ADMIN']).flatMap((g) => g.items.map((i) => i.label));
+    expect(city).not.toContain('DEV Test Codes');
+    expect(city).not.toContain('System Configuration');
+  });
+  it('Support Admin is not offered Routes (the routes API is Super Admin and City Admin only)', () => {
+    const support = visibleNav(['SUPPORT_ADMIN']).flatMap((g) => g.items.map((i) => i.path));
+    expect(support).not.toContain('/routes');
+    expect(visibleNav(['CITY_ADMIN']).flatMap((g) => g.items.map((i) => i.path))).toContain('/routes');
   });
 });

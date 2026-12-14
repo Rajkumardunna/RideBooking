@@ -35,3 +35,22 @@ Simple English. Last updated: 11-Dec-2026. Each item says why and what is needed
 
 See `Development_Recovery_Report.md` and `03_Feature_Implementation_Report.md` for the current
 status of every feature. Anything marked PARTIAL, IMPLEMENTED or PENDING there is not finished or not tested.
+
+## D. DEV environment (14-Dec-2026)
+
+| # | Issue | Status / workaround |
+|---|---|---|
+| D1 | No SMS provider | Indian SMS needs DLT registration. DEV uses OTP mode TEST; notification SMS are only recorded (`TEST_ONLY`). |
+| D2 | Push notifications | FCM sender built; the app does not register a push token yet (needs the owner's Firebase project). |
+| D3 | Uploads on Render's local disk | Lost at each redeploy until `RB_STORAGE_PROVIDER=S3` is configured (owner approval). |
+| D4 | Render free database | No backups and it expires. Use `scripts/db/dev-db-backup.sh`; check the plan date. |
+| D5 | Scheduled health check | GitHub runs schedules only from `main`; run `dev-health` by hand until then. |
+| D6 | Customer website | No bus resale, waitlist, corporate or insurance pages (resale exists in the Android app; waitlist in neither). |
+| D7 | Ride-type names | Ratings/trip share use `LOCAL`/`FRIENDLY`; safety uses `LOCAL_RIDE`/`FRIENDLY_RIDE`. Safety accepts both. |
+
+## E. After the final completion round (14-Dec-2026)
+
+- Push: server side ready; the app's token hook does nothing until a Firebase project and `google-services.json` exist. No delivery has been tested.
+- Telugu and Hindi texts for the splash and branding are developer drafts; a native speaker should review them.
+- A stale `backend/target` can break the DEV profile ("more than one migration with version 7"); build with `mvn clean package`.
+- Hosted DEV, the APK and physical phones are not yet verified.

@@ -32,7 +32,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
         "rb.db.embedded-database=ridebokking_it",
         "rb.db.embedded-fresh-database=true",
         // Tests never call the online address service; known places only.
-        "rb.geocoding.provider=none"
+        "rb.geocoding.provider=none",
+        // Webhook signature checks are tested with this throw-away secret (no real Razorpay account).
+        "rb.payment.razorpay.webhook-secret=test-only-webhook-secret"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("testing")

@@ -12,9 +12,20 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService auth;
+    private final EmailVerificationService emailVerification;
 
-    public AuthController(AuthService auth) {
+    public AuthController(AuthService auth, EmailVerificationService emailVerification) {
         this.auth = auth;
+        this.emailVerification = emailVerification;
+    }
+
+    public record EmailToken(@jakarta.validation.constraints.NotBlank String token) {}
+
+    /** Opened from the email link (no login needed: the single-use token is the proof). */
+    @PostMapping("/email/verify")
+    public Map<String, Boolean> verifyEmail(@Valid @RequestBody EmailToken req) {
+        emailVerification.verify(req.token());
+        return Map.of("ok", true);
     }
 
     @PostMapping("/otp/send")

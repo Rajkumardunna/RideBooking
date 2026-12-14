@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui/theme.dart';
 import 'api_client.dart';
+import 'branding.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'prefs.dart';
+import 'push.dart';
 import 'token_store.dart';
 
 /// Everything the whole app needs: server, login, user, theme, language, driver mode.
@@ -27,6 +29,8 @@ class AppState extends ChangeNotifier {
 
   // ---------- startup ----------
   Future<void> init() async {
+    final cached = decodeBrandingCache(prefs.brandingCache);
+    if (cached != null) config = AppConfig.fromJson(cached);
     await loadConfig();
     if (await tokens.access() != null) {
       try {
@@ -44,7 +48,10 @@ class AppState extends ChangeNotifier {
   Future<void> loadConfig() async {
     try {
       final j = await api.get('/api/public/app-config', auth: false);
-      if (j is Map<String, dynamic>) config = AppConfig.fromJson(j);
+      if (j is Map<String, dynamic>) {
+        config = AppConfig.fromJson(j);
+        if (j['branding'] != null || j['splash'] != null) await prefs.setBrandingCache(brandingCacheOf(j));
+      }
     } catch (_) {
       // Offline or endpoint not deployed yet: keep safe defaults.
     }
@@ -89,6 +96,8 @@ class AppState extends ChangeNotifier {
     await prefs.setDriverMode(user!.isDriver);
     _applyUserPrefs();
     notifyListeners();
+    // Push is optional: no Firebase in this build means nothing is sent (see core/push.dart).
+    registerPushToken(api);
   }
 
   Map<String, String> device() => {

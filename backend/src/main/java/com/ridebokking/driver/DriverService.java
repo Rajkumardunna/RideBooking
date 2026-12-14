@@ -217,7 +217,7 @@ public class DriverService {
         return d;
     }
 
-    public java.nio.file.Path filePath(VerificationDocument d) { return storage.path(d.getStoredName()); }
+    public byte[] fileBytes(VerificationDocument d) { return storage.read(d.getStoredName()); }
 
     @Transactional
     public DriverProfile setActiveVehicle(Long userId, Long vehicleId) {

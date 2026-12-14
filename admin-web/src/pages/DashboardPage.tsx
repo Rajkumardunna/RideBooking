@@ -31,10 +31,12 @@ export function DashboardPage() {
     let summary: Summary | null = null;
     try { summary = await api.get<Summary>('/api/admin/dashboard/summary'); }
     catch (e) { if (!(e instanceof ApiError && (e.status === 404 || e.status === 405))) throw e; }
+    // Account and payment totals are Super Admin / Support Admin data (server rule); City Admin does not ask for them.
+    const wide = !!user?.roles.some((r) => r === 'SUPER_ADMIN' || r === 'SUPPORT_ADMIN');
     let users: Record<string, number> | null = null;
-    try { users = await api.get<Record<string, number>>('/api/admin/users/stats'); } catch { /* role may not allow */ }
+    if (wide) try { users = await api.get<Record<string, number>>('/api/admin/users/stats'); } catch { /* shown without it */ }
     let recon: { byStatus: { status: string; count: number; amount: number }[] } | null = null;
-    try { recon = await api.get('/api/admin/payments/reconciliation?date=' + today); } catch { /* role may not allow */ }
+    if (wide) try { recon = await api.get('/api/admin/payments/reconciliation?date=' + today); } catch { /* shown without it */ }
     return { summary, users, recon };
   }, []);
   if (error) return <ErrorState error={error} onRetry={reload} />;

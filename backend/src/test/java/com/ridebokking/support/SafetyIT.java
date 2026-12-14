@@ -40,7 +40,7 @@ class SafetyIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.emergencyNumber").value("112"))
                 .andExpect(jsonPath("$.noticeKey").value("sos.notice"))
                 .andExpect(jsonPath("$.contactAlerts.length()").value(1))
-                .andExpect(jsonPath("$.contactAlerts[0].status").value("SENT"))
+                .andExpect(jsonPath("$.contactAlerts[0].status").value("TEST_ONLY"))
                 .andExpect(jsonPath("$.contactAlerts[0].provider").value("LOG_TEST"));
         long id = readLong(sos, "$.incident.id");
 

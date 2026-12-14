@@ -29,7 +29,10 @@ public class AccountController {
     private final PasswordEncoder encoder;
     private final AuditService audit;
 
-    public AccountController(UserRepository users, UserSessionRepository sessions, PasswordEncoder encoder, AuditService audit) {
+    private final com.ridebokking.auth.EmailVerificationService emailVerification;
+
+    public AccountController(UserRepository users, UserSessionRepository sessions, PasswordEncoder encoder, AuditService audit, com.ridebokking.auth.EmailVerificationService emailVerification) {
+        this.emailVerification = emailVerification;
         this.users = users;
         this.sessions = sessions;
         this.encoder = encoder;
@@ -68,6 +71,7 @@ public class AccountController {
             if (email != null && users.findByEmailIgnoreCase(email).filter(o -> !o.getId().equals(u.getId())).isPresent()) {
                 throw ApiException.conflict("EMAIL_ALREADY_USED", "This email is already used by another account");
             }
+            if (!java.util.Objects.equals(email, u.getEmail())) u.setEmailVerified(false); // a new address must be verified again
             u.setEmail(email);
         }
         if (req.gender() != null) u.setGender(req.gender());
@@ -77,6 +81,12 @@ public class AccountController {
         if (req.accentColor() != null) u.setAccentColor(req.accentColor());
         u.setUpdatedAt(Instant.now());
         return AuthService.view(users.save(u));
+    }
+
+    /** Sends (or re-sends) the email verification link. delivery: EMAIL or TEST (testing/DEV without a mail provider). */
+    @PostMapping("/email/verification")
+    public com.ridebokking.auth.EmailVerificationService.SendResult sendEmailVerification() {
+        return emailVerification.send(CurrentUser.id());
     }
 
     @PutMapping("/password")
@@ -118,7 +128,10 @@ public class AccountController {
     @PostMapping("/push-token")
     @Transactional
     public Map<String, Boolean> pushToken(@Valid @RequestBody PushToken req) {
-        sessions.findById(CurrentUser.require().sessionId()).ifPresent(s -> { s.setPushToken(req.token()); sessions.save(s); });
+        UUID current = CurrentUser.require().sessionId();
+        // One phone = one token: a token moved to this login is removed from older sessions (no duplicate pushes).
+        sessions.clearPushTokenOnOtherSessions(req.token(), current);
+        sessions.findById(current).ifPresent(s -> { s.setPushToken(req.token()); sessions.save(s); });
         return Map.of("ok", true);
     }
 

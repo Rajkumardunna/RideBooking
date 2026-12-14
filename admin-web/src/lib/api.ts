@@ -114,9 +114,9 @@ export class ApiClient {
     return t;
   }
 
-  /** Sends a 6-digit code. `testOtp` is filled only by a testing server. */
+  /** Creates a 6-digit code. `sent` is true only for a real SMS; `testOtp` only on a local testing server. */
   sendOtp(phone: string, purpose: 'LOGIN' | 'RESET_PASSWORD') {
-    return this.request<{ sent: boolean; validMinutes: number; testOtp?: string | null }>('POST', '/api/auth/otp/send', { phone, purpose }, { auth: false });
+    return this.request<OtpSendResult>('POST', '/api/auth/otp/send', { phone, purpose }, { auth: false });
   }
 
   /** Sets a new password with a code sent for RESET_PASSWORD. Signs the account out everywhere. */
@@ -168,7 +168,7 @@ export class ApiClient {
     try {
       res = await doFetch();
     } catch {
-      throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check that the backend is running.');
+      throw new ApiError(0, 'NETWORK', 'Cannot reach the RideBokking server. Check your internet connection and try again in a minute (a sleeping DEV server can take up to a minute to start).');
     }
     if (res.status === 401 && auth && opts.retry !== false && this.refreshToken) {
       const ok = await this.refresh();
@@ -231,4 +231,17 @@ export function query(params: Record<string, unknown>): string {
 export function newIdempotencyKey(prefix = 'web'): string {
   const rnd = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now();
   return prefix + '-' + rnd;
+}
+
+/** What the server said about an OTP it created (sent is true only after a real SMS provider accepted it). */
+export interface OtpSendResult { sent?: boolean; delivery?: string; validMinutes?: number; resendAfterSeconds?: number; testOtp?: string | null }
+
+/** Honest text for the person waiting for a code. Never claims an SMS was sent when it was not. */
+export function otpNotice(r: OtpSendResult | null | undefined, phone: string): string {
+  const mins = r?.validMinutes ?? 5;
+  if (r?.testOtp) return `Testing environment: no SMS is sent. Your code is ${r.testOtp} (valid ${mins} minutes).`;
+  if (r?.sent) return `We sent a 6-digit code by SMS to +91 ${phone}. It is valid for ${mins} minutes.`;
+  if (r?.delivery === 'TEST') return `DEV test mode: no SMS is sent. Enter the DEV test code from your test lead (valid ${mins} minutes).`;
+  if (r?.delivery === 'LOG') return `DEV: no SMS is sent. The code is in the protected server log (valid ${mins} minutes).`;
+  return `A code was created for +91 ${phone}. It is valid for ${mins} minutes.`;
 }

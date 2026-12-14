@@ -1,3 +1,4 @@
+import { EnvBadge } from '../ui/EnvBadge';
 import { useAuth } from '../lib/auth';
 import { OWNER } from '../nav';
 import { useOperator, useStaffCan } from '../op';
@@ -21,7 +22,7 @@ export function RegistrationPage({ denied, onChanged }: { denied: string; onChan
   return (
     <div className="content" style={{ maxWidth: 760, margin: '40px auto' }}>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
-        <span className="env-badge">TESTING</span>
+        <EnvBadge api={api} />
         <span className="small muted">{user?.fullName} · <button className="btn btn-sm" onClick={() => logout()}>Log out</button></span>
       </div>
       <div className="card card-pad stack">

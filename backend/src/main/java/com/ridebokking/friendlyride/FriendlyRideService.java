@@ -54,10 +54,12 @@ public class FriendlyRideService {
     private final NotificationService notifications;
     private final AuditService audit;
     private final RideSafety safety;
+    private final com.ridebokking.realtime.RealtimePublisher realtime;
 
     public FriendlyRideService(FrTripRepository trips, FrSeatRequestRepository requests, FrNegotiationRepository history,
                                DriverProfileRepository profiles, VehicleRepository vehicles, CityRepository cities, UserRepository users,
-                               SettingsService settings, NotificationService notifications, AuditService audit, RideSafety safety) {
+                               SettingsService settings, NotificationService notifications, AuditService audit, RideSafety safety, com.ridebokking.realtime.RealtimePublisher realtime) {
+        this.realtime = realtime;
         this.trips = trips;
         this.requests = requests;
         this.history = history;
@@ -293,6 +295,9 @@ public class FriendlyRideService {
     /** Seats are taken here, with the trip row locked. */
     private FrSeatRequest confirm(FrTrip t, FrSeatRequest r, Long actor, String role) {
         if (!"OPEN".equals(t.getStatus()) || !t.getDepartureAt().isAfter(Instant.now())) throw ApiException.conflict("TRIP_NOT_OPEN", "This trip is not taking bookings");
+        if (safety.blocked(r.getPassengerUserId(), t.getDriverUserId())) {
+            throw ApiException.conflict("USER_BLOCKED", "This booking cannot be confirmed");
+        }
         if (t.getAvailableSeats() < r.getSeats()) throw ApiException.conflict("SEATS_NOT_AVAILABLE", "Only " + t.getAvailableSeats() + " seat(s) left");
         t.setAvailableSeats(t.getAvailableSeats() - r.getSeats());
         if (t.getAvailableSeats() == 0) t.setStatus("FULL");
@@ -426,6 +431,15 @@ public class FriendlyRideService {
         n.setAction(action);
         n.setPricePerSeat(price);
         history.save(n);
+        // Live negotiation update to both sides (/user/queue/friendlyride); apps reload details via REST.
+        Map<String, Object> event = new java.util.LinkedHashMap<>();
+        event.put("type", "FR_REQUEST");
+        event.put("requestId", r.getId());
+        event.put("tripId", r.getTripId());
+        event.put("action", action);
+        event.put("status", r.getStatus());
+        realtime.publishToUser(r.getPassengerUserId(), "friendlyride", event);
+        trips.findById(r.getTripId()).ifPresent(t -> realtime.publishToUser(t.getDriverUserId(), "friendlyride", event));
     }
 
     private static String cut(String s, int max) { return s == null ? null : (s.length() > max ? s.substring(0, max) : s); }

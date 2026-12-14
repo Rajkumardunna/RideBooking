@@ -10,8 +10,13 @@ class Prefs {
 
   static Future<Prefs> load() async => Prefs(await SharedPreferences.getInstance());
 
-  /// Testing build: the Android emulator reaches the PC at 10.0.2.2.
-  static const defaultServer = 'http://10.0.2.2:8080';
+  /// Server address built into the app. DEV APKs are built with
+  /// `--dart-define=RB_API_BASE=https://<public DEV API>` so testers never type a server address.
+  /// Without it (local development) the Android emulator reaches the PC at 10.0.2.2.
+  static const defaultServer = String.fromEnvironment('RB_API_BASE', defaultValue: 'http://10.0.2.2:8080');
+
+  /// Environment the APK was built for (DEV, TESTING ...), shown as a badge even before the server answers.
+  static const buildEnvironment = String.fromEnvironment('RB_ENV', defaultValue: 'TESTING');
 
   String get serverUrl => _p.getString('serverUrl') ?? defaultServer;
   Future<void> setServerUrl(String v) => _p.setString('serverUrl', v.trim().replaceAll(RegExp(r'/+$'), ''));
@@ -30,6 +35,10 @@ class Prefs {
   Future<void> setIntroLastShown(String v) => _p.setString('introLastShown', v);
 
   /// Daily journey quote: include the two faith-inspired quotes (on by default; can be turned off in Profile).
+  /// Last branding + splash settings from the server (used by the splash at the next cold start).
+  String? get brandingCache => _p.getString('brandingCache');
+  Future<void> setBrandingCache(String v) => _p.setString('brandingCache', v);
+
   bool get faithQuotes => _p.getBool('faithQuotes') ?? true;
   Future<void> setFaithQuotes(bool v) => _p.setBool('faithQuotes', v);
 

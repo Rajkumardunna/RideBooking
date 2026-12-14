@@ -6,6 +6,12 @@ spring:
     password: ${RB_DB_PASSWORD}
   flyway:
     locations: classpath:db/migration,classpath:db/dev
+    # DEV reference data uses 9100+ numbers so it never collides with the next core migration.
+    out-of-order: true
+
+server:
+  # Behind Render's proxy: take the client IP from X-Forwarded-For (trusted internal proxies only), for rate limits.
+  forward-headers-strategy: ${RB_FORWARD_HEADERS_STRATEGY:native}
 
 rb:
   env: dev
@@ -14,13 +20,18 @@ rb:
   jwt:
     secret: ${RB_JWT_SECRET}
   payment:
-    # No gateway is configured in DEV. CASH remains available where the workflow permits it.
-    provider: NONE
+    # Razorpay TEST mode when RB_RAZORPAY_KEY_ID/SECRET (rzp_test_ keys) are set; otherwise NONE (online payment off).
+    provider: ${RB_PAYMENT_PROVIDER:NONE}
+  otp:
+    # DEV registration/login works without an SMS account. TEST + FIXED: testers use the code in RB_OTP_TEST_CODE
+    # (shared privately). TEST + GENERATED: testers read the code from GET /api/dev/otp with RB_DEV_ACCESS_KEY.
+    mode: ${RB_OTP_MODE:TEST}
+    test-strategy: ${RB_OTP_TEST_STRATEGY:GENERATED}
   notify:
-    # DEV-only: OTP is written to private service logs, not delivered by SMS.
+    # DEV-only: notification SMS is written to private service logs, not delivered.
     # Do not grant log access to testers or use real customer phone numbers.
-    sms: LOG
-    email: NONE
-    push: NONE
+    sms: ${RB_SMS_PROVIDER:LOG}
+    email: ${RB_EMAIL_PROVIDER:NONE}
+    push: ${RB_PUSH_PROVIDER:NONE}
   geocoding:
     provider: ${RB_GEOCODER:nominatim}

@@ -93,3 +93,16 @@ Total: **69 tables** (core 15, bus 27, driver/rides 19, support 8).
 ## 3. Backups
 
 See `14_Deployment_Guide.md` section D.
+
+## 4. Migrations added in the DEV cycles (14-Dec-2026)
+
+| Version | File | What it does | Rollback |
+|---|---|---|---|
+| V7 | `V7__auth_hardening.sql` | login lock-out columns and `email_verified` on `users`, table `email_verification_tokens`, AUTH OTP settings rows | additive; drop the added columns and table, delete the `otp.*` settings rows, then delete the V7 row from `flyway_schema_history` |
+| V8 | `V8__payment_webhooks.sql` | table `payment_webhook_events` (processed Razorpay events, unique per event id) and lookup indexes on payments and refunds | additive; drop the table and two indexes, delete the V8 row |
+| V9 | `V9__branding_splash_settings.sql` | adds BRANDING and SPLASH rows to `system_settings` (`ON CONFLICT DO NOTHING`) | `DELETE FROM system_settings WHERE category IN ('BRANDING','SPLASH')`, delete the V9 row |
+| V9100 | `db/dev/V9100__dev_hyderabad_seed.sql` | DEV-only Hyderabad seed (applied only with the `dev` profile) | DEV only |
+
+The DEV seed was renumbered from V7 to V9100 so it can never collide with core migrations again.
+Always take a backup (`scripts/db/dev-db-backup.sh`) before a migration on DEV. Checked on 14-Dec-2026 against a fresh
+PostgreSQL with the `dev` profile: V1 to V9 and V9100 all applied successfully.

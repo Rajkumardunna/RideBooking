@@ -447,6 +447,14 @@ class _DriverDashboardState extends State<DriverDashboard> {
         ]),
         const SizedBox(height: 12),
         if (person != null) KeyValueRow(context.tr('customer'), '${person['name'] ?? ''}'),
+        if (person?['userId'] != null)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+                onPressed: () => reportUser(context, userId: toInt(person!['userId']), rideType: 'LOCAL_RIDE', rideId: toInt(id)),
+                icon: const Icon(Icons.report_gmailerrorred_rounded),
+                label: Text(context.tr('report_block'))),
+          ),
         KeyValueRow(context.tr('estimated_fare'), Fmt.money(toDouble(r['estFare']))),
         KeyValueRow(context.tr('payment'), context.tr('pay_${r['paymentMethod']}')),
         const SizedBox(height: 8),

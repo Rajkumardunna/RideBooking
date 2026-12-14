@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+    /** Provider name of the log-only senders (LogSenders): nothing is delivered. */
+    public static final String TEST_PROVIDER = "LOG_TEST";
 
     private final NotificationRepository repo;
     private final NotificationTemplateRepository templates;
@@ -78,7 +80,8 @@ public class NotificationService {
                 n.setProvider(s.providerName());
                 try {
                     s.send(user, title, body);
-                    n.setStatus("SENT");
+                    // A log-only test sender delivers nothing: say so instead of claiming SENT.
+                    n.setStatus(TEST_PROVIDER.equals(s.providerName()) ? "TEST_ONLY" : "SENT");
                     n.setSentAt(Instant.now());
                 } catch (RuntimeException e) {
                     n.setStatus("FAILED");
@@ -93,6 +96,13 @@ public class NotificationService {
     public void sendSms(User user, String text) {
         ChannelSender s = senders.get("SMS");
         if (s != null) s.send(user, "OTP", text);
+    }
+
+    /** Sends an OTP SMS through the configured provider; throws when there is no provider or delivery fails. */
+    public void sendSmsOrThrow(User user, String text) {
+        ChannelSender s = senders.get("SMS");
+        if (s == null) throw new IllegalStateException("No SMS provider configured");
+        s.send(user, "OTP", text);
     }
 
     public boolean smsIsTestOnly() {

@@ -84,6 +84,7 @@ public class SettingsService {
 
     /** Extra checks for settings that apps act on (update notice). "-" always means "not set". */
     static void validateKnown(String key, String v) {
+        com.ridebokking.appconfig.BrandingConfig.validate(key, v);
         switch (key) {
             case "app.latest_version", "app.min_supported_version" -> {
                 if (!v.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")) throw ApiException.badRequest("INVALID_VERSION", "Use a version like 0.2.0");

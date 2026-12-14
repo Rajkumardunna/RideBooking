@@ -27,8 +27,11 @@ public class PaymentController {
     private final PaymentRepository payments;
     private final RefundRepository refunds;
     private final AppProperties props;
+    private final org.springframework.beans.factory.ObjectProvider<RazorpayPaymentGateway> razorpay;
 
-    public PaymentController(PaymentService service, PaymentRepository payments, RefundRepository refunds, AppProperties props) {
+    public PaymentController(PaymentService service, PaymentRepository payments, RefundRepository refunds, AppProperties props,
+                             org.springframework.beans.factory.ObjectProvider<RazorpayPaymentGateway> razorpay) {
+        this.razorpay = razorpay;
         this.service = service;
         this.payments = payments;
         this.refunds = refunds;
@@ -39,9 +42,18 @@ public class PaymentController {
     public record SandboxRequest(boolean success, String failureReason) {}
     public record PaymentView(Payment payment, List<Refund> refunds) {}
 
+    /**
+     * What the checkout may offer. For Razorpay, keyId is the public key the checkout needs (not a secret) and
+     * testMode tells the app to show "Test payment – no real money".
+     */
     @GetMapping("/methods")
     public Map<String, Object> methods() {
-        return Map.of("methods", service.enabledMethods(), "provider", service.providerName(), "sandbox", "SANDBOX_SIMULATOR".equals(service.providerName()));
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("methods", service.enabledMethods());
+        m.put("provider", service.providerName());
+        m.put("sandbox", "SANDBOX_SIMULATOR".equals(service.providerName()));
+        razorpay.ifAvailable(g -> { m.put("keyId", g.keyId()); m.put("testMode", g.testMode()); });
+        return m;
     }
 
     @GetMapping

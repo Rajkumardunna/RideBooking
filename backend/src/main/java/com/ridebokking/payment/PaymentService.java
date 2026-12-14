@@ -78,6 +78,8 @@ public class PaymentService {
         String csv = settings.getString("payment.methods.enabled", "UPI,DEBIT_CARD,CREDIT_CARD,NET_BANKING,CASH");
         Set<String> s = Arrays.stream(csv.split(",")).map(String::trim).filter(ALL_METHODS::contains).collect(Collectors.toSet());
         if (!settings.getBool("payment.wallet.enabled", false)) s.remove("WALLET"); // wallet stays off until approved
+        // Never offer UPI / cards / net banking when no gateway can take them.
+        if (gateway.isEmpty()) s.removeIf(m -> !"CASH".equals(m) && !"WALLET".equals(m));
         return s;
     }
 
@@ -221,8 +223,12 @@ public class PaymentService {
             } else {
                 PaymentGateway g = gateway.orElseThrow(() -> new IllegalStateException("No payment provider"));
                 r.setProviderRefundId(g.refund(p, amt));
-                r.setStatus("COMPLETED");
-                r.setProcessedAt(Instant.now());
+                if (g.refundsAreAsync()) {
+                    r.setStatus("PROCESSING"); // the provider's refund webhook moves it to COMPLETED or FAILED
+                } else {
+                    r.setStatus("COMPLETED");
+                    r.setProcessedAt(Instant.now());
+                }
             }
             p.setRefundedAmount(p.getRefundedAmount().add(amt));
             p.setStatus(p.refundable().signum() == 0 ? Payment.REFUNDED : Payment.PARTIALLY_REFUNDED);
@@ -238,18 +244,111 @@ public class PaymentService {
         return r;
     }
 
-    /** Admin marks a pending (cash) refund as paid. */
+    /**
+     * Admin marks a PENDING (cash) or FAILED (provider error) refund as paid outside the gateway (gap C6).
+     * Accounting rule: payments.refunded_amount counts PENDING and COMPLETED refunds. A PENDING refund was already
+     * counted when it was created; a FAILED one was not, so it is counted now, with the payment row locked and only
+     * if that much is still refundable. The payment status (PARTIALLY_REFUNDED / REFUNDED) follows.
+     */
     @Transactional
     public Refund completeManualRefund(Long refundId, Long actorId, String note) {
+        if (note == null || note.isBlank()) throw ApiException.badRequest("NOTE_REQUIRED", "Write how the refund was paid (for example the bank reference)");
         Refund r = refunds.findById(refundId).orElseThrow(() -> ApiException.notFound("Refund"));
+        Payment p = payments.lockById(r.getPaymentId()).orElseThrow(() -> ApiException.notFound("Payment"));
+        r = refunds.findById(refundId).orElseThrow(); // re-read after the payment lock
         if (!"PENDING".equals(r.getStatus()) && !"FAILED".equals(r.getStatus())) {
             throw ApiException.conflict("REFUND_NOT_PENDING", "Refund is already " + r.getStatus());
         }
         String old = r.getStatus();
+        if ("FAILED".equals(old)) {
+            if (r.getAmount().compareTo(p.refundable()) > 0) {
+                throw ApiException.conflict("REFUND_TOO_HIGH", "Only " + p.refundable() + " is left to refund on this payment");
+            }
+            p.setRefundedAmount(p.getRefundedAmount().add(r.getAmount()));
+        }
+        p.setStatus(p.refundable().signum() == 0 ? Payment.REFUNDED : Payment.PARTIALLY_REFUNDED);
+        p.setUpdatedAt(Instant.now());
+        payments.save(p);
         r.setStatus("COMPLETED");
         r.setProcessedAt(Instant.now());
-        audit.record(actorId, "REFUND_MANUAL_COMPLETE", "REFUND", r.getId(), old, "COMPLETED", note);
+        audit.record(actorId, "REFUND_MANUAL_COMPLETE", "REFUND", r.getId(), old, "COMPLETED", note.trim());
         return refunds.save(r);
+    }
+
+    // ---------------- Provider events (webhooks) and reconciliation ----------------
+
+    /** Provider says the order's money was captured (signed webhook). Safe to repeat. */
+    @Transactional
+    public Optional<Payment> providerCaptured(String providerOrderId, String providerPaymentId, long amountPaise) {
+        Optional<Payment> found = payments.lockByProviderOrderId(providerOrderId);
+        if (found.isEmpty()) return found;
+        Payment p = found.get();
+        if (!Payment.CREATED.equals(p.getStatus())) {
+            if (Payment.FAILED.equals(p.getStatus())) {
+                // Money arrived after we gave up on this attempt: never keep it silently.
+                log.warn("Payment {} captured after it was marked failed: needs review/refund", p.getPaymentRef());
+                audit.record(null, "PAYMENT_CAPTURED_AFTER_FAILURE", "PAYMENT", p.getId(), p.getStatus(), providerPaymentId, null);
+            }
+            return found;
+        }
+        if (amountPaise != p.getAmount().movePointRight(2).longValue()) {
+            log.warn("Payment {} captured with a different amount: ignored", p.getPaymentRef());
+            audit.record(null, "PAYMENT_AMOUNT_MISMATCH", "PAYMENT", p.getId(), p.getAmount(), amountPaise, null);
+            return found;
+        }
+        p.setProviderPaymentId(providerPaymentId);
+        return Optional.of(markSuccess(p));
+    }
+
+    /** Provider says the attempt failed. A later successful attempt for the same order is still possible. */
+    @Transactional
+    public Optional<Payment> providerFailed(String providerOrderId, String reason) {
+        Optional<Payment> found = payments.lockByProviderOrderId(providerOrderId);
+        found.filter(p -> Payment.CREATED.equals(p.getStatus()))
+                .ifPresent(p -> markFailed(p.getPaymentRef(), reason == null ? "Payment failed at the provider" : reason, null));
+        return found;
+    }
+
+    /** Provider finished (processed=true) or rejected (false) an asynchronous refund. Safe to repeat. */
+    @Transactional
+    public Optional<Refund> providerRefundResult(String providerRefundId, boolean processed, String reason) {
+        Optional<Refund> found = refunds.findByProviderRefundId(providerRefundId);
+        if (found.isEmpty()) return found;
+        Refund r = found.get();
+        Payment p = payments.lockById(r.getPaymentId()).orElseThrow();
+        r = refunds.findById(r.getId()).orElseThrow();
+        if (!"PROCESSING".equals(r.getStatus()) && !"PENDING".equals(r.getStatus())) return Optional.of(r);
+        if (processed) {
+            r.setStatus("COMPLETED");
+        } else {
+            r.setStatus("FAILED");
+            // The money did not go back: it is refundable again (Super Admin can retry or complete it manually).
+            p.setRefundedAmount(p.getRefundedAmount().subtract(r.getAmount()).max(BigDecimal.ZERO));
+            p.setStatus(p.getRefundedAmount().signum() == 0 ? Payment.SUCCESS : Payment.PARTIALLY_REFUNDED);
+            p.setUpdatedAt(Instant.now());
+            payments.save(p);
+        }
+        r.setProcessedAt(Instant.now());
+        audit.record(null, "REFUND_" + r.getStatus(), "REFUND", r.getId(), "PROCESSING", r.getStatus(), reason);
+        return Optional.of(refunds.save(r));
+    }
+
+    /**
+     * Asks the provider whether money was captured for an unfinished online payment (missed webhook, app closed
+     * after paying). Returns true when the payment was completed here.
+     */
+    boolean reconcileWithProvider(Payment p) {
+        if (gateway.isEmpty() || "CASH".equals(p.getMethod()) || p.getProviderOrderId() == null) return false;
+        Optional<String> captured;
+        try {
+            captured = gateway.get().capturedPaymentId(p);
+        } catch (RuntimeException e) {
+            log.warn("Could not ask the provider about payment {}: {}", p.getPaymentRef(), e.getMessage());
+            throw e;
+        }
+        if (captured.isEmpty()) return false;
+        tx.executeWithoutResult(s -> providerCaptured(p.getProviderOrderId(), captured.get(), p.getAmount().movePointRight(2).longValue()));
+        return true;
     }
 
     /** Payments not completed within the timeout become FAILED, so held seats are released. */
@@ -259,6 +358,8 @@ public class PaymentService {
         for (Payment p : payments.findByStatusAndCreatedAtBefore(Payment.CREATED, Instant.now().minus(Duration.ofMinutes(minutes)))) {
             if ("CASH".equals(p.getMethod())) continue; // cash is collected at the end of the ride
             try {
+                // Never fail a payment the provider already captured.
+                if (reconcileWithProvider(p)) continue;
                 tx.executeWithoutResult(s -> markFailed(p.getPaymentRef(), "Payment not completed in time", null));
             } catch (RuntimeException e) {
                 log.warn("Could not expire payment {}: {}", p.getPaymentRef(), e.getMessage());

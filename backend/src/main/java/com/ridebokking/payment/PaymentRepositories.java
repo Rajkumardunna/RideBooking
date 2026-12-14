@@ -26,6 +26,10 @@ public final class PaymentRepositories {
         @Query("select p from Payment p where p.id = :id")
         Optional<Payment> lockById(Long id);
 
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("select p from Payment p where p.providerOrderId = :orderId")
+        Optional<Payment> lockByProviderOrderId(String orderId);
+
         List<Payment> findByPurposeAndReferenceIdOrderByCreatedAtDesc(String purpose, Long referenceId);
 
         Optional<Payment> findFirstByPurposeAndReferenceIdAndStatusIn(String purpose, Long referenceId, List<String> statuses);
@@ -47,10 +51,15 @@ public final class PaymentRepositories {
 
     public interface RefundRepository extends JpaRepository<Refund, Long> {
         List<Refund> findByPaymentIdOrderByCreatedAtDesc(Long paymentId);
+        Optional<Refund> findByProviderRefundId(String providerRefundId);
         Page<Refund> findAllByOrderByCreatedAtDesc(Pageable p);
         Page<Refund> findByStatusOrderByCreatedAtDesc(String status, Pageable p);
 
         @Query("select coalesce(sum(r.amount),0) from Refund r where r.status = 'COMPLETED' and r.processedAt >= :from and r.processedAt < :to")
         BigDecimal completedBetween(Instant from, Instant to);
+    }
+
+    public interface PaymentWebhookEventRepository extends JpaRepository<PaymentWebhookEvent, Long> {
+        boolean existsByProviderAndEventId(String provider, String eventId);
     }
 }

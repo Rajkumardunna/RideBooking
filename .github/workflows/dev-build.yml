@@ -137,6 +137,7 @@ jobs:
           RB_KEYSTORE_PASSWORD: ${{ secrets.RB_KEYSTORE_PASSWORD }}
           RB_KEY_ALIAS: ${{ secrets.RB_KEY_ALIAS }}
           RB_KEY_PASSWORD: ${{ secrets.RB_KEY_PASSWORD }}
+          RB_DEV_API_URL: ${{ vars.RB_DEV_API_URL }}
         run: |
           if [ -n "$RB_KEYSTORE_BASE64" ]; then
             echo "$RB_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rb-testing.jks"
@@ -145,7 +146,11 @@ jobs:
           else
             echo "::warning::No signing-key secrets: this APK cannot update an APK from another build"
           fi
-          flutter build apk --release
+          # The DEV APK talks to the public HTTPS DEV API by default; testers never type a server address.
+          if [ -z "$RB_DEV_API_URL" ] || [ "${RB_DEV_API_URL#https://}" = "$RB_DEV_API_URL" ]; then
+            echo "::error::Set the repository variable RB_DEV_API_URL to the https:// address of the DEV API"; exit 1
+          fi
+          flutter build apk --release --dart-define=RB_API_BASE="$RB_DEV_API_URL" --dart-define=RB_ENV=DEV
           rm -f "$RUNNER_TEMP/rb-testing.jks"
       - name: Record APK version, size, checksum and signer
         if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk') }}

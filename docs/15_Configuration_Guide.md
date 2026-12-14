@@ -52,3 +52,19 @@ offers, cancellation rules, fare configs, subscription plans, bonus plans, langu
 translations, notification templates, chatbot answers.
 
 Rule: switching a service **off** stops **new** bookings only. Confirmed trips are never cancelled silently.
+
+## 4. Full server variable list (DEV cycles, 14-Dec-2026)
+
+The DEV (Render) values and which are required are in `22_DEV_Runbook_and_Recovery_Guide.md` §2. Never put real values in documents or chat.
+
+| Group | Variables |
+|---|---|
+| Core | `SPRING_PROFILES_ACTIVE` (testing / dev / production), `RB_ENV`, `RB_PORT`, `RB_DB_URL`, `RB_DB_USER`, `RB_DB_PASSWORD`, `RB_DB_EMBEDDED`, `RB_JWT_SECRET`, `RB_CORS_ALLOWED_ORIGIN_PATTERNS`, `RB_FORWARD_HEADERS_STRATEGY` (native), `RB_PUBLIC_CUSTOMER_WEB_URL` |
+| OTP | `RB_OTP_MODE` (TEST / SMS / LOG / DISABLED), `RB_OTP_TEST_STRATEGY` (GENERATED / FIXED), `RB_OTP_TEST_CODE`, `RB_OTP_LENGTH`, `RB_OTP_VALID_MINUTES`, `RB_OTP_MAX_ATTEMPTS`, `RB_OTP_MAX_SENDS_PER_HOUR`, `RB_OTP_RESEND_COOLDOWN_SECONDS`, `RB_DEV_ACCESS_KEY` |
+| First Super Admin | `RB_BOOTSTRAP_SUPER_ADMIN_ENABLED`, `_PHONE`, `_NAME`, `_PASSWORD_HASH` (BCrypt hash) |
+| Payments | `RB_PAYMENT_PROVIDER`, `RB_RAZORPAY_KEY_ID`, `RB_RAZORPAY_KEY_SECRET`, `RB_RAZORPAY_WEBHOOK_SECRET` |
+| Storage | `RB_STORAGE_PROVIDER` (LOCAL / S3), `RB_UPLOAD_DIR`, `RB_STORAGE_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY` |
+| Messages | `RB_SMS_PROVIDER`, `RB_EMAIL_PROVIDER`, `RB_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`, `RB_PUSH_PROVIDER`, `RB_FCM_SERVICE_ACCOUNT_JSON_BASE64` |
+| Maps | `RB_GEOCODER`, `RB_GEOCODER_URL` |
+
+New business settings: the **BRANDING** and **SPLASH** groups (see `10_Admin_Dashboard_Guide.md` and `24_Splash_and_Branding_Guide.md`).

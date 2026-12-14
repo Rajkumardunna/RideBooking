@@ -1,10 +1,11 @@
 import { FormEvent, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { UserView } from '../lib/api';
 import { staffPortal, useAuth, useTheme, ThemeMode } from '../lib/auth';
 import { dateTime, label } from '../lib/format';
 import { Async, Empty, errorText, Modal, StatusBadge, toast, useAsync } from '../ui/components';
 import { Icon } from '../ui/Icon';
+import { ChatbotPanel, DevicesSection, RewardsSection, SavedPlacesSection } from './MorePages';
 
 export function AccountPage() {
   const { api, user, setUser, logout } = useAuth();
@@ -61,6 +62,20 @@ export function AccountPage() {
           <h2>Personal information</h2>
           <div className="field"><label htmlFor="an">Full name</label><input id="an" className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="field"><label htmlFor="ae">Email <span className="muted">(optional)</span></label><input id="ae" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+          {user?.email && (
+            <div className="row small">
+              {user.emailVerified
+                ? <span className="badge badge-ok">Email verified</span>
+                : <><span className="badge badge-warn">Email not verified</span>
+                  <button type="button" className="btn btn-sm" onClick={async () => {
+                    try {
+                      const r = await api.post<{ delivery: string }>('/api/me/email/verification');
+                      toast(r.delivery === 'EMAIL' ? 'We emailed you a verification link. It works for 24 hours.'
+                        : 'DEV test mode: no email is sent. Ask your test lead for the verification link.');
+                    } catch (e) { toast(errorText(e), true); }
+                  }}>Send verification link</button></>}
+            </div>
+          )}
           <div className="field"><label>Mobile number</label><div className="muted">+91 {user?.phone} · cannot be changed here</div></div>
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
         </form>
@@ -82,13 +97,18 @@ export function AccountPage() {
           </Async>
         </section>
 
+        <SavedPlacesSection />
+        <RewardsSection />
+        <DevicesSection />
+
         <section className="card card-pad stack">
           <h2>Settings & help</h2>
           <div className="field"><label htmlFor="tm">Theme</label>
             <select id="tm" className="input" value={mode} onChange={(e) => setMode(e.target.value as ThemeMode)}>
               <option value="SYSTEM">Same as device</option><option value="LIGHT">Light</option><option value="DARK">Dark</option></select></div>
           <Link to="/support" className="btn"><Icon name="chat" />Help & support</Link>
-          <p className="muted small">Payment history, reward points, trusted contacts, SOS and language are in the mobile app.</p>
+          <Link to="/safety" className="btn"><Icon name="shield" />Safety, SOS and trusted contacts</Link>
+          <Link to="/notifications" className="btn"><Icon name="bell" />Notifications</Link>
         </section>
       </div>
     </div>
@@ -140,6 +160,7 @@ export function SupportPage() {
           </div>
         )}
       </Async>
+      <ChatbotPanel onTicket={(c) => { setForm((f) => ({ ...f, category: c && CATS.includes(c) ? c : f.category })); setOpen(true); }} />
       {open && (
         <Modal title="New support ticket" onClose={() => setOpen(false)}
           footer={<><button className="btn" onClick={() => setOpen(false)}>Cancel</button><button className="btn btn-primary" disabled={busy} onClick={create}>{busy ? 'Sending…' : 'Send'}</button></>}>
@@ -193,5 +214,35 @@ function TicketModal({ id, onClose }: { id: number; onClose: () => void }) {
         }}
       </Async>
     </Modal>
+  );
+}
+
+/** Opened from the verification email: /verify-email?token=... (works without signing in). */
+export function VerifyEmailPage() {
+  const { api } = useAuth();
+  const [params] = useSearchParams();
+  const token = params.get('token') ?? '';
+  const [state, setState] = useState<'idle' | 'busy' | 'ok' | 'bad'>('idle');
+  const [msg, setMsg] = useState('');
+  const verify = async () => {
+    setState('busy');
+    try {
+      await api.request('POST', '/api/auth/email/verify', { token }, { auth: false });
+      setState('ok');
+    } catch (e) {
+      setMsg(errorText(e));
+      setState('bad');
+    }
+  };
+  return (
+    <div className="container" style={{ maxWidth: 520, margin: '40px auto' }}>
+      <div className="card card-pad stack">
+        <h1>Verify your email</h1>
+        {!token && <div className="alert alert-bad" role="alert">This link is incomplete. Open the full link from the email.</div>}
+        {token && state !== 'ok' && <button className="btn btn-primary" disabled={state === 'busy'} onClick={verify}>{state === 'busy' ? 'Checking…' : 'Confirm my email'}</button>}
+        {state === 'ok' && <div className="alert alert-ok" role="status">Your email is verified. <Link to="/account">Go to your account</Link></div>}
+        {state === 'bad' && <div className="alert alert-bad" role="alert">{msg}</div>}
+      </div>
+    </div>
   );
 }

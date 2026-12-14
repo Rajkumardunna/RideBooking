@@ -13,8 +13,11 @@ public final class AuthDtos {
             @NotBlank @Pattern(regexp = PHONE_REGEX, message = "Enter a valid 10-digit mobile number") String phone,
             @NotBlank @Pattern(regexp = "REGISTER|LOGIN|RESET_PASSWORD") String purpose) {}
 
-    /** testOtp is filled only in the testing environment, so testers can continue without real SMS. */
-    public record SendOtpResponse(boolean sent, int validMinutes, String testOtp) {}
+    /**
+     * sent: true only when an SMS provider accepted the message. delivery: SMS, TEST or LOG (how the code reaches the
+     * tester). testOtp: filled only by a local testing machine (never by hosted DEV or production).
+     */
+    public record SendOtpResponse(boolean sent, String delivery, int validMinutes, int resendAfterSeconds, String testOtp) {}
 
     public record DeviceInfo(String deviceId, String deviceName, String platform) {}
 
@@ -44,5 +47,5 @@ public final class AuthDtos {
 
     public record UserView(Long id, String phone, String email, String fullName, String gender, LocalDate dateOfBirth,
                            Set<String> roles, String preferredLanguage, String themeMode, String accentColor,
-                           String referralCode, boolean testAccount) {}
+                           String referralCode, boolean testAccount, boolean emailVerified) {}
 }

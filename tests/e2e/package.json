@@ -1,0 +1,13 @@
+{
+  "name": "ridebokking-e2e",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end checks. platform-e2e.mjs needs only Node 20+; browser-smoke.mjs needs playwright-core and a Chrome/Chromium.",
+  "scripts": {
+    "api": "node platform-e2e.mjs",
+    "browser": "node browser-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

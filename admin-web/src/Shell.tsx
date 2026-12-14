@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EnvBadge } from './ui/EnvBadge';
 import { NavLink, Outlet } from 'react-router-dom';
 import { ACCENTS, ThemeMode, useAuth, useTheme } from './lib/auth';
 import { BrandMark, Icon } from './ui/Icon';
@@ -13,7 +14,7 @@ export function portalName(roles: string[]): string {
 }
 
 export function Shell() {
-  const { user, logout } = useAuth();
+  const { api, user, logout } = useAuth();
   const { mode, setMode, accent, setAccent } = useTheme('rb.admin');
   const [open, setOpen] = useState(false);
   const groups = visibleNav(user?.roles ?? []);
@@ -42,7 +43,7 @@ export function Shell() {
         <header className="topbar">
           <button className="btn btn-ghost menu-btn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button>
           <span className="topbar-brand"><BrandMark size={26} /><b>{portalName(user?.roles ?? [])}</b></span>
-          <span className="env-badge" title="Testing environment: sandbox payments and test data">TESTING</span>
+          <EnvBadge api={api} />
           <div className="spacer" />
           <label className="sr-only" htmlFor="theme">Theme</label>
           <select id="theme" className="input" style={{ width: 110 }} value={mode} onChange={(e) => setMode(e.target.value as ThemeMode)}>

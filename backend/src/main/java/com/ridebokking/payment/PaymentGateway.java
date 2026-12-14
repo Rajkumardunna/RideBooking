@@ -14,4 +14,10 @@ public interface PaymentGateway {
 
     /** Starts a refund at the provider and returns the provider refund id. Throws on failure. */
     String refund(Payment payment, BigDecimal amount);
+
+    /** True when refunds finish later (provider webhook); the refund then stays PROCESSING until then. */
+    default boolean refundsAreAsync() { return false; }
+
+    /** For reconciliation: the provider payment id when the provider already captured money for this order. */
+    default java.util.Optional<String> capturedPaymentId(Payment payment) { return java.util.Optional.empty(); }
 }

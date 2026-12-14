@@ -51,11 +51,34 @@ rb:
     embedded-template-dir: ${RB_PG_TEMPLATE:}
   payment:
     provider: ${RB_PAYMENT_PROVIDER:SANDBOX_SIMULATOR}
+    razorpay:
+      # Environment only, never in files or chat. Outside production only rzp_test_ keys are accepted.
+      key-id: ${RB_RAZORPAY_KEY_ID:}
+      key-secret: ${RB_RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RB_RAZORPAY_WEBHOOK_SECRET:}
   otp:
-    length: 6
-    valid-minutes: 5
-    max-attempts: 5
-    test-fixed-code: ""
+    # TEST | SMS | LOG | DISABLED. TEST and LOG are refused outside testing/dev (the app will not start).
+    mode: ${RB_OTP_MODE:SMS}
+    length: ${RB_OTP_LENGTH:6}
+    valid-minutes: ${RB_OTP_VALID_MINUTES:5}
+    max-attempts: ${RB_OTP_MAX_ATTEMPTS:5}
+    resend-cooldown-seconds: ${RB_OTP_RESEND_COOLDOWN_SECONDS:30}
+    max-sends-per-hour: ${RB_OTP_MAX_SENDS_PER_HOUR:5}
+    # TEST mode only: FIXED = every code is test-fixed-code; GENERATED = random code, read via the DEV OTP lookup.
+    test-strategy: ${RB_OTP_TEST_STRATEGY:GENERATED}
+    test-fixed-code: ${RB_OTP_TEST_CODE:}
+    # Key for GET /api/dev/otp (header X-RB-Dev-Key). Empty = lookup off. Never set in production.
+    dev-access-key: ${RB_DEV_ACCESS_KEY:}
+  notify:
+    # Provider settings (environment only). Channel choice: rb.notify.sms/email/push per profile.
+    smtp:
+      host: ${RB_SMTP_HOST:}
+      port: ${RB_SMTP_PORT:587}
+      username: ${RB_SMTP_USERNAME:}
+      password: ${RB_SMTP_PASSWORD:}
+      from: ${RB_SMTP_FROM:}
+    fcm:
+      service-account-json-base64: ${RB_FCM_SERVICE_ACCOUNT_JSON_BASE64:}
   geocoding:
     # Address search for pickup/drop: "none" = only places RideBokking knows; "nominatim" = also OpenStreetMap (free, no key).
     provider: ${RB_GEOCODER:none}
@@ -63,6 +86,18 @@ rb:
   upload:
     dir: ${RB_UPLOAD_DIR:uploads}
     max-bytes: 5242880
+  public:
+    # Customer website address used in email links (https://...). Empty = relative link.
+    customer-web-url: ${RB_PUBLIC_CUSTOMER_WEB_URL:}
+  storage:
+    # LOCAL = folder rb.upload.dir (lost on a cloud redeploy). S3 = private S3-compatible bucket (R2, S3, B2, MinIO).
+    provider: ${RB_STORAGE_PROVIDER:LOCAL}
+    s3:
+      endpoint: ${RB_STORAGE_S3_ENDPOINT:}
+      bucket: ${RB_STORAGE_S3_BUCKET:}
+      region: ${RB_STORAGE_S3_REGION:auto}
+      access-key: ${RB_STORAGE_S3_ACCESS_KEY:}
+      secret-key: ${RB_STORAGE_S3_SECRET_KEY:}
 
 logging:
   level:
@@ -86,8 +121,11 @@ rb:
   db:
     embedded: ${RB_DB_EMBEDDED:true}
   otp:
-    # Test accounts (users.test_account = true) may use this code. Real numbers still get a random OTP.
+    # Local testing machine: random codes, shown in the send response and the log (never on a hosted server).
+    mode: ${RB_OTP_MODE:TEST}
+    # Test accounts (users.test_account = true) may also use this code. Real numbers still get a random OTP.
     test-fixed-code: "123456"
+    dev-access-key: ${RB_DEV_ACCESS_KEY:testing-dev-key}
   geocoding:
     # Free OpenStreetMap search for testing (max 1 request per second, cached). Live needs its own provider.
     provider: ${RB_GEOCODER:nominatim}
@@ -102,6 +140,9 @@ spring:
     url: ${RB_DB_URL}
     username: ${RB_DB_USER}
     password: ${RB_DB_PASSWORD}
+server:
+  # Behind Render's proxy: take the client IP from X-Forwarded-For (trusted internal proxies only), for rate limits.
+  forward-headers-strategy: ${RB_FORWARD_HEADERS_STRATEGY:native}
 rb:
   env: production
   db:

@@ -7,6 +7,7 @@ import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import 'razorpay_checkout.dart';
 
 /// Lets the user pick a payment method allowed by Admin (from app-config).
 class PaymentMethodPicker extends StatelessWidget {
@@ -114,17 +115,46 @@ class _SandboxPaymentScreenState extends State<SandboxPaymentScreen> {
   }
 }
 
-/// After a module API created a payment: CASH needs nothing more; online opens the sandbox screen
-/// (testing) or reports that the real gateway is not configured yet.
+/// After a module API created a payment: CASH needs nothing more. Online payments open the sandbox screen
+/// (local testing server) or Razorpay's checkout (hosted DEV uses Razorpay TEST mode: no real money moves).
+/// The server always checks Razorpay's proof; the app never decides that a payment succeeded.
 Future<String?> completeOnlinePayment(BuildContext context, Map<String, dynamic> paymentJson, String description) async {
   final p = Payment.fromJson(paymentJson);
   if (p.method == 'CASH' || p.status == 'SUCCESS') return p.status;
   final s = context.read<AppState>();
-  if (p.provider == 'SANDBOX_SIMULATOR' || s.config.sandboxPayments) {
+  if (p.provider == 'SANDBOX_SIMULATOR' || (p.provider == null && s.config.sandboxPayments)) {
     return Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => SandboxPaymentScreen(paymentRef: p.ref, amount: p.amount, description: description)),
     );
+  }
+  if (p.provider == 'RAZORPAY' && p.providerOrderId != null) {
+    try {
+      final m = await s.api.get('/api/payments/methods') as Map<String, dynamic>;
+      final keyId = m['keyId'] as String?;
+      if (keyId == null) throw Exception(context.mounted ? context.tr('gateway_not_configured') : 'Online payment is not available');
+      if (m['testMode'] == true && context.mounted) showInfo(context, context.tr('razorpay_test_notice'));
+      final u = s.user;
+      final r = await checkoutLauncher.open(
+        keyId: keyId,
+        orderId: p.providerOrderId!,
+        amountPaise: (p.amount * 100).round(),
+        description: description,
+        name: u?.fullName,
+        phone: u?.phone,
+        email: u?.email,
+      );
+      if (r.proof == null) {
+        if (r.error != null && context.mounted) showInfo(context, r.error!);
+        return null; // the booking stays unpaid until it times out; the user can try again
+      }
+      final done = await s.api.post('/api/payments/${p.ref}/verify',
+          {'providerPaymentId': r.proof!.paymentId, 'signature': r.proof!.signature});
+      return Payment.fromJson(done as Map<String, dynamic>).status;
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+      return null;
+    }
   }
   showInfo(context, context.tr('gateway_not_configured'));
   return null;

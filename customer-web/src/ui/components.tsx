@@ -4,6 +4,7 @@ import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { money } from '../lib/format';
 import { Icon } from './Icon';
+import { openRazorpayCheckout } from '../lib/razorpay';
 
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
@@ -138,18 +139,20 @@ export function Toaster() {
   return t ? <div className={'toast' + (t.bad ? ' bad' : '')} role="status">{t.text}</div> : null;
 }
 
-// ---------- sandbox payment (testing only) ----------
-export interface PaymentView { paymentRef: string; amount: number; status: string; method: string; provider?: string }
+// ---------- payment (sandbox simulator in local testing, Razorpay test/live checkout on hosted servers) ----------
+export interface PaymentView { paymentRef: string; amount: number; status: string; method: string; provider?: string; providerOrderId?: string }
 
 /**
- * After an API created a payment: cash needs nothing more. In the testing environment the sandbox
- * simulator plays the gateway (tester picks success/failure). No real money moves.
+ * After an API created a payment: cash needs nothing more. Local testing uses the sandbox simulator (tester picks
+ * success/failure). Hosted DEV/production opens Razorpay's checkout; DEV accepts only Razorpay TEST keys.
  */
 export function PaymentDialog({ payment, description, onDone }: { payment: PaymentView; description: string; onDone: (status: string | null) => void }) {
-  const { api, config } = useAuth();
+  const { api, config, user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const sandbox = payment.provider === 'SANDBOX_SIMULATOR' || config.paymentSandbox;
+  const [testMode, setTestMode] = useState<boolean | null>(null);
+  const sandbox = payment.provider === 'SANDBOX_SIMULATOR' || (payment.provider == null && config.paymentSandbox);
+  const razorpay = payment.provider === 'RAZORPAY' && !!payment.providerOrderId;
   const complete = async (success: boolean) => {
     setBusy(true);
     setErr(null);
@@ -163,8 +166,29 @@ export function PaymentDialog({ payment, description, onDone }: { payment: Payme
       setBusy(false);
     }
   };
+  const payOnline = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const m = await api.get<{ keyId?: string; testMode?: boolean }>('/api/payments/methods');
+      if (!m.keyId) throw new Error('Online payment is not available right now.');
+      setTestMode(!!m.testMode);
+      const proof = await openRazorpayCheckout({
+        keyId: m.keyId, orderId: payment.providerOrderId!, amountPaise: Math.round(payment.amount * 100), description,
+        prefill: { name: user?.fullName, contact: user?.phone, email: user?.email ?? undefined },
+      });
+      if (!proof) { setBusy(false); return; } // closed the window: booking stays unpaid until it times out
+      const r = await api.post<PaymentView>(`/api/payments/${payment.paymentRef}/verify`,
+        { providerPaymentId: proof.razorpay_payment_id, signature: proof.razorpay_signature });
+      onDone(r.status);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <Modal title="Test payment" onClose={() => onDone(null)}>
+    <Modal title={sandbox ? 'Test payment' : 'Payment'} onClose={() => onDone(null)}>
       {sandbox ? (
         <div className="stack">
           <div className="alert alert-warn">Testing environment: no real money moves. Choose what the payment gateway should answer.</div>
@@ -174,8 +198,18 @@ export function PaymentDialog({ payment, description, onDone }: { payment: Payme
           <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => complete(true)}><Icon name="check" />Payment succeeds</button>
           <button className="btn btn-lg" disabled={busy} onClick={() => complete(false)}><Icon name="close" />Payment fails</button>
         </div>
+      ) : razorpay ? (
+        <div className="stack">
+          {(testMode ?? config.environment !== 'PRODUCTION') && (
+            <div className="alert alert-warn">Test payment (Razorpay test mode): no real money moves. Use Razorpay test cards or test UPI.</div>
+          )}
+          <div><div className="muted small">{description}</div><div className="big-amount">{money(payment.amount)}</div>
+            <div className="muted small mono">Ref {payment.paymentRef}</div></div>
+          {err && <div className="alert alert-bad" role="alert">{err}</div>}
+          <button className="btn btn-primary btn-lg" disabled={busy} onClick={payOnline}><Icon name="check" />{busy ? 'Waiting for payment…' : 'Pay ' + money(payment.amount)}</button>
+        </div>
       ) : (
-        <div className="alert alert-info">The online payment gateway is not set up in this environment yet. Your booking is saved; pay later from My trips.</div>
+        <div className="alert alert-info">Online payment is not set up in this environment yet. Your booking is saved; pay later from My trips.</div>
       )}
     </Modal>
   );

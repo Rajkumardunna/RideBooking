@@ -32,9 +32,14 @@ public class AdminSystemController {
     private final AuditService audit;
     private final NotificationTemplateRepository templates;
     private final NotificationRepository notifications;
+    private final com.ridebokking.geo.AdminScope adminScope;
+    private final com.ridebokking.auth.OtpPolicy otpPolicy;
 
     public AdminSystemController(SettingsService settings, AuditLogRepository auditLogs, AuditService audit,
-                                 NotificationTemplateRepository templates, NotificationRepository notifications) {
+                                 NotificationTemplateRepository templates, NotificationRepository notifications,
+                                 com.ridebokking.geo.AdminScope adminScope, com.ridebokking.auth.OtpPolicy otpPolicy) {
+        this.adminScope = adminScope;
+        this.otpPolicy = otpPolicy;
         this.settings = settings;
         this.auditLogs = auditLogs;
         this.audit = audit;
@@ -48,7 +53,9 @@ public class AdminSystemController {
                                   @NotBlank String languageCode, @NotBlank @Size(max = 200) String title,
                                   @NotBlank @Size(max = 2000) String body, Boolean active, @NotBlank String reason) {}
 
+    /** System settings hold business rules and provider choices: Super Admin only (gap: admin settings access). */
     @GetMapping("/settings")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public List<SystemSetting> settings(@RequestParam(required = false) String category) {
         return category == null || category.isBlank() ? settings.all() : settings.byCategory(category);
     }
@@ -56,7 +63,21 @@ public class AdminSystemController {
     @PutMapping("/settings/{key}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public SystemSetting update(@PathVariable String key, @Valid @RequestBody SettingUpdate r) {
+        if (com.ridebokking.auth.OtpPolicy.KEY_MODE.equals(key) && !"ENV".equalsIgnoreCase(r.value().trim())) {
+            var mode = com.ridebokking.auth.OtpPolicy.parseModeOrNull(r.value());
+            if (mode == null || !otpPolicy.allowedModes().contains(mode)) {
+                throw com.ridebokking.common.ApiException.badRequest("OTP_MODE_NOT_ALLOWED",
+                        "Allowed OTP modes here: " + otpPolicy.allowedModes());
+            }
+        }
         return settings.update(key, r.value(), CurrentUser.id(), r.reason());
+    }
+
+    /** Authentication and OTP policy in force (environment limits applied). Super Admin only; no secrets. */
+    @GetMapping("/auth/otp-policy")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public java.util.Map<String, Object> otpPolicy() {
+        return otpPolicy.describe();
     }
 
     @GetMapping("/audit-logs")
@@ -101,6 +122,8 @@ public class AdminSystemController {
     /** Delivery tracking: every notification with channel, provider and status. */
     @GetMapping("/notifications")
     public Page<Notification> notificationLog(@RequestParam(defaultValue = "0") int page) {
+        List<Long> cities = adminScope.cityFilter(); // City Admin: only people in their cities
+        if (cities != null) return notifications.findForCities(cities, PageRequest.of(page, 50));
         return notifications.findAllByOrderByCreatedAtDesc(PageRequest.of(page, 50));
     }
 

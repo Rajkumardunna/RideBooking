@@ -46,13 +46,15 @@ public class MatchingService {
     private final SettingsService settings;
     private final NotificationService notifications;
     private final RideSafety safety;
+    private final com.ridebokking.realtime.RealtimePublisher realtime;
     private final TransactionTemplate tx;
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager em;
 
     public MatchingService(NamedParameterJdbcTemplate jdbc, LocalRideRepository rides, RideOfferRepository offers,
                            SettingsService settings, NotificationService notifications, RideSafety safety,
-                           PlatformTransactionManager txManager) {
+                           PlatformTransactionManager txManager, com.ridebokking.realtime.RealtimePublisher realtime) {
+        this.realtime = realtime;
         this.jdbc = jdbc;
         this.rides = rides;
         this.offers = offers;
@@ -136,6 +138,8 @@ public class MatchingService {
         o.setOfferedAt(now);
         o.setExpiresAt(now.plusSeconds(settings.getInt("localride.offer_timeout_seconds", 30)));
         offers.save(o);
+        realtime.publishToUser(c.driverId(), "offers", java.util.Map.of("type", "RIDE_OFFER", "offerId", o.getId(),
+                "rideId", ride.getId(), "expiresAt", o.getExpiresAt().toString()));
         ride.setMatchAttempts(ride.getMatchAttempts() + 1);
         rides.save(ride);
         notifications.notify(c.driverId(), "RIDE_UPDATE", AuthService.params("message",

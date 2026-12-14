@@ -2,6 +2,9 @@
 /// missing optional fields become null.
 library;
 
+import 'branding.dart';
+import 'prefs.dart';
+
 import 'app_update.dart';
 
 double toDouble(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
@@ -73,7 +76,17 @@ class AppConfig {
     required this.languages,
     this.minSupportedVersion = '0.1.0',
     this.latestRelease,
+    this.environment = Prefs.buildEnvironment,
+    this.branding = const BrandingConfig(),
+    this.splash = const SplashConfig(),
   });
+
+  /// Official brand text (central, Super Admin controlled) and splash animation settings.
+  final BrandingConfig branding;
+  final SplashConfig splash;
+
+  /// TESTING, DEV or PRODUCTION, as the server reports it (the build's own value until the server answers).
+  final String environment;
 
   final bool introEnabled;
   final String defaultLanguage;
@@ -93,8 +106,9 @@ class AppConfig {
         defaultLanguage: 'en',
         emergencyNumber: '112',
         supportPhone: null,
-        paymentMethods: const ['UPI', 'DEBIT_CARD', 'CREDIT_CARD', 'NET_BANKING', 'CASH'],
-        sandboxPayments: true,
+        // Server not reached yet: never advertise online payment or the sandbox (gap: sandbox fallback).
+        paymentMethods: const ['CASH'],
+        sandboxPayments: false,
         developerCredit: developerSignature,
         languages: const ['en', 'te', 'hi'],
       );
@@ -142,18 +156,24 @@ class AppConfig {
       languages: langCodes(),
       minSupportedVersion: minV is String && minV.isNotEmpty ? minV : fb.minSupportedVersion,
       latestRelease: ReleaseInfo.fromJson(pick(['latestRelease'])),
+      environment: pick(['environment']) is String ? (pick(['environment']) as String).toUpperCase() : fb.environment,
+      branding: BrandingConfig.fromJson(pick(['branding'])),
+      splash: SplashConfig.fromJson(pick(['splash'])),
     );
   }
 }
 
 class Payment {
-  Payment({required this.ref, required this.amount, required this.status, required this.method, this.purpose, this.provider});
+  Payment({required this.ref, required this.amount, required this.status, required this.method, this.purpose, this.provider, this.providerOrderId});
   final String ref;
   final double amount;
   final String status;
   final String method;
   final String? purpose;
   final String? provider;
+
+  /// The gateway's order id (Razorpay), needed to open its checkout.
+  final String? providerOrderId;
 
   factory Payment.fromJson(Map<String, dynamic> j) => Payment(
         ref: '${j['paymentRef'] ?? ''}',
@@ -162,6 +182,7 @@ class Payment {
         method: '${j['method'] ?? ''}',
         purpose: str(j['purpose']),
         provider: str(j['provider']),
+        providerOrderId: str(j['providerOrderId']),
       );
 }
 

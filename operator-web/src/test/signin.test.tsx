@@ -40,7 +40,7 @@ describe('staff sign-in form', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'short');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(screen.getByText('Password has at least 8 characters')).toBeInTheDocument();
-    expect(calls).toHaveLength(0);
+    expect(calls.filter((c) => c.url !== '/api/public/app-config')).toHaveLength(0); // only the environment badge may call
     const field = screen.getByLabelText('Password') as HTMLInputElement;
     expect(field.type).toBe('password');
     await userEvent.click(screen.getByRole('button', { name: 'Show password' }));

@@ -13,6 +13,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Simple per-IP limit (token bucket). Login/OTP endpoints get a strict limit; other APIs a wider one.
  * Kept in memory: with several backend servers, use Redis instead (see docs/12_Security_Documentation.md).
+ * The client address is {@code getRemoteAddr()}: behind Render's proxy, the dev and production profiles set
+ * {@code server.forward-headers-strategy: native}, so Tomcat replaces it with the X-Forwarded-For client address
+ * only when the request came through a trusted internal proxy (gap C5).
  */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
@@ -41,7 +44,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         String path = req.getRequestURI();
         if (!path.startsWith("/api/")) { chain.doFilter(req, res); return; }
-        boolean auth = path.startsWith("/api/auth/");
+        boolean auth = path.startsWith("/api/auth/") || path.startsWith("/api/dev/");
         String key = (auth ? "A:" : "G:") + req.getRemoteAddr();
         if (buckets.size() > 50_000) buckets.clear(); // memory safety
         Bucket b = buckets.computeIfAbsent(key, k -> new Bucket(auth ? AUTH_PER_MINUTE : API_PER_MINUTE));

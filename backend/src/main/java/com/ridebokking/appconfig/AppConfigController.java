@@ -25,9 +25,11 @@ public class AppConfigController {
     private final I18nService i18n;
     private final PaymentService payments;
     private final AppProperties props;
+    private final BrandingConfig branding;
 
-    public AppConfigController(SettingsService settings, I18nService i18n, PaymentService payments, AppProperties props) {
+    public AppConfigController(SettingsService settings, I18nService i18n, PaymentService payments, AppProperties props, BrandingConfig branding) {
         this.settings = settings;
+        this.branding = branding;
         this.i18n = i18n;
         this.payments = payments;
         this.props = props;
@@ -36,10 +38,13 @@ public class AppConfigController {
     @GetMapping("/api/public/app-config")
     public Map<String, Object> config() {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("appName", "RideBokking");
-        m.put("busBrand", "BookTheBus");
+        Map<String, Object> brand = branding.branding();
+        m.put("appName", brand.get("appName"));
+        m.put("busBrand", BrandingConfig.SERVICES.get("BUS"));
+        m.put("branding", brand);
+        m.put("splash", branding.splash());
         m.put("developerCredit", DEVELOPER_CREDIT);
-        m.put("environment", props.isTesting() ? "TESTING" : "PRODUCTION");
+        m.put("environment", props.environmentLabel());
         m.put("minSupportedVersion", settings.getString("app.min_supported_version", "0.1.0"));
         m.put("latestRelease", latestRelease());
         m.put("defaultLanguage", i18n.defaultLanguage());
@@ -72,7 +77,7 @@ public class AppConfigController {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("version", settings.getString("app.latest_version", "0.1.0"));
         r.put("build", settings.getInt("app.latest_build", 1));
-        r.put("channel", props.isTesting() ? "TESTING" : "PRODUCTION");
+        r.put("channel", props.environmentLabel());
         String notes = settings.getString("app.release_notes", "-");
         if (!"-".equals(notes)) r.put("releaseNotes", notes);
         String url = settings.getString("app.apk_url", "-");

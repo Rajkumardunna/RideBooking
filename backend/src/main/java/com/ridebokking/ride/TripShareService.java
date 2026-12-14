@@ -11,6 +11,9 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,17 +26,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TripShareService {
 
+    private static final Logger log = LoggerFactory.getLogger(TripShareService.class);
+
     private final TripShareRepository shares;
     private final JdbcTemplate jdbc;
     private final SettingsService settings;
     private final NotificationService notifications;
+    private final String linkBase;
 
-    public TripShareService(TripShareRepository shares, JdbcTemplate jdbc, SettingsService settings, NotificationService notifications) {
+    public TripShareService(TripShareRepository shares, JdbcTemplate jdbc, SettingsService settings, NotificationService notifications,
+                            @Value("${rb.public.customer-web-url:}") String customerWebUrl) {
         this.shares = shares;
         this.jdbc = jdbc;
         this.settings = settings;
         this.notifications = notifications;
+        this.linkBase = customerWebUrl == null ? "" : customerWebUrl.trim().replaceAll("/+$", "");
     }
+
+    /** Absolute link to the customer website's share page, or null when the website URL is not configured. */
+    String shareUrl(String token) { return linkBase.isEmpty() ? null : linkBase + "/share/" + token; }
 
     @Transactional
     public TripShare create(Long userId, String rideType, Long rideId, String contactName, String contactPhone) {
@@ -50,11 +61,14 @@ public class TripShareService {
         s.setContactPhone(contactPhone == null || contactPhone.isBlank() ? null : contactPhone);
         s.setExpiresAt(Instant.now().plus(Duration.ofHours(settings.getInt("localride.share_link_hours", 6))));
         shares.save(s);
-        if (s.getContactPhone() != null) {
+        s.setShareUrl(shareUrl(s.getToken()));
+        if (s.getContactPhone() != null && s.getShareUrl() == null) {
+            log.warn("Trip share SMS not sent: RB_PUBLIC_CUSTOMER_WEB_URL is not set, so there is no link to send");
+        } else if (s.getContactPhone() != null) {
             User contact = new User();
             contact.setId(-1L);
             contact.setPhone(s.getContactPhone());
-            notifications.sendSms(contact, "RideBokking: your contact shared a live trip with you. Track: /share/" + s.getToken());
+            notifications.sendSms(contact, "RideBokking: your contact shared a live trip with you. Track: " + s.getShareUrl());
         }
         return s;
     }

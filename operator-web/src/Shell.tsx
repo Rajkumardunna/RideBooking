@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { EnvBadge } from './ui/EnvBadge';
 import { NavLink, Outlet } from 'react-router-dom';
 import { ACCENTS, ThemeMode, useAuth, useTheme } from './lib/auth';
 import { visibleNav } from './nav';
@@ -7,7 +8,7 @@ import { BrandMark, Icon } from './ui/Icon';
 import { StatusBadge } from './ui/components';
 
 export function Shell() {
-  const { user, logout } = useAuth();
+  const { api, user, logout } = useAuth();
   const { operator, staffRole } = useOperator();
   const { mode, setMode, accent, setAccent } = useTheme('rb.operator');
   const [open, setOpen] = useState(false);
@@ -37,7 +38,7 @@ export function Shell() {
         <header className="topbar">
           <button className="btn btn-ghost menu-btn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button>
           <span className="topbar-brand"><BrandMark size={26} /><b>Operator Portal</b></span>
-          <span className="env-badge" title="Testing environment: sandbox payments and test data">TESTING</span>
+          <EnvBadge api={api} />
           <span className="small" style={{ fontWeight: 600 }}>{operator.name}</span> <StatusBadge value={operator.status} />
           <div className="spacer" />
           <label className="sr-only" htmlFor="theme">Theme</label>

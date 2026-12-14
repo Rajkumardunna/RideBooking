@@ -37,6 +37,9 @@ public class User {
     private String referralCode;
     private Long referredBy;
     private boolean testAccount;
+    private int failedLoginCount;
+    private Instant loginLockedUntil;
+    private boolean emailVerified;
     private Instant createdAt = Instant.now();
     private Instant updatedAt = Instant.now();
     private Instant deletedAt;

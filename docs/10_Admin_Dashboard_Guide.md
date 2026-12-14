@@ -187,3 +187,29 @@ text** (saved as draft), **Publish drafts** (reason), **Export JSON**, **Import 
 ### Routes
 Bus routes are created by operators. Admin sees the public popular routes; a full admin list of all
 routes is **not available yet** (needs a server endpoint).
+
+### Branding and splash (Super Admin only – Settings)
+
+Settings in the **BRANDING** and **SPLASH** groups control the text and animation the apps show at start-up.
+Each change needs a reason and is written to the audit log. City Admin and Support Admin cannot change them.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `branding.app_name` | App name on the splash | RideBokking |
+| `branding.tagline` (+ `.te`, `.hi`) | Line under the services | `-` = built-in "Every journey has a purpose." |
+| `branding.devotional` (+ `.te`, `.hi`) | Devotional line | `-` = built-in "May God's blessings travel with you." |
+| `branding.devotional.enabled` | Show the devotional line at all | true |
+| `branding.journey_tagline` (+ `.te`, `.hi`) | Closing line | `-` = built-in "YOUR JOURNEY. YOUR DESTINATION." |
+| `splash.animation.enabled` | Animation on/off | true |
+| `splash.animation.duration_ms` | 1500–6000 | 2600 |
+| `splash.animation.vehicles` | Any of CAR, BUS, BIKE, AUTO, in order | CAR,BUS,BIKE,AUTO |
+| `splash.animation.route_style` | DASHED, SOLID or GLOW | DASHED |
+| `splash.animation.reduced_motion` | STATIC or FADE | STATIC |
+| `splash.animation.low_end_fallback` | SIMPLE or STATIC | SIMPLE |
+
+`-` means "use the built-in translated text". Text is limited to 120 characters and may not contain `<` or `>`.
+Phones pick up a change the next time they load the app settings.
+
+### Menu change (DEV cycles)
+
+**Routes** is shown only to Super Admin and City Admin (the API allows only those roles). **DEV Test Codes** shows OTP codes only on DEV/testing servers in TEST OTP mode.

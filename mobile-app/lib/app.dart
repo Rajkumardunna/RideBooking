@@ -7,6 +7,7 @@ import 'core/l10n.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_shell.dart';
 import 'features/intro/intro_screen.dart';
+import 'features/intro/journey_splash.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
@@ -56,14 +57,18 @@ class _RootGateState extends State<RootGate> {
   }
 }
 
-/// First screen while the app starts: RideBokking name and today's journey quote.
+/// First screen while the app starts: the "Journey Begins" animation with the brand text.
+/// It is replaced the moment start-up finishes (it never waits for the animation to end).
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
   @override
-  Widget build(BuildContext context) => const Scaffold(
+  Widget build(BuildContext context) => Scaffold(
         backgroundColor: RbColors.ink,
-        body: BrandQuoteView(
-          footer: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF8FA0B8))),
+        body: JourneySplash(
+          footer: Semantics(
+            label: context.tr('splash_loading'),
+            child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF8FA0B8))),
+          ),
         ),
       );
 }

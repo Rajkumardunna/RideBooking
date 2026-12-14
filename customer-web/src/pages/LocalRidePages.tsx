@@ -8,6 +8,8 @@ import { Async, errorText, PaymentDialog, PaymentView, StatusBadge, toast, useAs
 import { Icon } from '../ui/Icon';
 import { LatLng, Marker, TileMap } from '../ui/TileMap';
 import { Row } from './BusPages';
+import { RateRideButton, SavedPlacePicker, ShareTripButton } from './MorePages';
+import { ReportBlockButton } from './SafetyPages';
 
 interface Fare { total: number; [k: string]: unknown }
 interface Option { vehicleType: string; fare: Fare; pickupEtaMinutes?: number; availableDrivers: number; open?: boolean; serviceHours?: string }
@@ -121,6 +123,7 @@ export function LocalRidePage() {
             <li className={pickup ? 'done' : ''}><Icon name={pickup ? 'check' : 'target'} size={16} />Pickup {pickup ? 'set' : 'not set'}</li>
             <li className={drop ? 'done' : ''}><Icon name={drop ? 'check' : 'pin'} size={16} />Drop {drop ? 'set' : 'not set'}</li>
           </ol>
+          {user && <SavedPlacePicker pickup={pickup} drop={drop} onPickup={(p) => { setPickup(p); setDrop(null); }} onDrop={setDrop} />}
           {err && <div className="alert alert-bad" role="alert">{err}</div>}
           {!est ? (
             <button className="btn btn-primary btn-lg block" disabled={!pickup || !drop || busy} onClick={estimate}>{busy ? 'Checking…' : 'See prices'}</button>
@@ -154,7 +157,7 @@ export function LocalRidePage() {
 
 interface RideView {
   ride: { id: number; rideRef: string; status: string; vehicleType: string; estFare: number; finalFare?: number; cancellationFee?: number; paymentMethod: string; paymentStatus: string; pickupLat: number; pickupLng: number; dropLat: number; dropLng: number; requestedAt: string };
-  rideOtp?: string; person?: { name?: string; rating?: number; driverLat?: number; driverLng?: number }; vehicle?: Record<string, unknown>; etaMinutes?: number;
+  rideOtp?: string; person?: { userId?: number; name?: string; rating?: number; driverLat?: number; driverLng?: number }; vehicle?: Record<string, unknown>; etaMinutes?: number;
 }
 
 const ACTIVE = ['SEARCHING', 'ACCEPTED', 'ARRIVED', 'STARTED'];
@@ -215,6 +218,11 @@ export function LocalRideTrackPage() {
                 {r.status === 'COMPLETED' && r.paymentMethod !== 'CASH' && r.paymentStatus !== 'PAID' && <button className="btn btn-primary" onClick={payOnline}>Pay {money(r.finalFare ?? r.estFare)}</button>}
                 {r.status === 'COMPLETED' && r.paymentMethod === 'CASH' && r.paymentStatus !== 'PAID' && <p className="muted">Please pay the driver in cash.</p>}
               </div>
+              <div className="row">
+                {['ACCEPTED', 'ARRIVED', 'STARTED'].includes(r.status) && <ShareTripButton rideType="LOCAL" rideId={r.id} />}
+                {r.status === 'COMPLETED' && <RateRideButton rideType="LOCAL" rideId={r.id} who="driver" />}
+              </div>
+              {v.person?.userId != null && r.status !== 'SEARCHING' && <ReportBlockButton userId={v.person.userId} rideType="LOCAL_RIDE" rideId={r.id} who="driver" />}
               {payment && <PaymentDialog payment={payment} description={'Local ride ' + r.rideRef} onDone={(st) => { setPayment(null); if (st === 'SUCCESS') toast('Payment done.'); s.reload(); }} />}
             </div>
           );

@@ -21,7 +21,7 @@ export const NAV: NavGroup[] = [
   { title: 'Network', items: [
     { path: '/cities', label: 'Cities', icon: 'pin', roles: [SUPER, CITY] },
     { path: '/service-areas', label: 'Service Areas', icon: 'target', roles: [SUPER, CITY] },
-    { path: '/routes', label: 'Routes', icon: 'route', roles: [SUPER, CITY, SUPPORT] },
+    { path: '/routes', label: 'Routes', icon: 'route', roles: [SUPER, CITY] },
     { path: '/pricing', label: 'Pricing', icon: 'rupee', roles: [SUPER, CITY] },
   ] },
   { title: 'Operations', items: [
@@ -43,7 +43,9 @@ export const NAV: NavGroup[] = [
     { path: '/notifications', label: 'Notifications', icon: 'bell', roles: [SUPER, SUPPORT] },
     { path: '/roles', label: 'Roles & Permissions', icon: 'key', roles: [SUPER] },
     { path: '/audit', label: 'Audit Logs', icon: 'list', roles: [SUPER, SUPPORT] },
-    { path: '/settings', label: 'System Configuration', icon: 'settings', roles: [SUPER, CITY, SUPPORT] },
+    { path: '/settings', label: 'System Configuration', icon: 'settings', roles: [SUPER] },
+    { path: '/auth-policy', label: 'Sign-in & OTP', icon: 'key', roles: [SUPER] },
+    { path: '/dev-codes', label: 'DEV Test Codes', icon: 'shield', roles: [SUPER, SUPPORT] },
   ] },
 ];
 

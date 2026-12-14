@@ -4,9 +4,7 @@ import com.ridebokking.common.ApiException;
 import com.ridebokking.config.AppProperties;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import com.ridebokking.common.storage.ObjectStore;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -15,7 +13,8 @@ import org.springframework.web.multipart.MultipartFile;
  * Stores driver/vehicle documents safely:
  *  - only JPG, PNG and PDF, checked by the first bytes of the file (not by the name the user sent),
  *  - size limit from rb.upload.max-bytes,
- *  - stored under a random name in rb.upload.dir/driver-docs (the user's file name is never used as a path),
+ *  - stored under a random name in the private ObjectStore (local folder, or S3-compatible bucket so documents
+ *    survive redeploys); the user's file name is never used as a key,
  *  - files are only served back through the API after an owner/admin check.
  */
 @Component
@@ -23,63 +22,54 @@ public class DocumentStorage {
 
     public record Stored(String storedName, String contentType, long size) {}
 
-    private final Path dir;
+    static final String FOLDER = "driver-docs";
+
+    private final ObjectStore store;
     private final long maxBytes;
 
-    public DocumentStorage(AppProperties props) {
-        this.dir = Path.of(props.upload().dir(), "driver-docs").toAbsolutePath().normalize();
+    public DocumentStorage(AppProperties props, ObjectStore store) {
+        this.store = store;
         this.maxBytes = props.upload().maxBytes();
     }
+
+    /** LOCAL or S3, and whether files survive a redeploy (shown to Super Admin). */
+    public String provider() { return store.provider(); }
+
+    public boolean durable() { return store.durable(); }
 
     public Stored store(MultipartFile file) {
         if (file == null || file.isEmpty()) throw ApiException.badRequest("FILE_REQUIRED", "Please choose a file");
         if (file.getSize() > maxBytes) throw ApiException.badRequest("FILE_TOO_LARGE", "File is too large (max " + (maxBytes / 1024 / 1024) + " MB)");
-        byte[] head = new byte[8];
-        int n;
+        byte[] data;
         try (InputStream in = file.getInputStream()) {
-            n = in.readNBytes(head, 0, 8);
+            data = in.readNBytes((int) Math.min(maxBytes + 1, Integer.MAX_VALUE));
         } catch (IOException e) {
             throw ApiException.badRequest("FILE_UNREADABLE", "The file could not be read");
         }
-        String type = detect(head, n);
-        if (type == null) throw ApiException.badRequest("FILE_TYPE_NOT_ALLOWED", "Only JPG, PNG or PDF files are allowed");
-        String ext = switch (type) { case "image/jpeg" -> ".jpg"; case "image/png" -> ".png"; default -> ".pdf"; };
-        String name = UUID.randomUUID().toString().replace("-", "") + ext;
-        try {
-            Files.createDirectories(dir);
-            Path target = dir.resolve(name).normalize();
-            if (!target.startsWith(dir)) throw new IllegalStateException("bad path");
-            try (InputStream in = file.getInputStream()) {
-                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not save the document", e);
-        }
-        return new Stored(name, type, file.getSize());
+        return storeBytes(data);
     }
 
-    /** Same checks as store(), for data already in memory (used by the testing seeder). */
+    /** Same checks as store(), for data already in memory (also used by the testing seeder). */
     public Stored storeBytes(byte[] data) {
         if (data == null || data.length == 0) throw ApiException.badRequest("FILE_REQUIRED", "Please choose a file");
-        if (data.length > maxBytes) throw ApiException.badRequest("FILE_TOO_LARGE", "File is too large");
+        if (data.length > maxBytes) throw ApiException.badRequest("FILE_TOO_LARGE", "File is too large (max " + (maxBytes / 1024 / 1024) + " MB)");
         String type = detect(data, Math.min(8, data.length));
         if (type == null) throw ApiException.badRequest("FILE_TYPE_NOT_ALLOWED", "Only JPG, PNG or PDF files are allowed");
         String ext = switch (type) { case "image/jpeg" -> ".jpg"; case "image/png" -> ".png"; default -> ".pdf"; };
         String name = UUID.randomUUID().toString().replace("-", "") + ext;
         try {
-            Files.createDirectories(dir);
-            Files.write(dir.resolve(name).normalize(), data);
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not save the document", e);
+            store.put(FOLDER + "/" + name, data, type);
+        } catch (RuntimeException e) {
+            throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE",
+                    "The document could not be saved right now. Please try again.");
         }
         return new Stored(name, type, data.length);
     }
 
-    public Path path(String storedName) {
+    /** File content for an authorised download (the caller has already checked owner/admin rights). */
+    public byte[] read(String storedName) {
         if (storedName == null || !storedName.matches("[a-f0-9]{32}\\.(jpg|png|pdf)")) throw ApiException.notFound("File");
-        Path p = dir.resolve(storedName).normalize();
-        if (!p.startsWith(dir) || !Files.exists(p)) throw ApiException.notFound("File");
-        return p;
+        return store.get(FOLDER + "/" + storedName).orElseThrow(() -> ApiException.notFound("File"));
     }
 
     /** Magic bytes: JPEG FF D8 FF, PNG 89 50 4E 47 0D 0A 1A 0A, PDF %PDF. */

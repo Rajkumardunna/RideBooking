@@ -47,6 +47,14 @@ public final class DriverRepositories {
         List<VerificationDocument> findByStatusAndExpiresOnLessThanEqualAndExpiryAlertSentAtIsNull(String status, LocalDate day);
         List<VerificationDocument> findByStatusAndExpiresOnBefore(String status, LocalDate day);
         Page<VerificationDocument> findByStatusOrderByCreatedAtAsc(String status, Pageable p);
+
+        /** City Admin queue: paged in the database, so every page is full and totals are right. */
+        @org.springframework.data.jpa.repository.Query(
+                value = "select d from VerificationDocument d where d.status = :status and d.userId in "
+                        + "(select p.userId from DriverProfile p where p.cityId in :cityIds) order by d.createdAt asc",
+                countQuery = "select count(d) from VerificationDocument d where d.status = :status and d.userId in "
+                        + "(select p.userId from DriverProfile p where p.cityId in :cityIds)")
+        Page<VerificationDocument> findByStatusInCities(String status, Collection<Long> cityIds, Pageable p);
     }
 
     public interface SubscriptionPlanRepository extends JpaRepository<SubscriptionPlan, Long> {

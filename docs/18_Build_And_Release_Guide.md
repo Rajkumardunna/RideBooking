@@ -66,3 +66,20 @@ owned by it, and the role's password in the Windows user variable `RB_TEST_DB_PA
 
 The test database is emptied and rebuilt by Flyway on every run. The log is `builds\reports\mvn-pg18-test.log`.
 The password is passed only through the process environment and is never written to the log.
+
+## 6. DEV APK (talks to the hosted DEV API)
+
+Version 0.3.0 build 6, package `com.ridebokking.test`.
+
+**GitHub Actions (preferred):** set the repository variable `RB_DEV_API_URL` to the `https://` address of the DEV API,
+then run workflow **dev-build** with target `android-dev-apk`. The APK is attached to the run as an artifact.
+
+**On the PC:**
+```
+cd mobile-app
+flutter build apk --release --dart-define=RB_API_BASE=https://<dev-api-host> --dart-define=RB_ENV=DEV
+```
+Record the SHA-256 of `build\app\outputs\flutter-apk\app-release.apk` in `builds\reports\apk-build.md`.
+
+The cloud machine used for the 14-Dec-2026 work has no Android SDK, so no APK was built there.
+iOS still needs a Mac with Xcode and an Apple Developer account (signing).

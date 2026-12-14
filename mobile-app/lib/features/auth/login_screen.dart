@@ -384,7 +384,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   int _left = 0;
   bool _sending = false;
   bool _verifying = false;
-  String? _testOtp;
+  Map<dynamic, dynamic>? _otpInfo;
   String? _error;
 
   @override
@@ -415,7 +415,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
       final r = await context.read<AppState>().api.post('/api/auth/otp/send', {'phone': widget.phone, 'purpose': widget.purpose}, null, false);
       if (!mounted) return;
       setState(() {
-        _testOtp = (r as Map)['testOtp'] as String?;
+        _otpInfo = r as Map;
         _left = _wait;
       });
       _timer?.cancel();
@@ -471,7 +471,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
         const SizedBox(height: RbSpace.sm),
         Text(context.tr('otp_sent_to', {'phone': '+91 ${widget.phone}'}), style: t.bodyLarge),
         const SizedBox(height: RbSpace.lg),
-        if (_testOtp != null) TestOtpHint(code: _testOtp!),
+        if (_otpInfo != null) OtpDeliveryNotice(info: _otpInfo!),
         OtpBoxes(
           controller: _code,
           focusNode: _focus,
@@ -624,20 +624,37 @@ Future<void> pasteOtp(TextEditingController c, ValueChanged<String>? onCompleted
 }
 
 /// Testing build only: the backend returns the OTP so testers can continue without SMS.
-class TestOtpHint extends StatelessWidget {
-  const TestOtpHint({super.key, required this.code});
-  final String code;
+/// What the server said about the code it created. Says "sent" only when a real SMS went out; on DEV (TEST/LOG
+/// delivery) it tells the tester where the code comes from. Only a local testing server returns the code itself.
+class OtpDeliveryNotice extends StatelessWidget {
+  const OtpDeliveryNotice({super.key, required this.info});
+  final Map<dynamic, dynamic> info;
+
+  /// Translation key and values for [info]; null when a real SMS was sent (the normal screen text is enough).
+  static (String, Map<String, String>)? message(Map<dynamic, dynamic> info) {
+    final code = info['testOtp'];
+    if (code is String && code.isNotEmpty) return ('test_otp_hint', {'code': code});
+    if (info['sent'] == true) return null;
+    if (info['delivery'] == 'TEST') return ('otp_dev_test_mode', const {});
+    if (info['delivery'] == 'LOG') return ('otp_dev_log_mode', const {});
+    return null;
+  }
+
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: RbSpace.md),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: RbColors.warning.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-        child: Row(children: [
-          const Icon(Icons.science_outlined, color: RbColors.warning),
-          const SizedBox(width: 8),
-          Expanded(child: Text(context.tr('test_otp_hint', {'code': code}))),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final m = message(info);
+    if (m == null) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: RbSpace.md),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: RbColors.warning.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        const Icon(Icons.science_outlined, color: RbColors.warning),
+        const SizedBox(width: 8),
+        Expanded(child: Text(context.tr(m.$1, m.$2))),
+      ]),
+    );
+  }
 }
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -654,7 +671,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   bool _sent = false;
   bool _busy = false;
   bool _hideNew = true;
-  String? _testOtp;
+  Map<dynamic, dynamic>? _otpInfo;
 
   Future<void> _send() async {
     if (!Fmt.validPhone(_phone.text)) {
@@ -666,7 +683,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       final r = await context.read<AppState>().api.post('/api/auth/otp/send', {'phone': _phone.text.trim(), 'purpose': 'RESET_PASSWORD'}, null, false);
       setState(() {
         _sent = true;
-        _testOtp = (r as Map)['testOtp'] as String?;
+        _otpInfo = r as Map;
       });
     } catch (e) {
       if (mounted) showError(context, e);
@@ -715,7 +732,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           ),
           const SizedBox(height: RbSpace.md),
           if (_sent) ...[
-            if (_testOtp != null) TestOtpHint(code: _testOtp!),
+            if (_otpInfo != null) OtpDeliveryNotice(info: _otpInfo!),
             TextFormField(
               controller: _otp,
               keyboardType: TextInputType.number,

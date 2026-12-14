@@ -1,0 +1,31 @@
+# RideBokking DEV health check (read-only; never signs in).
+# Uses repository variables RB_DEV_API_URL, RB_DEV_ADMIN_URL, RB_DEV_OPERATOR_URL, RB_DEV_CUSTOMER_URL.
+# Run it from the Actions tab ("Run workflow") after a DEV deploy.
+# Note: GitHub runs "schedule" only from the default branch, so the timer starts working only if this
+# file reaches main. Until then, use the manual run (or an uptime monitor on <api>/actuator/health).
+name: dev-health
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"   # every 6 hours (keeps Actions minutes low)
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check DEV API and portals
+        env:
+          RB_DEV_API_URL: ${{ vars.RB_DEV_API_URL }}
+          RB_DEV_ADMIN_URL: ${{ vars.RB_DEV_ADMIN_URL }}
+          RB_DEV_OPERATOR_URL: ${{ vars.RB_DEV_OPERATOR_URL }}
+          RB_DEV_CUSTOMER_URL: ${{ vars.RB_DEV_CUSTOMER_URL }}
+        run: node scripts/dev-health-check.mjs

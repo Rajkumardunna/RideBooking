@@ -134,3 +134,33 @@ Simple English. Newest entries at the bottom of each day.
 - Translation files are decoded directly (files over 50 KB were decoded in a background isolate, which hung widget tests).
 - Data: switched off four leftover end-to-end test routes (operator action with reason; nothing deleted) so their stops no longer appear in address search.
 - APK `builds\testing\ci-7ec4e61-run48963181070\RideBokking-Test-0.2.1.apk`, SHA-256 `a6355ca9508bec3236372fb571c4876eae0c3dac2aa23697532ee98cb830998d`.
+
+### DEV platform cycles 0–6 (14-Dec-2026, app 0.3.0 build 6, not yet committed – base 52f8df7)
+- **Sign-in**: OTP modes TEST / SMS / LOG / DISABLED (`RB_OTP_MODE`); TEST and LOG are refused in production. DEV test codes
+  readable only by Super/Support Admin or with the DEV access key. Password lockout kept in the database. Email verification.
+- **Fixes**: blocked users were still matched (C1); OTP silently dropped on hosted servers (C2); manual refund did not update
+  the payment (C6); client IP behind the proxy (C5); environment label (C8); mobile SOS during a ride was rejected
+  (ride type name); trip-share SMS carried a link that could not open; City Admin dashboard and Support Admin "Routes"
+  asked for data their role may not see.
+- **Payments**: Razorpay test mode (orders, signature check, webhooks, refunds, reconciliation); live keys refused outside production.
+- **Storage**: LOCAL or S3-compatible private bucket for driver documents.
+- **Realtime and safety**: ride, offer, FriendlyRide, bus location and SOS events over STOMP with subscription checks;
+  admin SOS auto-refresh; FCM push and SMTP email senders.
+- **Clients**: customer website gains Safety/SOS, report/block, notifications, saved places, devices, reward points, trip
+  sharing and the public shared-trip page, ratings and the help chatbot. Android gains report/block and Razorpay checkout;
+  the DEV APK defaults to the HTTPS DEV API with no cleartext.
+- **Hosting**: static-site nginx with CSP and security headers, SPA deep links, cache rules (verified with nginx).
+  `scripts/dev-health-check.mjs` + `dev-health` workflow; `scripts/db/` backup and restore-check (both run).
+- **Tests**: backend 137, admin 49, operator 32, customer 35, Flutter 51, API end-to-end 94, new browser smoke test
+  (`tests/e2e/browser-smoke.mjs`: 6 roles × 3 screen sizes, 243 page views, 0 problems).
+- **Guides**: `docs/22_DEV_Runbook_and_Recovery_Guide.md`, `docs/23_Testing_Team_Handover.md`.
+- No APK was built in this cycle (the cloud machine cannot download the Android SDK). Not tested on a physical phone.
+
+### Final completion round: splash, central branding, verification (14-Dec-2026, app 0.3.0 build 6, not committed – base 52f8df7)
+
+- **Journey Begins splash** (`mobile-app/lib/features/intro/journey_splash.dart`): the existing logo glows in the centre; car, bus, bike and auto leave the logo on curved GPS-style routes that draw progressively and end at gold location pins; then the branding text appears. Used on the start-up screen (navigates as soon as start-up finishes) and the welcome screen. Reduced motion shows the final layout; slow devices drop to a simpler animation. Logo not replaced. Guide: `24_Splash_and_Branding_Guide.md`.
+- **Central branding** (migration `V9__branding_splash_settings.sql`, `appconfig/BrandingConfig.java`): app name, service names line, tagline, devotional line (on by default, can be turned off) and journey tagline, each with English, Telugu and Hindi overrides; splash on/off, duration, vehicles, route style, reduced-motion and low-end behaviour. Only Super Admin can change them (reason required, audit-logged, values validated). Sent to apps in `/api/public/app-config` (`branding`, `splash`) and cached on the phone.
+- **Push tokens**: one device token belongs to one session only; dead tokens reported by FCM are cleared. The app has a token hook that does nothing until Firebase is configured.
+- **New tests**: OTP flows (register, OTP login, reset, staff onboarding), Razorpay flow with a stub server (forged proof, idempotent verify, retry plus late webhook, subscription payment), document storage validation, branding permissions, push token lifecycle, splash timing and layout.
+- **Found and fixed during verification**: a stale build copy of the old `db/dev/V7__dev_hyderabad_seed.sql` in `backend/target` made the DEV profile fail with "more than one migration with version 7". Source was already correct; always build with `mvn clean package`.
+- Results: backend 153/153, admin web 49, operator web 32, customer web 35, Flutter 65, API end-to-end 94/94, browser smoke 243 views with 0 problems, DEV-profile start-up check passed. All local; hosted DEV not tested.

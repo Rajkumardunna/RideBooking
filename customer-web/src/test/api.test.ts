@@ -75,3 +75,15 @@ describe('helpers', () => {
     expect(query({ a: 'x y', b: '', c: 0, d: undefined })).toBe('?a=x%20y&c=0');
   });
 });
+
+describe('OTP notice is honest about delivery', () => {
+  it('only says "sent" when the server confirms a real SMS', async () => {
+    const { otpNotice } = await import('../lib/api');
+    expect(otpNotice({ sent: true, delivery: 'SMS', validMinutes: 5 }, '9876543210')).toContain('We sent a 6-digit code by SMS');
+    const dev = otpNotice({ sent: false, delivery: 'TEST', validMinutes: 5 }, '9876543210');
+    expect(dev).toContain('no SMS is sent');
+    expect(dev).not.toContain('We sent');
+    expect(otpNotice({ sent: false, delivery: 'LOG' }, '9876543210')).toContain('no SMS is sent');
+    expect(otpNotice({ sent: false, delivery: 'TEST', testOtp: '123456' }, '9876543210')).toContain('123456');
+  });
+});

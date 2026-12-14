@@ -98,7 +98,7 @@ public class AdminUserController {
     public AdminUserView suspend(@PathVariable Long id, @Valid @RequestBody ReasonRequest r) {
         User u = users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
         if (u.getId().equals(CurrentUser.id())) throw ApiException.badRequest("SELF_ACTION", "You cannot suspend your own account");
-        if (u.hasRole(Role.SUPER_ADMIN) && !CurrentUser.require().isSuperAdmin()) throw ApiException.forbidden("Only Super Admin can suspend a Super Admin");
+        if (isStaff(u) && !CurrentUser.require().isSuperAdmin()) throw ApiException.forbidden("Only Super Admin can suspend an admin account");
         String old = u.getStatus();
         u.setStatus(User.SUSPENDED);
         u.setSuspensionReason(r.reason());
@@ -114,12 +114,21 @@ public class AdminUserController {
     public AdminUserView reactivate(@PathVariable Long id, @Valid @RequestBody ReasonRequest r) {
         User u = users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
         if (User.DELETED.equals(u.getStatus())) throw ApiException.badRequest("USER_DELETED", "A deleted account cannot be reactivated");
+        if (u.getId().equals(CurrentUser.id())) throw ApiException.badRequest("SELF_ACTION", "You cannot reactivate your own account");
+        if (isStaff(u) && !CurrentUser.require().isSuperAdmin()) {
+            throw ApiException.forbidden("Only Super Admin can reactivate an admin account");
+        }
         String old = u.getStatus();
         u.setStatus(User.ACTIVE);
         u.setSuspensionReason(null);
         u.setUpdatedAt(Instant.now());
         audit.record(CurrentUser.id(), "USER_REACTIVATED", "USER", id, old, User.ACTIVE, r.reason());
         return view(users.save(u));
+    }
+
+    /** Super Admin, City Admin and Support Admin accounts: only Super Admin may suspend or reactivate them. */
+    private static boolean isStaff(User u) {
+        return u.hasRole(Role.SUPER_ADMIN) || u.hasRole(Role.CITY_ADMIN) || u.hasRole(Role.SUPPORT_ADMIN);
     }
 
     /** Role and permission management. Only Super Admin. DRIVER/OPERATOR come from their approval flows. */

@@ -30,15 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
-    private static final int MAX_OTP_PER_HOUR = 5;
-    /** A new code for the same purpose is sent only after this wait (matches the app's Resend timer). */
-    static final Duration OTP_RESEND_WAIT = Duration.ofSeconds(30);
     /** Wrong passwords allowed per mobile number in LOCK_WINDOW before password sign-in is paused for LOCK_WINDOW. */
     static final int MAX_WRONG_PASSWORDS = 5;
     static final Duration LOCK_WINDOW = Duration.ofMinutes(15);
 
-    /** Wrong password attempts per mobile number (one backend instance in testing; Live needs a shared store). */
-    private final java.util.concurrent.ConcurrentHashMap<String, java.util.Deque<Instant>> wrongPasswords = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final UserRepository users;
     private final OtpCodeRepository otps;
@@ -48,9 +43,14 @@ public class AuthService {
     private final AppProperties props;
     private final NotificationService notifications;
     private final AuditService audit;
+    private final OtpPolicy otpPolicy;
+    private final DevOtpOutbox devOutbox;
 
     public AuthService(UserRepository users, OtpCodeRepository otps, UserSessionRepository sessions, PasswordEncoder encoder,
-                       JwtService jwt, AppProperties props, NotificationService notifications, AuditService audit) {
+                       JwtService jwt, AppProperties props, NotificationService notifications, AuditService audit,
+                       OtpPolicy otpPolicy, DevOtpOutbox devOutbox) {
+        this.otpPolicy = otpPolicy;
+        this.devOutbox = devOutbox;
         this.users = users;
         this.otps = otps;
         this.sessions = sessions;
@@ -63,9 +63,19 @@ public class AuthService {
 
     // ---------------- OTP ----------------
 
+    /**
+     * Creates a new one-time code and delivers it the way OtpPolicy says (TEST, SMS, LOG or DISABLED).
+     * {@code sent} is true only when an SMS provider really accepted the message. Older unused codes for the same
+     * number and purpose stop working. Plain codes are never saved in the database.
+     */
     @Transactional
     public SendOtpResponse sendOtp(SendOtpRequest req) {
         String phone = req.phone();
+        OtpPolicy.Effective p = otpPolicy.current();
+        if (p.mode() == OtpPolicy.Mode.DISABLED) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "OTP_DISABLED",
+                    "OTP is not available right now. Please sign in with your password or contact support.");
+        }
         boolean exists = users.existsByPhone(phone);
         if ("REGISTER".equals(req.purpose()) && exists) {
             throw ApiException.conflict("PHONE_ALREADY_REGISTERED", "This mobile number is already registered. Please log in.");
@@ -74,34 +84,70 @@ public class AuthService {
             // Same answer as success would leak which numbers exist; but the app needs to guide the user.
             throw ApiException.badRequest("PHONE_NOT_REGISTERED", "This mobile number is not registered");
         }
-        if (otps.countByPhoneAndCreatedAtAfter(phone, Instant.now().minus(Duration.ofHours(1))) >= MAX_OTP_PER_HOUR) {
+        if (otps.countByPhoneAndCreatedAtAfter(phone, Instant.now().minus(Duration.ofHours(1))) >= p.maxSendsPerHour()) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "OTP_LIMIT", "Too many OTP requests. Please try after one hour.");
         }
-        otps.findFirstByPhoneAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(phone, req.purpose()).ifPresent(last -> {
-            long wait = Duration.between(Instant.now(), last.getCreatedAt().plus(OTP_RESEND_WAIT)).toSeconds();
+        java.util.Optional<OtpCode> previous = otps.findFirstByPhoneAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(phone, req.purpose());
+        previous.ifPresent(last -> {
+            long wait = Duration.between(Instant.now(), last.getCreatedAt().plus(Duration.ofSeconds(p.resendCooldownSeconds()))).toSeconds();
             if (wait > 0) {
                 throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "OTP_RESEND_WAIT",
                         "A code was sent just now. You can ask for a new one in " + wait + " seconds.");
             }
         });
-        String code = Refs.digits(props.otp().length());
+        User target = users.findByPhone(phone).orElseGet(() -> { User u = new User(); u.setId(-1L); u.setPhone(phone); return u; });
+        if (p.mode() == OtpPolicy.Mode.SMS && notifications.smsIsTestOnly()) {
+            // Never pretend: without a real SMS provider nothing can be delivered.
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "OTP_DELIVERY_UNAVAILABLE",
+                    "We cannot send SMS codes right now. Please sign in with your password or contact support.");
+        }
+
+        String fixed = p.mode() == OtpPolicy.Mode.TEST ? otpPolicy.fixedTestCode() : null;
+        String code = fixed != null ? fixed : Refs.digits(p.length());
+        Instant expires = Instant.now().plus(Duration.ofMinutes(p.validMinutes()));
+        // A resend makes every older code for this number and purpose unusable.
+        otps.invalidateOpen(phone, req.purpose(), Instant.now());
         OtpCode otp = new OtpCode();
         otp.setPhone(phone);
         otp.setPurpose(req.purpose());
         otp.setCodeHash(encoder.encode(code));
-        otp.setExpiresAt(Instant.now().plus(Duration.ofMinutes(props.otp().validMinutes())));
+        otp.setExpiresAt(expires);
         otps.save(otp);
 
-        String text = "Your RideBokking OTP is " + code + ". Valid for " + props.otp().validMinutes() + " minutes. Do not share it.";
-        User target = users.findByPhone(phone).orElseGet(() -> { User u = new User(); u.setId(-1L); u.setPhone(phone); return u; });
-        notifications.sendSms(target, text);
-        boolean testing = props.isTesting();
-        if (testing) log.info("TESTING OTP for {}: {}", phone, code);
-        return new SendOtpResponse(true, props.otp().validMinutes(), testing ? code : null);
+        boolean sent = false;
+        switch (p.mode()) {
+            case SMS -> {
+                String text = "Your RideBokking OTP is " + code + ". Valid for " + p.validMinutes() + " minutes. Do not share it.";
+                try {
+                    notifications.sendSmsOrThrow(target, text);
+                    sent = true;
+                } catch (RuntimeException e) {
+                    log.warn("OTP SMS to number ending {} failed: {}", tail(phone), e.getMessage());
+                    otp.setConsumedAt(Instant.now());
+                    otps.save(otp);
+                    throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "OTP_DELIVERY_FAILED",
+                            "We could not send the SMS code. Please try again in a few minutes.");
+                }
+            }
+            case LOG -> log.info("DEV OTP (LOG mode, not sent by SMS) for number ending {} [{}]: {}", tail(phone), req.purpose(), code);
+            case TEST -> {
+                if (fixed == null) devOutbox.put(phone, req.purpose(), code, expires);
+                if (props.isTesting()) log.info("TESTING OTP for {}: {}", phone, code);
+            }
+            default -> { }
+        }
+        // The code itself is returned only on a local testing machine, never by a hosted DEV or production server.
+        String shown = props.isTesting() && p.mode() == OtpPolicy.Mode.TEST ? code : null;
+        return new SendOtpResponse(sent, p.mode().name(), p.validMinutes(), p.resendCooldownSeconds(), shown);
     }
 
-    /** Checks and consumes the latest OTP. Test accounts may also use the fixed testing code. */
+    /** Checks and consumes the latest OTP. On the local testing machine, test accounts may also use the fixed code. */
     void verifyOtp(String phone, String purpose, String code) {
+        OtpPolicy.Effective p = otpPolicy.current();
+        if (p.mode() == OtpPolicy.Mode.DISABLED) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "OTP_DISABLED",
+                    "OTP is not available right now. Please sign in with your password or contact support.");
+        }
         if (props.isTesting() && props.otp().testFixedCode() != null && !props.otp().testFixedCode().isBlank()
                 && props.otp().testFixedCode().equals(code)) {
             boolean isTestAccount = users.findByPhone(phone).map(User::isTestAccount).orElse(false);
@@ -109,16 +155,21 @@ public class AuthService {
         }
         OtpCode otp = otps.findFirstByPhoneAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(phone, purpose)
                 .orElseThrow(() -> ApiException.badRequest("OTP_INVALID", "OTP is wrong or expired. Please request a new OTP."));
-        if (otp.getExpiresAt().isBefore(Instant.now()) || otp.getAttempts() >= props.otp().maxAttempts()) {
+        if (otp.getExpiresAt().isBefore(Instant.now()) || otp.getAttempts() >= p.maxAttempts()) {
             throw ApiException.badRequest("OTP_INVALID", "OTP is wrong or expired. Please request a new OTP.");
         }
-        if (!encoder.matches(code, otp.getCodeHash())) {
+        if (code == null || !encoder.matches(code, otp.getCodeHash())) {
             otp.setAttempts(otp.getAttempts() + 1);
             otps.save(otp);
             throw ApiException.badRequest("OTP_INVALID", "OTP is wrong or expired. Please request a new OTP.");
         }
         otp.setConsumedAt(Instant.now());
         otps.save(otp);
+        devOutbox.remove(phone, purpose);
+    }
+
+    private static String tail(String phone) {
+        return phone == null || phone.length() < 4 ? "****" : phone.substring(phone.length() - 4);
     }
 
     // ---------------- Register / login ----------------
@@ -149,20 +200,44 @@ public class AuthService {
         return issueTokens(u, req.device(), ip);
     }
 
+    /**
+     * Password sign-in. Wrong passwords are counted on the account in the database (so the lock survives restarts
+     * and works across servers): after MAX_WRONG_PASSWORDS the password sign-in is paused for LOCK_WINDOW.
+     * Unknown numbers get the same answer as a wrong password.
+     */
     @Transactional(noRollbackFor = ApiException.class)
     public TokenResponse login(LoginRequest req, String ip) {
-        if (lockedOut(req.phone())) {
+        User u = users.findByPhone(req.phone()).orElse(null);
+        Instant now = Instant.now();
+        if (u != null && u.getLoginLockedUntil() != null && u.getLoginLockedUntil().isAfter(now)) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_LOCKED",
                     "Too many wrong passwords. Please try again in 15 minutes, sign in with OTP, or reset your password.");
         }
-        User u = users.findByPhone(req.phone()).orElse(null);
         if (u == null || !encoder.matches(req.password(), u.getPasswordHash())) {
-            wrongPasswords.computeIfAbsent(req.phone(), k -> new java.util.concurrent.ConcurrentLinkedDeque<>()).add(Instant.now());
+            if (u != null) {
+                int count = u.getFailedLoginCount() + 1;
+                if (count >= MAX_WRONG_PASSWORDS) {
+                    u.setLoginLockedUntil(now.plus(LOCK_WINDOW));
+                    u.setFailedLoginCount(0);
+                    audit.record(u.getId(), "LOGIN_LOCKED", "USER", u.getId(), null, null, "Too many wrong passwords from " + ip);
+                } else {
+                    u.setFailedLoginCount(count);
+                }
+                users.save(u);
+            }
             throw ApiException.unauthorized("Mobile number or password is wrong");
         }
-        wrongPasswords.remove(req.phone());
         checkCanLogin(u);
+        clearLock(u);
         return issueTokens(u, req.device(), ip);
+    }
+
+    private void clearLock(User u) {
+        if (u.getFailedLoginCount() != 0 || u.getLoginLockedUntil() != null) {
+            u.setFailedLoginCount(0);
+            u.setLoginLockedUntil(null);
+            users.save(u);
+        }
     }
 
     @Transactional(noRollbackFor = ApiException.class)
@@ -199,22 +274,16 @@ public class AuthService {
         u.setPasswordHash(encoder.encode(req.newPassword()));
         u.setPhoneVerified(true); // the OTP just proved the number (staff accounts created by Super Admin start unverified)
         u.setUpdatedAt(Instant.now());
+        u.setFailedLoginCount(0);
+        u.setLoginLockedUntil(null);
         users.save(u);
-        wrongPasswords.remove(u.getPhone());
         sessions.revokeAll(u.getId(), Instant.now()); // log out everywhere after a reset
         audit.record(u.getId(), "PASSWORD_RESET", "USER", u.getId(), null, null, null);
     }
 
-    private boolean lockedOut(String phone) {
-        java.util.Deque<Instant> tries = wrongPasswords.get(phone);
-        if (tries == null) return false;
-        Instant since = Instant.now().minus(LOCK_WINDOW);
-        tries.removeIf(t -> t.isBefore(since));
-        return tries.size() >= MAX_WRONG_PASSWORDS;
-    }
-
     /** Test support: forget wrong-password counts between tests. */
-    public void clearLoginFailures() { wrongPasswords.clear(); }
+    @Transactional
+    public void clearLoginFailures() { users.clearLoginLocks(); }
 
     private void checkCanLogin(User u) {
         if (User.SUSPENDED.equals(u.getStatus())) {
@@ -253,7 +322,8 @@ public class AuthService {
     public static UserView view(User u) {
         return new UserView(u.getId(), u.getPhone(), u.getEmail(), u.getFullName(), u.getGender(), u.getDateOfBirth(),
                 u.getRoles().stream().map(Role::name).collect(Collectors.toCollection(java.util.TreeSet::new)),
-                u.getPreferredLanguage(), u.getThemeMode(), u.getAccentColor(), u.getReferralCode(), u.isTestAccount());
+                u.getPreferredLanguage(), u.getThemeMode(), u.getAccentColor(), u.getReferralCode(), u.isTestAccount(),
+                u.isEmailVerified());
     }
 
     static String sha256(String s) {

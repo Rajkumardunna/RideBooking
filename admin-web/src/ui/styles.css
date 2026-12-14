@@ -255,3 +255,5 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
   .modal { max-height: 92vh; }
   .page-head h1 { font-size: 20px; }
 }
+
+.env-offline { background: #fecaca; color: #7f1d1d; }

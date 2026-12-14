@@ -21,4 +21,8 @@ public class TripShare {
     private Instant expiresAt;
     private Instant revokedAt;
     private Instant createdAt = Instant.now();
+
+    /** Link for the contact: the customer website's /share/{token} page (not stored). Null when RB_PUBLIC_CUSTOMER_WEB_URL is not set. */
+    @jakarta.persistence.Transient
+    private String shareUrl;
 }
