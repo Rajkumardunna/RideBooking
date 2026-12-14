@@ -10,7 +10,7 @@ name: testing-build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, dev_141226]
 
 jobs:
   backend:
