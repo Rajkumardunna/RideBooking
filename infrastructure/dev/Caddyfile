@@ -1,0 +1,23 @@
+{
+    email {$ACME_EMAIL}
+}
+
+{$ADMIN_HOST} {
+    encode zstd gzip
+    reverse_proxy admin-web:80
+}
+
+{$OPERATOR_HOST} {
+    encode zstd gzip
+    reverse_proxy operator-web:80
+}
+
+{$APP_HOST} {
+    encode zstd gzip
+    reverse_proxy customer-web:80
+}
+
+{$API_HOST} {
+    encode zstd gzip
+    reverse_proxy backend:8080
+}
