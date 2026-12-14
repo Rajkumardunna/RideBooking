@@ -33,6 +33,9 @@ management:
 
 rb:
   env: ${RB_ENV:testing}
+  cors:
+    # Comma-separated exact browser origins for hosted environments; leave empty for local testing defaults.
+    allowed-origin-patterns: ${RB_CORS_ALLOWED_ORIGIN_PATTERNS:}
   jwt:
     secret: ${RB_JWT_SECRET:}
     access-minutes: 60
