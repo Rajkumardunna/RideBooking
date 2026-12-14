@@ -10,6 +10,8 @@ spring:
     out-of-order: true
 
 server:
+  # Listen on every network interface so the hosting platform's router can reach the container.
+  address: ${RB_BIND_ADDRESS:0.0.0.0}
   # Behind Render's proxy: take the client IP from X-Forwarded-For (trusted internal proxies only), for rate limits.
   forward-headers-strategy: ${RB_FORWARD_HEADERS_STRATEGY:native}
 
