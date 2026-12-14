@@ -1,0 +1,26 @@
+# Internet-accessible DEV profile. Never use for production.
+spring:
+  datasource:
+    url: ${RB_DB_URL}
+    username: ${RB_DB_USER}
+    password: ${RB_DB_PASSWORD}
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
+
+rb:
+  env: dev
+  db:
+    embedded: false
+  jwt:
+    secret: ${RB_JWT_SECRET}
+  payment:
+    # No gateway is configured in DEV. CASH remains available where the workflow permits it.
+    provider: NONE
+  notify:
+    # DEV-only: OTP is written to private service logs, not delivered by SMS.
+    # Do not grant log access to testers or use real customer phone numbers.
+    sms: LOG
+    email: NONE
+    push: NONE
+  geocoding:
+    provider: ${RB_GEOCODER:nominatim}
