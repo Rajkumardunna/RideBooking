@@ -30,7 +30,9 @@ services:
       RB_DB_PASSWORD: ${RB_DB_PASSWORD:?Set RB_DB_PASSWORD in .env}
       RB_JWT_SECRET: ${RB_JWT_SECRET:?Set a strong RB_JWT_SECRET in .env}
       RB_CORS_ALLOWED_ORIGIN_PATTERNS: ${RB_CORS_ALLOWED_ORIGIN_PATTERNS:?Set exact HTTPS web origins in .env}
-      RB_PAYMENT_PROVIDER: ${RB_PAYMENT_PROVIDER:-SANDBOX_SIMULATOR}
+      # Production profile deliberately rejects the testing-only sandbox simulator.
+      # Keep the real gateway unconfigured until a proper DEV/UAT adapter is implemented.
+      RB_PAYMENT_PROVIDER: ${RB_PAYMENT_PROVIDER:-RAZORPAY}
       RB_SMS_PROVIDER: ${RB_SMS_PROVIDER:-NONE}
       RB_EMAIL_PROVIDER: ${RB_EMAIL_PROVIDER:-NONE}
       RB_PUSH_PROVIDER: ${RB_PUSH_PROVIDER:-NONE}
