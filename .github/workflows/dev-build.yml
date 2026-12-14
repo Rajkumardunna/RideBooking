@@ -1,19 +1,36 @@
-# RideBokking DEV build in the cloud (GitHub Actions, Linux).
-# Why: the development PC has Windows Smart App Control ON (kept ON), which blocks Flutter and
-# PostgreSQL programs, and WSL cannot start there (no hardware virtualization).
-# What it does: backend tests on a real PostgreSQL, web dashboard tests and builds, Flutter analyze/tests,
-# and the Android DEV APK (com.ridebokking.test), signed with the fixed TESTING key from GitHub secrets
-# (never the production key). It never builds a production Live APK and
-# never uses real payment keys (sandbox simulator only).
+# RideBokking DEV CI and manually selectable build workflow.
+# Pushes to the DEV branch run backend/web/mobile checks but do not create an APK.
+# Manual runs build only the selected target; "all" runs every target including the DEV APK.
 name: dev-build
 
 on:
   workflow_dispatch:
+    inputs:
+      build_target:
+        description: "Choose what to build"
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - backend
+          - admin-web
+          - operator-web
+          - customer-web
+          - android-dev-apk
   push:
-    branches: [main, dev_141226]
+    branches: [dev_141226]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
+    if: ${{ github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'backend' }}
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -28,8 +45,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21", cache: maven }
-      - name: Backend tests (testing profile, CI PostgreSQL, sandbox payments)
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Backend tests (CI PostgreSQL, sandbox only)
         working-directory: backend
         env:
           RB_DB_EMBEDDED: "false"
@@ -40,30 +60,69 @@ jobs:
           -Drb.test.clean-db=true -Dspring.flyway.clean-disabled=false
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: backend-test-reports, path: backend/target/surefire-reports }
+        with:
+          name: backend-test-reports
+          path: backend/target/surefire-reports
 
-  web:
+  admin-web:
+    if: ${{ github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'admin-web' }}
     runs-on: ubuntu-24.04
-    strategy:
-      matrix: { app: [admin-web, operator-web, customer-web] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: "20" }
-      - working-directory: ${{ matrix.app }}
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: admin-web/package-lock.json
+      - name: Test and build Admin Web
+        working-directory: admin-web
         run: npm ci && npm test && npm run build
 
-  apk:
+  operator-web:
+    if: ${{ github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'operator-web' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: operator-web/package-lock.json
+      - name: Test and build Operator Web
+        working-directory: operator-web
+        run: npm ci && npm test && npm run build
+
+  customer-web:
+    if: ${{ github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'customer-web' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: customer-web/package-lock.json
+      - name: Test and build Customer Web
+        working-directory: customer-web
+        run: npm ci && npm test && npm run build
+
+  android-dev-apk:
+    # On push, run Flutter checks only. Build an installable DEV APK only on manual selection.
+    if: ${{ github.event_name == 'push' || inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "21" }
+        with:
+          distribution: temurin
+          java-version: "21"
       - uses: subosito/flutter-action@v2
-        with: { flutter-version: "3.50.3", channel: stable }
-      - name: Android NDK used by the app
-        run: "\"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager\" \"ndk;28.2.13676358\""
-      - name: Flutter checks
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - name: Install Android NDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"'
+      - name: Flutter analyze and tests
         working-directory: mobile-app
         run: |
           rm -f android/local.properties
@@ -71,6 +130,7 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test -r expanded
       - name: Build DEV APK
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk') }}
         working-directory: mobile-app
         env:
           RB_KEYSTORE_BASE64: ${{ secrets.RB_KEYSTORE_BASE64 }}
@@ -78,18 +138,17 @@ jobs:
           RB_KEY_ALIAS: ${{ secrets.RB_KEY_ALIAS }}
           RB_KEY_PASSWORD: ${{ secrets.RB_KEY_PASSWORD }}
         run: |
-          # With the signing-key secrets every APK has the same signature, so updates install over the old app.
-          # Without them the APK gets a new throwaway debug key each run (it cannot update an earlier install).
           if [ -n "$RB_KEYSTORE_BASE64" ]; then
             echo "$RB_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rb-testing.jks"
             export RB_KEYSTORE_PATH="$RUNNER_TEMP/rb-testing.jks"
-            echo "Signing with the fixed testing key"
+            echo "Signing with the fixed DEV testing key"
           else
             echo "::warning::No signing-key secrets: this APK cannot update an APK from another build"
           fi
           flutter build apk --release
           rm -f "$RUNNER_TEMP/rb-testing.jks"
-      - name: Record version, size, checksum and signer
+      - name: Record APK version, size, checksum and signer
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk') }}
         run: |
           v=$(grep -m1 '^version:' mobile-app/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
           f=mobile-app/build/app/outputs/flutter-apk/app-release.apk
@@ -100,4 +159,7 @@ jobs:
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$bt/apksigner" verify --print-certs "out/$n" | grep -E 'certificate (DN|SHA-256)' | tee -a out/SHA256.txt
       - uses: actions/upload-artifact@v4
-        with: { name: RideBokking-DEV-APK, path: out/ }
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk') }}
+        with:
+          name: RideBokking-DEV-APK
+          path: out/
