@@ -1,6 +1,6 @@
-# RideBokking DEV Hosting — preparation branch
+# RideBokking DEV Hosting — preparation
 
-Branch: `dev-hosting-preparation`  
+Branch: `dev_141226`  
 Base: `main` (left unchanged)  
 Purpose: internet-accessible DEV environment for invited testers. This is **not production**.
 
@@ -11,7 +11,7 @@ Purpose: internet-accessible DEV environment for invited testers. This is **not 
 - Three Vite web apps: `admin-web`, `operator-web`, `customer-web`.
 - Each web app reads its API origin from the build-time variable `VITE_API_BASE`.
 - Backend's `testing` profile enables test data and fixed test OTP behaviour. Do not expose this profile publicly until test accounts, OTP behaviour, and access controls are reviewed.
-- Backend CORS currently permits localhost/private-network origins only. Production profile does not currently read an environment-provided allowed-origin list. A hosted web deployment will fail browser API calls until this is addressed.
+- Backend CORS supports a comma-separated `RB_CORS_ALLOWED_ORIGIN_PATTERNS` allow-list. Local testing retains localhost/private-network origins; hosted DEV/production must set the exact web origins through this variable.
 
 ## Proposed DEV topology
 
@@ -43,7 +43,7 @@ The Android testing APK must use the HTTPS API hostname in its Server address se
 1. Choose and provision a VM host. A free VM may be reclaimed or unavailable; no free-tier promise is made here.
 2. Register/choose a domain and point DNS records to the VM.
 3. Decide the DEV authentication/OTP approach. The current testing profile's fixed test OTP is unsuitable for an internet-facing public endpoint.
-4. Add configurable CORS allow-list support and set it to the exact three web origins.
+4. Set `RB_CORS_ALLOWED_ORIGIN_PATTERNS` to the exact three hosted web origins and verify browser preflight/API calls.
 5. Confirm the backend can run with external PostgreSQL under a dedicated DEV profile without loading test seed data or enabling test-only OTP shortcuts.
 6. Build and test all three static web images with `VITE_API_BASE=https://api.dev.<domain>`.
 7. Configure HTTPS, firewall rules, backups, health monitoring, and a documented restore procedure.
