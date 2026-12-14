@@ -7,8 +7,8 @@ Simple English. Last updated: 11-Dec-2026.
 | | Testing APK (now) | Live APK (later) |
 |---|---|---|
 | Package ID | `com.ridebokking.test` | `com.ridebokking.app` (check availability on Play Store first) |
-| App name | RideBokking Test | RideBokking |
-| Backend | Testing server (user enters address) | Production server (fixed HTTPS address) |
+| App name (launcher) | RideBokking | RideBokking |
+| Backend | Built-in DEV HTTPS address (local builds: user enters address) | Production server (fixed HTTPS address) |
 | Payments | Sandbox simulator | Real gateway |
 | HTTP | Plain HTTP allowed (local PC) | HTTPS only |
 | Signing key | Testing key (outside the project) | Release key (kept safe, backed up) |

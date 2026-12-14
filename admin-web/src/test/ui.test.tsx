@@ -114,11 +114,11 @@ describe('portal identity and icons', () => {
 describe('sign-in policy and DEV codes navigation', () => {
   it('only Super Admin sees the OTP policy and System Configuration; Support Admin gets DEV codes', () => {
     const support = visibleNav(['SUPPORT_ADMIN']).flatMap((g) => g.items.map((i) => i.label));
-    expect(support).toContain('DEV Test Codes');
+    expect(support).toContain('Verification Codes');
     expect(support).not.toContain('Sign-in & OTP');
     expect(support).not.toContain('System Configuration');
     const city = visibleNav(['CITY_ADMIN']).flatMap((g) => g.items.map((i) => i.label));
-    expect(city).not.toContain('DEV Test Codes');
+    expect(city).not.toContain('Verification Codes');
     expect(city).not.toContain('System Configuration');
   });
   it('Support Admin is not offered Routes (the routes API is Super Admin and City Admin only)', () => {

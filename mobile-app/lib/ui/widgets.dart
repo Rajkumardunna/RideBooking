@@ -1,28 +1,17 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../core/api_client.dart';
-import '../core/app_state.dart';
 import '../core/l10n.dart';
 import 'theme.dart';
 
-/// Thin strip shown on every screen of the testing build.
-/// Corner banner with the environment (TESTING / DEV) from the server; hidden in production.
+/// Wraps every screen. The environment name (DEV, TESTING) is never shown to users: customers and staff
+/// always see plain "RideBokking". The environment stays available to code in AppState.config.environment.
 class TestingBanner extends StatelessWidget {
   const TestingBanner({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final env = context.watch<AppState>().config.environment;
-    if (env == 'PRODUCTION') return child;
-    return Banner(
-      message: env == 'DEV' ? context.tr('env_badge_dev') : context.tr('testing_badge'),
-      location: BannerLocation.topEnd,
-      color: RbColors.warning,
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => child;
 }
 
 /// Translates a backend error to friendly text. Known codes have their own text (error_<CODE>).

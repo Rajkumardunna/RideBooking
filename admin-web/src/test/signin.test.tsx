@@ -91,7 +91,7 @@ describe('staff sign-in form', () => {
     expect(code).toHaveAttribute('inputmode', 'numeric');
     expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     expect(screen.getByRole('button', { name: /Send again in \d+ s/ })).toBeDisabled();
-    expect(screen.queryByText(/Testing server/)).toBeNull(); // no code shown unless the server is a testing server
+    expect(screen.queryByText(/Your code is/)).toBeNull(); // the code is shown only when a local testing server returns it
     await userEvent.type(code, '12ab3456');
     expect((code as HTMLInputElement).value).toBe('123456');
     await userEvent.click(screen.getByRole('button', { name: 'Verify and sign in' }));
@@ -109,7 +109,7 @@ describe('staff sign-in form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
     await userEvent.type(screen.getByLabelText('Mobile number'), '9000000002');
     await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
-    expect(await screen.findByText('Testing server: the code is 654321')).toBeInTheDocument();
+    expect(await screen.findByText('Your code is 654321')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('6-digit code'), '654321');
     await userEvent.type(screen.getByLabelText('New password'), 'onlyletters');
     await userEvent.type(screen.getByLabelText('Type the new password again'), 'different1');

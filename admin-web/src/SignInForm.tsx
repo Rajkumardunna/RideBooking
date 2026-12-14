@@ -127,7 +127,7 @@ export function SignInForm({ heading, notice, onSignedIn, children }: { heading:
         <>
           <TextField label="6-digit code" inputMode="numeric" autoComplete="one-time-code" value={code}
             onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} error={errors.code}
-            hint={testCode ? `Testing server: the code is ${testCode}` : undefined} />
+            hint={testCode ? `Your code is ${testCode}` : undefined} />
           <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} disabled={wait > 0 || busy} onClick={sendCode}>
             {wait > 0 ? `Send again in ${wait} s` : 'Send a new code'}
           </button>

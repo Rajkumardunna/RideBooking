@@ -48,7 +48,7 @@ login and portal headers. Light and dark themes.
 - *Continue with OTP* (primary) and *Use password instead*; separate OTP verification screen with 6 boxes,
   30-second resend timer, test-OTP hint in the Testing build.
 - Forgot password, Create account (validated), and a clearly visible **Explore as guest**.
-- Server address moves to a small "Testing server" link at the bottom (testing build only).
+- Server address moves to a small "Server settings" link at the bottom (local builds only; hidden when an HTTPS server is built in).
 
 **Guest mode.** No account is created. Guests get Home, all three services (search, fares, seat maps, carpool listings,
 offers, popular routes) using public read-only endpoints. Booking, payment, My Trips, Alerts and account actions open a

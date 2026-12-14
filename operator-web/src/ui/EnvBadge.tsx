@@ -17,13 +17,12 @@ export function fetchEnvironment(api: ApiClient): Promise<string> {
 export function resetEnvironmentCache() { cached = null; }
 
 /**
- * Visible environment badge: DEV / TESTING, or SERVER UNREACHABLE when the backend cannot be reached.
- * Hidden in production.
+ * Connection notice: shows "Server unreachable" when the backend cannot be reached, otherwise nothing.
+ * The environment name (DEV, TESTING) is never shown to users; it stays available to code via fetchEnvironment.
  */
 export function EnvBadge({ api }: { api: ApiClient }) {
   const [env, setEnv] = useState<string | null>(null);
   useEffect(() => { let alive = true; fetchEnvironment(api).then((e) => alive && setEnv(e)); return () => { alive = false; }; }, [api]);
-  if (!env || env === 'PRODUCTION') return null;
-  if (env === 'OFFLINE') return <span className="env-badge env-offline" role="status" title="The RideBokking server cannot be reached">SERVER UNREACHABLE</span>;
-  return <span className="env-badge" title={`RideBokking ${env} environment – test data only`}>{env}</span>;
+  if (env !== 'OFFLINE') return null;
+  return <span className="env-badge env-offline" role="status" title="The RideBokking server cannot be reached">Server unreachable</span>;
 }

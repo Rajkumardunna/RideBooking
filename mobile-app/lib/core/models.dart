@@ -79,7 +79,13 @@ class AppConfig {
     this.environment = Prefs.buildEnvironment,
     this.branding = const BrandingConfig(),
     this.splash = const SplashConfig(),
+    this.adminPortalUrl,
+    this.operatorPortalUrl,
   });
+
+  /// Staff web portal addresses from the server (https), for the admin / operator card in Profile.
+  final String? adminPortalUrl;
+  final String? operatorPortalUrl;
 
   /// Official brand text (central, Super Admin controlled) and splash animation settings.
   final BrandingConfig branding;
@@ -159,6 +165,8 @@ class AppConfig {
       environment: pick(['environment']) is String ? (pick(['environment']) as String).toUpperCase() : fb.environment,
       branding: BrandingConfig.fromJson(pick(['branding'])),
       splash: SplashConfig.fromJson(pick(['splash'])),
+      adminPortalUrl: pick(['portals', 'admin']) is String ? pick(['portals', 'admin']) as String : null,
+      operatorPortalUrl: pick(['portals', 'operator']) is String ? pick(['portals', 'operator']) as String : null,
     );
   }
 }

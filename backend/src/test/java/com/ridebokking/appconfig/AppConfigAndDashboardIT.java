@@ -26,7 +26,9 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.paymentSandbox").value(true))
                 .andExpect(jsonPath("$.walletEnabled").value(false))
                 .andExpect(jsonPath("$.paymentMethods[?(@ == 'UPI')]").exists())
-                .andExpect(jsonPath("$.emergencyNumber").value("112"));
+                .andExpect(jsonPath("$.emergencyNumber").value("112"))
+                // no portal addresses configured: no guessed links
+                .andExpect(jsonPath("$.portals").doesNotExist());
     }
 
     @Test

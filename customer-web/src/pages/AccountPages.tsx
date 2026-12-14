@@ -71,7 +71,7 @@ export function AccountPage() {
                     try {
                       const r = await api.post<{ delivery: string }>('/api/me/email/verification');
                       toast(r.delivery === 'EMAIL' ? 'We emailed you a verification link. It works for 24 hours.'
-                        : 'DEV test mode: no email is sent. Ask your test lead for the verification link.');
+                        : 'Your verification link is ready. Ask your administrator for it; it works for 24 hours.');
                     } catch (e) { toast(errorText(e), true); }
                   }}>Send verification link</button></>}
             </div>

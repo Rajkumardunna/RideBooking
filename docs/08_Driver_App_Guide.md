@@ -1,4 +1,4 @@
-# Driver App Guide (RideBokking Test app)
+# Driver App Guide (RideBokking app)
 
 Drivers use the same app as customers. Turn on **Profile → Driver mode**. The bottom bar then shows **Drive**.
 This is the **testing** app: payments are simulated and test accounts are used.

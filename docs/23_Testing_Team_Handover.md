@@ -26,7 +26,7 @@ The first request after a quiet period can take up to a minute (free hosting wak
 | City Admin, Support Admin | Super Admin creates it (Roles & Permissions → Create staff account). You then use "Forgot password" on your portal to set your own password. |
 | Super Admin | Given by the project owner only. |
 
-**One-time codes (OTP):** DEV does not send SMS. A Super Admin or Support Admin opens **DEV Test Codes** in the admin
+**One-time codes (OTP):** DEV does not send SMS. A Super Admin or Support Admin opens **Verification Codes** (`/verification-codes`) in the admin
 portal to read the latest code for your number, or your test lead gives you the DEV test code. The app tells you
 "DEV test mode: no SMS is sent". Codes expire after 5 minutes; after 5 wrong tries ask for a new one.
 
@@ -61,9 +61,9 @@ change settings or other admins; notifications; logged-in devices (log out anoth
 
 | Limit | Why |
 |---|---|
-| No real SMS | Indian SMS needs DLT registration. Codes come from DEV Test Codes. |
+| No real SMS | Indian SMS needs DLT registration. Codes come from the admin Verification Codes page. |
 | No push notifications on phones yet | Needs a Firebase project. In-app notifications work. |
-| Emails only if the project owner has set up SMTP | Otherwise the verification link is read on the DEV Test Codes page. |
+| Emails only if the project owner has set up SMTP | Otherwise the verification link is read on the Verification Codes page. |
 | Uploaded documents may disappear after a new release | Until durable storage is approved. Upload again. |
 | Customer website has no bus resale, waitlist, corporate or insurance pages | Resale is in the Android app. |
 

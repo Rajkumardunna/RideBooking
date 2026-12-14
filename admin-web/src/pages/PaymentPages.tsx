@@ -30,7 +30,7 @@ export function PaymentsPage() {
   const [tab, setTab] = useState<'list' | 'refunds' | 'recon'>('list');
   return (
     <>
-      <PageHeader title="Payments & Refunds" subtitle="All payments with status. Testing uses the SANDBOX simulator: no real money moves." />
+      <PageHeader title="Payments & Refunds" subtitle="All payments with status. Payments marked SANDBOX_SIMULATOR are simulated: no real money moved." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'list', label: 'Payments' }, { id: 'refunds', label: 'Refunds' }, { id: 'recon', label: 'Daily reconciliation' }]} />
       {tab === 'list' ? <PaymentList /> : tab === 'refunds' ? <RefundsPage embedded /> : <Reconciliation />}
     </>

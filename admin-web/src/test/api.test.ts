@@ -81,9 +81,11 @@ describe('OTP notice is honest about delivery', () => {
     const { otpNotice } = await import('../lib/api');
     expect(otpNotice({ sent: true, delivery: 'SMS', validMinutes: 5 }, '9876543210')).toContain('We sent a 6-digit code by SMS');
     const dev = otpNotice({ sent: false, delivery: 'TEST', validMinutes: 5 }, '9876543210');
-    expect(dev).toContain('no SMS is sent');
+    expect(dev).toContain('Enter the 6-digit verification code');
     expect(dev).not.toContain('We sent');
-    expect(otpNotice({ sent: false, delivery: 'LOG' }, '9876543210')).toContain('no SMS is sent');
+    for (const text of [dev, otpNotice({ sent: false, delivery: 'LOG' }, '9876543210'), otpNotice({ testOtp: '123456' }, '9876543210')]) {
+      expect(text).not.toMatch(/\b(DEV|TEST|TESTING|Testing|test mode)\b/);
+    }
     expect(otpNotice({ sent: false, delivery: 'TEST', testOtp: '123456' }, '9876543210')).toContain('123456');
   });
 });

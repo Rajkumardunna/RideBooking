@@ -58,7 +58,8 @@ class ProfileScreen extends StatelessWidget {
                 onTap: () => s.setDriverMode(true),
               ),
             ]),
-          if (staffPortalPath(u.roles) != null) StaffPortalCard(roles: u.roles, serverUrl: s.prefs.serverUrl),
+          if (staffPortalUrl(u.roles, s.config, s.prefs.serverUrl) != null)
+            StaffPortalCard(url: staffPortalUrl(u.roles, s.config, s.prefs.serverUrl)!),
           SectionTitle(context.tr('account')),
           _Group(children: [
             _Tile(Icons.badge_outlined, context.tr('personal_info'), () => open(const EditProfileScreen())),
@@ -164,8 +165,7 @@ class ProfileScreen extends StatelessWidget {
               onTap: () => s.leaveGuest(),
             ),
           ]),
-        const SizedBox(height: RbSpace.lg),
-        Center(child: Text(developerSignature, style: Theme.of(context).textTheme.bodySmall)),
+        // Developer credit lives in About only (not on everyday screens).
         const SizedBox(height: 80),
       ]),
     );
@@ -180,7 +180,7 @@ class ProfileScreen extends StatelessWidget {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(ctx.tr('about_text')),
           const SizedBox(height: 12),
-          Text('${ctx.tr('version')} $appVersion (${ctx.tr('testing_badge')})'),
+          Text('${ctx.tr('version')} $appVersion'),
           const SizedBox(height: 12),
           Text('${ctx.tr('developed_by')} $developerSignature', style: const TextStyle(fontWeight: FontWeight.w700)),
         ]),
@@ -503,15 +503,28 @@ String? staffPortalPath(Set<String> roles) {
   return null;
 }
 
-/// Tells staff where their own dashboard is: the web portal on the same computer as the server.
+/// Full address of the staff member's web portal. Hosted servers send the portal addresses in app-config; a local
+/// http server falls back to the portal on the same computer. Null when there is no portal or no known address
+/// (never a guessed address on a hosted server).
+String? staffPortalUrl(Set<String> roles, AppConfig config, String serverUrl) {
+  final path = staffPortalPath(roles);
+  if (path == null) return null;
+  final isOperator = !path.startsWith(':5173');
+  final hosted = isOperator ? config.operatorPortalUrl : config.adminPortalUrl;
+  if (hosted != null && hosted.startsWith('https://')) {
+    return isOperator ? hosted : '$hosted${path.substring(':5173'.length)}';
+  }
+  final server = Uri.tryParse(serverUrl);
+  if (server == null || server.scheme != 'http' || server.host.isEmpty) return null;
+  return 'http://${server.host}$path';
+}
+
+/// Tells staff where their own dashboard is.
 class StaffPortalCard extends StatelessWidget {
-  const StaffPortalCard({super.key, required this.roles, required this.serverUrl});
-  final Set<String> roles;
-  final String serverUrl;
+  const StaffPortalCard({super.key, required this.url});
+  final String url;
   @override
   Widget build(BuildContext context) {
-    final host = Uri.tryParse(serverUrl)?.host ?? '';
-    final url = 'http://${host.isEmpty ? '<server>' : host}${staffPortalPath(roles)}';
     final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: RbSpace.md),

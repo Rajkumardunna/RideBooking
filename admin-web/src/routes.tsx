@@ -40,5 +40,5 @@ export const ROUTES: Record<string, React.ComponentType> = {
   '/audit': AuditPage,
   '/settings': SettingsPage,
   '/auth-policy': AuthPolicyPage,
-  '/dev-codes': DevCodesPage,
+  '/verification-codes': DevCodesPage,
 };

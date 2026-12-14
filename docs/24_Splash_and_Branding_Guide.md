@@ -2,19 +2,23 @@
 
 Simple English. Written 14-Dec-2026 (app 0.3.0 build 6). Android app only (the web portals do not have a splash).
 
-## 1. What the user sees ("Journey Begins")
+## 1. What the user sees ("Journey Begins", premium road scene, redesigned 14-Dec-2026)
 
-1. The existing RideBokking logo (unchanged `BrandMark`) in the centre of the dark navy screen, with a soft teal and gold glow.
-2. A car, a bus, a bike and an auto leave from behind the logo one after another. Each follows its own curved,
-   map-style route; the route line draws itself behind the vehicle (dashed by default).
-3. Upper vehicles go to the upper corners. Lower vehicles swing out along the screen edges so they never cross the text.
-4. Each route ends at a small gold location pin; the vehicle fades out there and the route steps back (dims).
-5. The brand text fades in: name, services line, tagline, devotional line, gold divider, closing line.
+1. The existing RideBokking logo (unchanged `BrandMark`) glows over an evening city: dusk sky, a two-layer skyline with
+   lit windows (slow parallax) and a road with kerb, lane marks and edge line.
+2. All four vehicle types are on screen together from the first frame, drawn as realistic side views with metallic
+   paint, glass, rotating wheels, headlights, tail lights and soft ground shadows:
+   - far lane, driving right: a bus and a motorbike with rider (slightly smaller and hazier: depth);
+   - near lane, driving left: a car and an auto-rickshaw.
+3. Real-world proportions: bus 11 m, car 4.4 m, auto 2.7 m, motorbike 2.1 m. No icons, no pins, no dotted route lines.
+4. Each lane moves a quarter of the screen width and eases to a stop after 8 seconds; no vehicle ever leaves the screen.
+5. The brand text fades in below the logo, one line after another: name, services line, tagline, devotional line,
+   gold divider, closing line. Text always stays above the traffic.
 6. The app moves on **as soon as start-up is finished**. It never waits for the animation to end.
 
-Vehicle icons are the app's own Material icons (directions_car_filled, directions_bus_filled, two_wheeler,
-electric_rickshaw) in round teal markers, so they look like map markers, not cartoons. No new packages, images or fonts.
-Frame strip: `ridebokking-dev-work/splash/journey-splash-frames.png` (rendered by Flutter's test renderer).
+Everything is drawn in one `CustomPainter` (no images, no icon glyphs, no new packages or fonts).
+Frame strip: `ridebokking-dev-work/splash/premium-road-splash-frames.png` (Flutter test renderer; text shows as blocks there
+because the test renderer has no real fonts).
 
 Where it appears:
 - **Start-up splash** (`SplashScreen` in `lib/app.dart`): while the app loads its settings. On a fast phone this can be under a second, so only the start of the animation shows. That is by design.
@@ -58,8 +62,8 @@ install uses the built-in text).
 |---|---|---|
 | `splash.animation.enabled` | true | true / false (false = still final layout) |
 | `splash.animation.duration_ms` | 2600 | 1500–6000 |
-| `splash.animation.vehicles` | CAR,BUS,BIKE,AUTO | any order/subset of those four |
-| `splash.animation.route_style` | DASHED | DASHED, SOLID, GLOW |
+| `splash.animation.vehicles` | CAR,BUS,BIKE,AUTO | any subset of those four (each keeps its own lane) |
+| `splash.animation.route_style` | DASHED | Road look: DASHED (broken lane line), SOLID (solid line), GLOW (adds headlight beams) |
 | `splash.animation.reduced_motion` | STATIC | STATIC (no movement) or FADE (short fade-in) |
 | `splash.animation.low_end_fallback` | SIMPLE | SIMPLE (logo glow + text only) or STATIC |
 
@@ -75,9 +79,45 @@ install uses the built-in text).
 | Server config + validation | `backend/.../appconfig/BrandingConfig.java` (used by `/api/public/app-config` → `branding`, `splash`) |
 | App model, overrides, device cache | `mobile-app/lib/core/branding.dart` |
 | Animation | `mobile-app/lib/features/intro/journey_splash.dart` |
-| Tests | `BrandingConfigIT` (4), `mobile-app/test/splash_test.dart` (11) |
+| Tests | `BrandingConfigIT` (4), `mobile-app/test/splash_test.dart` (13) |
 
-## 6. Not verified yet
+## 6. Names and labels customers see
+
+- Launcher name is exactly **RideBokking** on Android (`AndroidManifest.xml`) and iOS (`CFBundleDisplayName`).
+  The application id stays `com.ridebokking.test` (not changed).
+- No customer- or staff-facing screen shows DEV, TEST, TESTING, "Testing server" or "RideBokking DEV": splash, login, OTP
+  notices, payment screens, About, notifications, the three web portals. The server environment is still reported by
+  `/api/public/app-config` (`environment`) and used internally (profiles, OTP test tooling, sandbox payments, Render config).
+- The web environment badge now only appears when the server cannot be reached ("Server unreachable").
+- The admin page for one-time codes is **Verification Codes** (`/verification-codes`, Super Admin and Support Admin).
+  It only returns codes on DEV/testing servers in TEST OTP mode (server rule unchanged).
+- Simulated payments say "Simulated payment: no money is charged" instead of "test payment".
+- Developer credit (@rajkumardunna) stays only in the app's About dialog, the staff portals' sidebars/sign-in pages and the
+  customer website footer; it is not on the splash, login or profile screens.
+- Tests: `mobile-app/test/guest_and_branding_test.dart` (every en/te/hi text is checked for environment words),
+  `admin-web/src/test/routing.test.tsx`, the `envbadge`, `api` and `signin` tests in each web app.
+
+## 7. Guest mode (mobile app)
+
+Login screen offers: Password sign-in, OTP sign-in (switch), Forgot password, Create account and **Continue as Guest**.
+A guest can browse Home, BookTheBus search and seats, FriendlyRide and LocalRide. Booking, payment, My Trips, Alerts,
+support tickets, saved places and the account need sign-in: a sheet explains why and offers Sign in, Create account or
+Keep exploring. After a successful sign-in the action the guest started continues (for example the booking), without
+starting over. The server still requires a signed-in user for every booking, payment and trip endpoint; guest mode
+changes only what the app shows. Test: "guest: protected action asks to sign in, then continues after a successful sign-in".
+
+## 8. Admin portal addresses (`/super-admin`, `/city-admin`, `/support-admin`)
+
+- Each portal path, and every menu page, is built as its own entry page (`dist/super-admin/index.html` and
+  `dist/super-admin.html`, same app). So a direct link or a browser refresh works on any static host, even without a
+  rewrite rule. Role checks are unchanged: a City Admin who opens `/super-admin` still gets only City Admin pages.
+- Recommended on Render static sites as well: Redirects/Rewrites → Rewrite `/*` → `/index.html` (covers dynamic pages
+  such as the customer `/share/:token` and `/bus/trip/:id`). This is a Render setting for the project owner.
+- Hosted web builds must be built with `VITE_API_BASE=https://<api host>`; otherwise they call `http://<host>:8080`.
+- The mobile app shows staff a link to their portal only when the server sends one: set `RB_PUBLIC_ADMIN_WEB_URL` and
+  `RB_PUBLIC_OPERATOR_WEB_URL` (https) on the backend. Without them no link is shown on hosted servers (no localhost links).
+
+## 9. Not verified yet
 
 - Not seen on a physical phone or a low-end device; frames were checked with the Flutter test renderer only.
 - iOS: same Flutter code, but not built (needs a Mac with Xcode and an Apple developer account).

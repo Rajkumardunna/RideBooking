@@ -43,29 +43,66 @@ void main() {
       expect(SplashConfig.fromJson({'vehicles': []}).vehicles, SplashVehicle.values);
     });
 
-    test('vehicles leave one after another and all arrive', () {
-      const line = SplashTimeline(4);
-      final starts = [for (var i = 0; i < 4; i++) line.start(i)];
-      for (var i = 1; i < 4; i++) {
-        expect(starts[i], greaterThan(starts[i - 1]));
+    test('all four vehicle types are on screen together, in two lanes moving in opposite directions', () {
+      final start = {for (final v in SplashVehicle.values) v: SplashTraffic.place(v, 0)};
+      for (final p in start.values) {
+        expect(p.x, inInclusiveRange(0.05, 0.95)); // visible at once
       }
-      expect(starts.first, closeTo(0.13, 1e-9));
-      expect(starts.last, closeTo(0.47, 1e-9));
-      expect(line.progress(0, 0.1), 0);
-      expect(line.progress(3, 1.0), 1);
-      expect(SplashTimeline.text(4, 1.0), 1);
+      final far = start.values.where((p) => p.far).toList();
+      final near = start.values.where((p) => !p.far).toList();
+      expect(far, hasLength(2));
+      expect(near, hasLength(2));
+      expect(far.every((p) => !p.facingLeft), isTrue);
+      expect(near.every((p) => p.facingLeft), isTrue);
+      // After one second the far lane has moved right and the near lane left.
+      expect(SplashTraffic.place(SplashVehicle.bus, 1).x, greaterThan(start[SplashVehicle.bus]!.x));
+      expect(SplashTraffic.place(SplashVehicle.car, 1).x, lessThan(start[SplashVehicle.car]!.x));
+      // Every vehicle stays on screen for the whole drive, and the two vehicles of a lane never overlap.
+      final scene = SplashScene.of(const Size(400, 800));
+      for (var t = 0.0; t <= SplashTraffic.driveSeconds + 1; t += 0.25) {
+        for (final v in SplashVehicle.values) {
+          final p = SplashTraffic.place(v, t);
+          final half = scene.length(v, far: p.far) / 2 / 400;
+          expect(p.x - half, greaterThanOrEqualTo(0), reason: '$v at $t s');
+          expect(p.x + half, lessThanOrEqualTo(1), reason: '$v at $t s');
+        }
+        double gap(SplashVehicle a, SplashVehicle b) => (SplashTraffic.place(a, t).x - SplashTraffic.place(b, t).x).abs() * 400 -
+            (scene.length(a, far: SplashTraffic.place(a, t).far) + scene.length(b, far: SplashTraffic.place(b, t).far)) / 2;
+        expect(gap(SplashVehicle.bus, SplashVehicle.bike), greaterThan(10));
+        expect(gap(SplashVehicle.car, SplashVehicle.auto), greaterThan(10));
+      }
     });
 
-    test('every route starts at the logo and ends in a different part of the screen', () {
-      const size = Size(400, 800);
-      const centre = Offset(200, 272);
-      final ends = <Offset>[];
-      for (var i = 0; i < 4; i++) {
-        final m = splashRoute(i, 4, size, centre).computeMetrics().first;
-        expect(m.getTangentForOffset(0)!.position, centre);
-        ends.add(m.getTangentForOffset(m.length)!.position);
+    test('traffic eases to a stop and never jumps', () {
+      expect(SplashTraffic.travelled(0), 0);
+      final end = SplashTraffic.travelled(SplashTraffic.driveSeconds);
+      expect(SplashTraffic.travelled(SplashTraffic.driveSeconds + 30), end);
+      var last = 0.0;
+      for (var t = 0.1; t <= SplashTraffic.driveSeconds; t += 0.1) {
+        final d = SplashTraffic.travelled(t);
+        expect(d, greaterThanOrEqualTo(last));
+        expect(d - last, lessThanOrEqualTo(0.1 + 1e-9));
+        last = d;
       }
-      expect(ends.map((e) => (e.dx > 200, e.dy > 400)).toSet(), hasLength(4));
+    });
+
+    test('realistic proportions: bus > car > auto > bike, far lane smaller, text above the traffic', () {
+      final scene = SplashScene.of(const Size(400, 800));
+      double len(SplashVehicle v) => scene.length(v, far: false);
+      expect(len(SplashVehicle.bus), greaterThan(len(SplashVehicle.car)));
+      expect(len(SplashVehicle.car), greaterThan(len(SplashVehicle.auto)));
+      expect(len(SplashVehicle.auto), greaterThan(len(SplashVehicle.bike)));
+      expect(scene.length(SplashVehicle.car, far: true), lessThan(len(SplashVehicle.car)));
+      expect(scene.laneY(far: true), lessThan(scene.laneY(far: false)));
+      expect(scene.textBottom, lessThan(scene.roadTop + scene.roadHeight));
+      expect(scene.textBottom, greaterThan(400));
+    });
+
+    test('text lines appear one after another', () {
+      expect(SplashTimeline.text(0, 0.3), 0);
+      expect(SplashTimeline.text(0, 0.6), 1);
+      expect(SplashTimeline.text(1, 0.45), lessThan(SplashTimeline.text(0, 0.45)));
+      expect(SplashTimeline.text(4, 1.0), 1);
     });
   });
 
@@ -106,7 +143,7 @@ void main() {
       expect(_text(tester, 'splash_tagline'), 'Every journey has a purpose.');
       expect(_text(tester, 'splash_devotional'), "May God's blessings travel with you.");
       expect(_text(tester, 'splash_journey_tagline'), 'YOUR JOURNEY. YOUR DESTINATION.');
-      expect(_opacityOf(tester, 'splash_tagline'), lessThan(0.01)); // text comes after the vehicles leave
+      expect(_opacityOf(tester, 'splash_tagline'), lessThan(0.01)); // text comes after the logo glow
       await tester.pump(const Duration(milliseconds: 2600));
       expect(_opacityOf(tester, 'splash_tagline'), 1);
       // Leaving the splash (start-up finished) disposes the controller: no ticker or timer left behind.

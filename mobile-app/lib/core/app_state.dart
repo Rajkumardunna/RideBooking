@@ -102,7 +102,7 @@ class AppState extends ChangeNotifier {
 
   Map<String, String> device() => {
         'deviceId': prefs.deviceId,
-        'deviceName': 'RideBokking Test app',
+        'deviceName': 'RideBokking app',
         'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID',
       };
 

@@ -72,7 +72,7 @@ export function Login({ title, subtitle, allowed, portal, showPortals }: { title
           )}
           {portal && <a className="small" href="/">All admin roles</a>}
           <p className="small muted" style={{ margin: 0 }}>Admin accounts are created by a Super Admin; there is no public sign-up.
-            New staff set their password with <b>Forgot password?</b>. Testing build: test accounts are in README.md.</p>
+            New staff set their password with <b>Forgot password?</b>.</p>
         </SignInForm>
       </section>
     </div>

@@ -172,7 +172,9 @@ void main() {
   testWidgets('daily welcome with the journey quote shows once per day', (tester) async {
     final s = await makeState(prefs: {'language': 'en', 'introLastShown': '2000-01-01'});
     await tester.pumpWidget(wrap(s, const RootGate()));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    // The welcome moves on by itself after the splash time (2.6 s + 1.4 s); look at it before that.
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 2600));
     expect(find.byType(IntroScreen), findsOneWidget);
     expect(find.text('RideBokking'), findsWidgets);
     final quote = tester.widget<Text>(find.byKey(const Key('daily_quote'))).data;

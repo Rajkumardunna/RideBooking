@@ -35,12 +35,12 @@ export function DevCodesPage() {
       const r = await api.get<{ otp?: string; token?: string; expiresAt?: string }>(path);
       setResult(r.otp ? `Code ${r.otp} (valid until ${new Date(r.expiresAt ?? '').toLocaleTimeString()})` : `Token ${r.token}`);
     } catch (x) {
-      setErr(/not found/i.test(errorText(x)) ? 'No active code for this tester (or this is not a DEV server).' : errorText(x));
+      setErr(/not found/i.test(errorText(x)) ? 'No active code for this number (or code look-up is switched off on this server).' : errorText(x));
     }
   };
   return (
     <>
-      <PageHeader title="DEV test codes" subtitle="For testers on the DEV server only: no SMS or email is sent in DEV, so the code is read here. Every lookup is recorded in the audit log. Never use real customer numbers in DEV." />
+      <PageHeader title="Verification codes" subtitle="Where SMS and email delivery are switched off, the latest sign-in code or email link for an account is read here. Only Super Admin and Support Admin can open this page, and every look-up is recorded in the audit log." />
       <div className="grid-2">
         <form className="card stack" onSubmit={(e) => look(e, `/api/dev/otp?phone=${encodeURIComponent(phone)}&purpose=${purpose}`)}>
           <h3>Mobile OTP</h3>

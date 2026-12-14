@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,8 +27,14 @@ public class AppConfigController {
     private final PaymentService payments;
     private final AppProperties props;
     private final BrandingConfig branding;
+    private final String adminWebUrl;
+    private final String operatorWebUrl;
 
-    public AppConfigController(SettingsService settings, I18nService i18n, PaymentService payments, AppProperties props, BrandingConfig branding) {
+    public AppConfigController(SettingsService settings, I18nService i18n, PaymentService payments, AppProperties props, BrandingConfig branding,
+                               @Value("${rb.public.admin-web-url:}") String adminWebUrl,
+                               @Value("${rb.public.operator-web-url:}") String operatorWebUrl) {
+        this.adminWebUrl = adminWebUrl;
+        this.operatorWebUrl = operatorWebUrl;
         this.settings = settings;
         this.branding = branding;
         this.i18n = i18n;
@@ -65,7 +72,27 @@ public class AppConfigController {
         m.put("emergencyNumber", settings.getString("support.emergency_number", "112"));
         String phone = settings.getString("support.phone", "");
         if (!phone.isBlank()) m.put("supportPhone", phone);
+        // Staff web portals, so the app can show admins and operators the right address. Only safe links are given.
+        Map<String, String> portals = portalLinks(adminWebUrl, operatorWebUrl, props.isTesting());
+        if (!portals.isEmpty()) m.put("portals", portals);
         return m;
+    }
+
+    private static String cleanUrl(String url) {
+        return url == null ? "" : url.trim().replaceAll("/+$", "");
+    }
+
+    /** Portal links for the app: https always; plain http only in the local testing environment; anything else dropped. */
+    static Map<String, String> portalLinks(String adminWebUrl, String operatorWebUrl, boolean testing) {
+        Map<String, String> portals = new LinkedHashMap<>();
+        String admin = cleanUrl(adminWebUrl), operator = cleanUrl(operatorWebUrl);
+        if (safeLink(admin, testing)) portals.put("admin", admin);
+        if (safeLink(operator, testing)) portals.put("operator", operator);
+        return portals;
+    }
+
+    private static boolean safeLink(String url, boolean testing) {
+        return url.startsWith("https://") || (testing && url.startsWith("http://"));
     }
 
     /**

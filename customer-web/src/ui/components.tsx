@@ -188,10 +188,10 @@ export function PaymentDialog({ payment, description, onDone }: { payment: Payme
     }
   };
   return (
-    <Modal title={sandbox ? 'Test payment' : 'Payment'} onClose={() => onDone(null)}>
+    <Modal title="Payment" onClose={() => onDone(null)}>
       {sandbox ? (
         <div className="stack">
-          <div className="alert alert-warn">Testing environment: no real money moves. Choose what the payment gateway should answer.</div>
+          <div className="alert alert-warn">Simulated payment: no money is charged. Choose the payment result.</div>
           <div><div className="muted small">{description}</div><div className="big-amount">{money(payment.amount)}</div>
             <div className="muted small mono">Ref {payment.paymentRef}</div></div>
           {err && <div className="alert alert-bad" role="alert">{err}</div>}
@@ -201,7 +201,7 @@ export function PaymentDialog({ payment, description, onDone }: { payment: Payme
       ) : razorpay ? (
         <div className="stack">
           {(testMode ?? config.environment !== 'PRODUCTION') && (
-            <div className="alert alert-warn">Test payment (Razorpay test mode): no real money moves. Use Razorpay test cards or test UPI.</div>
+            <div className="alert alert-warn">No real money is charged here. Use only the sample cards or UPI IDs you were given.</div>
           )}
           <div><div className="muted small">{description}</div><div className="big-amount">{money(payment.amount)}</div>
             <div className="muted small mono">Ref {payment.paymentRef}</div></div>

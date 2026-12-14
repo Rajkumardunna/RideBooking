@@ -27,7 +27,7 @@ Required:
 | `RB_CORS_ALLOWED_ORIGIN_PATTERNS` | the three portal origins, comma-separated, `https://…` |
 | `RB_PUBLIC_CUSTOMER_WEB_URL` | customer portal origin (email links and trip-share links) |
 | `RB_OTP_MODE` | `TEST` (DEV default). `SMS` only after a real SMS provider exists |
-| `RB_OTP_TEST_STRATEGY` | `GENERATED` (codes read from the admin "DEV Test Codes" page) or `FIXED` with `RB_OTP_TEST_CODE` |
+| `RB_OTP_TEST_STRATEGY` | `GENERATED` (codes read from the admin "Verification Codes" page) or `FIXED` with `RB_OTP_TEST_CODE` |
 | `RB_DEV_ACCESS_KEY` | random 24+ characters; only for automated test scripts (`GET /api/dev/otp`) |
 
 First start only (creates the first Super Admin, then set `…ENABLED=false`):
@@ -94,7 +94,7 @@ Keep dump files private (they hold test users' data) and off GitHub.
 | Problem | Do this |
 |---|---|
 | Admin login says "Mobile number or password is wrong" on a new DB | No Super Admin yet: set the bootstrap variables (section 2), redeploy, sign in, then set `…ENABLED=false`. |
-| OTP never arrives | DEV has no SMS. Check `RB_OTP_MODE=TEST`. Super/Support Admin → "DEV Test Codes" shows the latest code. `503 OTP_DELIVERY_UNAVAILABLE` means mode is SMS without a provider. |
+| OTP never arrives | DEV has no SMS. Check `RB_OTP_MODE=TEST`. Super/Support Admin → "Verification Codes" shows the latest code. `503 OTP_DELIVERY_UNAVAILABLE` means mode is SMS without a provider. |
 | Account locked | 5 wrong passwords lock for 15 minutes (stored in the DB). Wait, or use "Forgot password" (OTP), which sets a new password and clears the lock. |
 | App shows "PRODUCTION" or "TESTING" on DEV | `SPRING_PROFILES_ACTIVE` is wrong. It must be `dev`. |
 | Start-up fails: "OTP mode TEST is not allowed" | The production profile is active. Use `dev` on DEV. |

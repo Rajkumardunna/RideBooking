@@ -3,6 +3,8 @@ export const SUPER = 'SUPER_ADMIN';
 export const CITY = 'CITY_ADMIN';
 export const SUPPORT = 'SUPPORT_ADMIN';
 export const ALL_ADMINS = [SUPER, CITY, SUPPORT];
+/** Role entry pages (see PORTALS in Login.tsx). The build writes an entry page for each, for static hosts. */
+export const PORTAL_PATHS = ['/super-admin', '/city-admin', '/support-admin'];
 
 export interface NavItem { path: string; label: string; icon: string; roles: string[] }
 export interface NavGroup { title: string; items: NavItem[] }
@@ -45,7 +47,7 @@ export const NAV: NavGroup[] = [
     { path: '/audit', label: 'Audit Logs', icon: 'list', roles: [SUPER, SUPPORT] },
     { path: '/settings', label: 'System Configuration', icon: 'settings', roles: [SUPER] },
     { path: '/auth-policy', label: 'Sign-in & OTP', icon: 'key', roles: [SUPER] },
-    { path: '/dev-codes', label: 'DEV Test Codes', icon: 'shield', roles: [SUPER, SUPPORT] },
+    { path: '/verification-codes', label: 'Verification Codes', icon: 'shield', roles: [SUPER, SUPPORT] },
   ] },
 ];
 

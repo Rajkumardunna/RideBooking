@@ -168,7 +168,7 @@ export class ApiClient {
     try {
       res = await doFetch();
     } catch {
-      throw new ApiError(0, 'NETWORK', 'Cannot reach the RideBokking server. Check your internet connection and try again in a minute (a sleeping DEV server can take up to a minute to start).');
+      throw new ApiError(0, 'NETWORK', 'Cannot reach the RideBokking server. Check your internet connection and try again in a minute (the server can take up to a minute to wake up).');
     }
     if (res.status === 401 && auth && opts.retry !== false && this.refreshToken) {
       const ok = await this.refresh();
@@ -239,9 +239,9 @@ export interface OtpSendResult { sent?: boolean; delivery?: string; validMinutes
 /** Honest text for the person waiting for a code. Never claims an SMS was sent when it was not. */
 export function otpNotice(r: OtpSendResult | null | undefined, phone: string): string {
   const mins = r?.validMinutes ?? 5;
-  if (r?.testOtp) return `Testing environment: no SMS is sent. Your code is ${r.testOtp} (valid ${mins} minutes).`;
+  if (r?.testOtp) return `Your verification code is ${r.testOtp} (valid ${mins} minutes).`;
   if (r?.sent) return `We sent a 6-digit code by SMS to +91 ${phone}. It is valid for ${mins} minutes.`;
-  if (r?.delivery === 'TEST') return `DEV test mode: no SMS is sent. Enter the DEV test code from your test lead (valid ${mins} minutes).`;
-  if (r?.delivery === 'LOG') return `DEV: no SMS is sent. The code is in the protected server log (valid ${mins} minutes).`;
+  // No SMS went out (delivery TEST or LOG): say only what is true, with no environment wording.
+  if (r?.delivery === 'TEST' || r?.delivery === 'LOG') return `Enter the 6-digit verification code you were given. It is valid for ${mins} minutes.`;
   return `A code was created for +91 ${phone}. It is valid for ${mins} minutes.`;
 }

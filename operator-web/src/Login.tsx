@@ -34,7 +34,6 @@ export function Login({ title, subtitle, allowed }: { title: string; subtitle: s
             New bus operator? <a href={customerSiteUrl()}>Create a RideBokking account</a>, then sign in here and choose
             <b> Register my travels</b>. RideBokking Admin approves new operators. Staff: ask your owner to add your mobile number.
           </p>
-          <p className="small muted" style={{ margin: 0 }}>Testing build. Use the test accounts listed in README.md. Never use real customer data here.</p>
         </SignInForm>
       </section>
     </div>

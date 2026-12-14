@@ -212,4 +212,4 @@ Phones pick up a change the next time they load the app settings.
 
 ### Menu change (DEV cycles)
 
-**Routes** is shown only to Super Admin and City Admin (the API allows only those roles). **DEV Test Codes** shows OTP codes only on DEV/testing servers in TEST OTP mode.
+**Routes** is shown only to Super Admin and City Admin (the API allows only those roles). **Verification Codes** (`/verification-codes`) shows OTP codes only on DEV/testing servers in TEST OTP mode.

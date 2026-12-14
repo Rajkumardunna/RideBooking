@@ -8,7 +8,7 @@ import '../../app.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
-import '../../core/models.dart' show developerSignature;
+import '../../core/prefs.dart' show Prefs;
 import '../intro/intro_screen.dart' show todaysQuote;
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
@@ -190,15 +190,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(context.tr('guest_explain'), textAlign: TextAlign.center, style: t.bodySmall),
                   ],
                   const SizedBox(height: RbSpace.lg),
-                  Center(
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(foregroundColor: cs.outline),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServerSettingsScreen())),
-                      icon: const Icon(Icons.dns_outlined, size: 18),
-                      label: Text(context.tr('testing_server_link'), style: t.bodySmall),
+                  // Server address entry only in local builds (no built-in https server). Hosted builds have the
+                  // address built in, so customers never see it.
+                  if (showServerSettings)
+                    Center(
+                      child: TextButton.icon(
+                        key: const Key('server_settings_link'),
+                        style: TextButton.styleFrom(foregroundColor: cs.outline),
+                        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServerSettingsScreen())),
+                        icon: const Icon(Icons.dns_outlined, size: 18),
+                        label: Text(context.tr('testing_server_link'), style: t.bodySmall),
+                      ),
                     ),
-                  ),
-                  Center(child: Text(developerSignature, style: t.bodySmall)),
                   const SizedBox(height: RbSpace.lg),
                 ]),
               ),
@@ -623,9 +626,12 @@ Future<void> pasteOtp(TextEditingController c, ValueChanged<String>? onCompleted
   onCompleted?.call(c.text);
 }
 
-/// Testing build only: the backend returns the OTP so testers can continue without SMS.
-/// What the server said about the code it created. Says "sent" only when a real SMS went out; on DEV (TEST/LOG
-/// delivery) it tells the tester where the code comes from. Only a local testing server returns the code itself.
+/// Server address entry on the login screen: only for local builds (built-in address is not https).
+bool get showServerSettings => !Prefs.defaultServer.startsWith('https://');
+
+/// What the server said about the code it created. Says "sent" only when a real SMS went out. When no SMS was
+/// sent it asks for the code the person was given, with no environment wording. Only a local testing server
+/// returns the code itself.
 class OtpDeliveryNotice extends StatelessWidget {
   const OtpDeliveryNotice({super.key, required this.info});
   final Map<dynamic, dynamic> info;

@@ -41,7 +41,7 @@ describe('Razorpay checkout (hosted DEV / production)', () => {
       <PaymentDialog payment={{ paymentRef: 'PAY1', amount: 499.5, status: 'CREATED', method: 'UPI', provider: 'RAZORPAY', providerOrderId: 'order_1' }}
         description="Bus ticket" onDone={done} />
     </MemoryRouter></AuthProvider>);
-    expect(screen.getByText(/no real money moves/i)).toBeInTheDocument();
+    expect(screen.getByText(/no real money is charged/i)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Pay/ }));
     await waitFor(() => expect(done).toHaveBeenCalledWith('SUCCESS'));
     expect(opened[0]).toMatchObject({ key: 'rzp_test_key', order_id: 'order_1', amount: 49950, currency: 'INR' });

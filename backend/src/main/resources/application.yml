@@ -90,6 +90,9 @@ rb:
   public:
     # Customer website address used in email links (https://...). Empty = relative link.
     customer-web-url: ${RB_PUBLIC_CUSTOMER_WEB_URL:}
+    # Staff portal addresses shown in the app to admins and operators (https://...). Empty = not shown.
+    admin-web-url: ${RB_PUBLIC_ADMIN_WEB_URL:}
+    operator-web-url: ${RB_PUBLIC_OPERATOR_WEB_URL:}
   storage:
     # LOCAL = folder rb.upload.dir (lost on a cloud redeploy). S3 = private S3-compatible bucket (R2, S3, B2, MinIO).
     provider: ${RB_STORAGE_PROVIDER:LOCAL}
