@@ -1,11 +1,11 @@
-# RideBokking TESTING build in the cloud (GitHub Actions, Linux).
+# RideBokking DEV build in the cloud (GitHub Actions, Linux).
 # Why: the development PC has Windows Smart App Control ON (kept ON), which blocks Flutter and
 # PostgreSQL programs, and WSL cannot start there (no hardware virtualization).
 # What it does: backend tests on a real PostgreSQL, web dashboard tests and builds, Flutter analyze/tests,
-# and the Android TESTING APK (com.ridebokking.test), signed with the fixed TESTING key from GitHub secrets
-# (never the production key). It never builds a Live APK and
+# and the Android DEV APK (com.ridebokking.test), signed with the fixed TESTING key from GitHub secrets
+# (never the production key). It never builds a production Live APK and
 # never uses real payment keys (sandbox simulator only).
-name: testing-build
+name: dev-build
 
 on:
   workflow_dispatch:
@@ -70,7 +70,7 @@ jobs:
           flutter pub get
           flutter analyze --no-fatal-infos
           flutter test -r expanded
-      - name: Build Testing APK
+      - name: Build DEV APK
         working-directory: mobile-app
         env:
           RB_KEYSTORE_BASE64: ${{ secrets.RB_KEYSTORE_BASE64 }}
@@ -93,11 +93,11 @@ jobs:
         run: |
           v=$(grep -m1 '^version:' mobile-app/pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
           f=mobile-app/build/app/outputs/flutter-apk/app-release.apk
-          n="RideBokking-Test-$v.apk"
+          n="RideBokking-DEV-$v.apk"
           mkdir -p out && cp "$f" "out/$n"
           sha256sum "out/$n" | tee out/SHA256.txt
           stat -c '%s bytes' "out/$n" | tee -a out/SHA256.txt
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$bt/apksigner" verify --print-certs "out/$n" | grep -E 'certificate (DN|SHA-256)' | tee -a out/SHA256.txt
       - uses: actions/upload-artifact@v4
-        with: { name: RideBokking-Test-APK, path: out/ }
+        with: { name: RideBokking-DEV-APK, path: out/ }
