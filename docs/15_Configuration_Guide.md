@@ -15,7 +15,7 @@ Full list with comments: `.env.example`.
 | `RB_PORT` | Backend port | 8080 |
 | `RB_DB_URL`, `RB_DB_USER`, `RB_DB_PASSWORD` | Production PostgreSQL | not used (embedded) |
 | `RB_JWT_SECRET` | Token signing key (≥ 64 chars) | built-in testing key |
-| `RB_PAYMENT_PROVIDER` | `SANDBOX_SIMULATOR` / `RAZORPAY` | `SANDBOX_SIMULATOR` |
+| `RB_PAYMENT_PROVIDER` | `SANDBOX_SIMULATOR` (testing and DEV only) / `RAZORPAY` / `NONE` | `SANDBOX_SIMULATOR` |
 | `RB_SMS_PROVIDER`, `RB_EMAIL_PROVIDER`, `RB_PUSH_PROVIDER` | `LOG` (testing) or a real provider | `LOG` |
 | `RB_UPLOAD_DIR` | Folder for driver documents | `uploads` |
 

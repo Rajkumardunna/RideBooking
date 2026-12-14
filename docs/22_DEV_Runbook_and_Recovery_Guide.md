@@ -19,7 +19,8 @@ Required:
 
 | Variable | Value |
 |---|---|
-| `SPRING_PROFILES_ACTIVE` | `dev` (never `production` or `testing` on DEV) |
+| `SPRING_PROFILES_ACTIVE` | `dev` (never `production` or `testing` on DEV). Required: the backend Docker image defaults to `production`, which needs live Razorpay keys and refuses to start without them |
+| `RB_PAYMENT_PROVIDER` | `SANDBOX_SIMULATOR` (no real money; production refuses it) until Razorpay test keys exist, then `RAZORPAY`. `NONE` turns online payment off |
 | `RB_DB_URL` | JDBC form: `jdbc:postgresql://<host>:5432/<db>?sslmode=require` (Render shows `postgres://…`; rewrite it) |
 | `RB_DB_USER`, `RB_DB_PASSWORD` | from the Render database page |
 | `RB_JWT_SECRET` | random, 64+ characters, DEV only |

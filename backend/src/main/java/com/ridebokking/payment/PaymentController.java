@@ -80,12 +80,12 @@ public class PaymentController {
     }
 
     /**
-     * TESTING ONLY: plays the part of the payment provider. "success=true" sends the same proof a
-     * real provider would. Not available in production.
+     * TESTING and DEV only: plays the part of the payment provider. "success=true" sends the same proof a
+     * real provider would. Answers 404 in production and whenever the provider is not SANDBOX_SIMULATOR.
      */
     @PostMapping("/{ref}/sandbox/complete")
     public Payment sandboxComplete(@PathVariable String ref, @RequestBody SandboxRequest req) {
-        if (!props.isTesting() || !"SANDBOX_SIMULATOR".equals(service.providerName())) {
+        if (!props.isNonProduction() || !"SANDBOX_SIMULATOR".equals(service.providerName())) {
             throw ApiException.notFound("Endpoint");
         }
         if (req.success()) {

@@ -7,9 +7,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * TESTING ONLY payment simulator. No real money moves. It exists so the full booking,
+ * TESTING and DEV payment simulator. No real money moves. It exists so the full booking,
  * cancellation and refund flows can be tested before a real gateway account is approved.
- * It refuses to start outside the testing environment.
+ * It refuses to start in production (any environment other than testing or dev).
  * The tester chooses success or failure in the app ("Sandbox payment" screen).
  */
 @Component
@@ -17,8 +17,8 @@ import org.springframework.stereotype.Component;
 public class SandboxPaymentGateway implements PaymentGateway {
 
     public SandboxPaymentGateway(AppProperties props) {
-        if (!props.isTesting()) {
-            throw new IllegalStateException("SANDBOX_SIMULATOR payment provider is allowed only in the testing environment");
+        if (!props.isNonProduction()) {
+            throw new IllegalStateException("SANDBOX_SIMULATOR payment provider is allowed only in the testing and DEV environments");
         }
     }
 

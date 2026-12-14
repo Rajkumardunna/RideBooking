@@ -34,7 +34,7 @@ portal to read the latest code for your number, or your test lead gives you the 
 
 ## 3. Payments
 
-- Only **Razorpay test mode** is used on DEV. The screen says "Test payment: no real money moves".
+- DEV uses the built-in **payment simulator** (you choose success or failure on a test payment screen; no real money moves) until Razorpay test mode is set up. Then only **Razorpay test mode** is used and the screen says "Test payment: no real money moves".
 - Use Razorpay's published test cards / test UPI only. Never enter a real card, UPI PIN or bank login.
 - If online payment is not configured yet, only Cash (and wallet, where offered) appears. That is expected.
 - A payment is "paid" only after the server confirms it; closing the Razorpay window leaves the booking unpaid.
