@@ -2,7 +2,9 @@ package com.ridebokking.config;
 
 import com.ridebokking.security.JwtAuthFilter;
 import com.ridebokking.security.RateLimitFilter;
+import java.util.Arrays;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,9 +34,14 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthFilter jwtFilter, RateLimitFilter rateLimit, AppProperties props) throws Exception {
+    public SecurityFilterChain filterChain(
+            HttpSecurity http,
+            JwtAuthFilter jwtFilter,
+            RateLimitFilter rateLimit,
+            AppProperties props,
+            @Value("${rb.cors.allowed-origin-patterns:}") String configuredOrigins) throws Exception {
         http.csrf(c -> c.disable()) // stateless API with bearer tokens, no cookies
-            .cors(c -> c.configurationSource(corsSource(props.isTesting())))
+            .cors(c -> c.configurationSource(corsSource(props.isTesting(), configuredOrigins)))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h.frameOptions(f -> f.deny()))
             .exceptionHandling(e -> e
@@ -77,12 +84,24 @@ public class SecurityConfig {
         return r;
     }
 
-    /** Allowed browser origins. Testing also allows private Wi-Fi addresses so a phone on the same network can open the websites. */
-    static CorsConfigurationSource corsSource(boolean testing) {
+    /**
+     * Browser origins are exact host origins, not URL paths. Hosted DEV/production
+     * must provide a comma-separated allow-list through RB_CORS_ALLOWED_ORIGIN_PATTERNS.
+     * Local testing retains localhost and private-Wi-Fi access.
+     */
+    static CorsConfigurationSource corsSource(boolean testing, String configuredOrigins) {
         CorsConfiguration c = new CorsConfiguration();
-        // Web dashboards in development. Production: set the real dashboard domains here.
-        List<String> origins = new java.util.ArrayList<>(List.of("http://localhost:*", "http://127.0.0.1:*"));
-        if (testing) origins.addAll(List.of("http://192.168.*", "http://10.*", "http://172.*"));
+        List<String> origins = new java.util.ArrayList<>();
+        if (testing) {
+            origins.addAll(List.of("http://localhost:*", "http://127.0.0.1:*",
+                    "http://192.168.*", "http://10.*", "http://172.*"));
+        }
+        if (configuredOrigins != null && !configuredOrigins.isBlank()) {
+            Arrays.stream(configuredOrigins.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .forEach(origins::add);
+        }
         c.setAllowedOriginPatterns(origins);
         c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         c.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "Accept-Language"));
