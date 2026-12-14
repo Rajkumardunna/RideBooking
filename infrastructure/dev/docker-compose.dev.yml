@@ -1,0 +1,111 @@
+name: ridebokking-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${RB_DB_NAME:?Set RB_DB_NAME in .env}
+      POSTGRES_USER: ${RB_DB_USER:?Set RB_DB_USER in .env}
+      POSTGRES_PASSWORD: ${RB_DB_PASSWORD:?Set RB_DB_PASSWORD in .env}
+    volumes:
+      - ridebokking_dev_postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [ridebokking]
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: infrastructure/Dockerfile.backend
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      RB_ENV: dev
+      RB_PORT: 8080
+      RB_DB_URL: jdbc:postgresql://postgres:5432/${RB_DB_NAME:?Set RB_DB_NAME in .env}
+      RB_DB_USER: ${RB_DB_USER:?Set RB_DB_USER in .env}
+      RB_DB_PASSWORD: ${RB_DB_PASSWORD:?Set RB_DB_PASSWORD in .env}
+      RB_JWT_SECRET: ${RB_JWT_SECRET:?Set a strong RB_JWT_SECRET in .env}
+      RB_CORS_ALLOWED_ORIGIN_PATTERNS: ${RB_CORS_ALLOWED_ORIGIN_PATTERNS:?Set exact HTTPS web origins in .env}
+      RB_PAYMENT_PROVIDER: ${RB_PAYMENT_PROVIDER:-SANDBOX_SIMULATOR}
+      RB_SMS_PROVIDER: ${RB_SMS_PROVIDER:-NONE}
+      RB_EMAIL_PROVIDER: ${RB_EMAIL_PROVIDER:-NONE}
+      RB_PUSH_PROVIDER: ${RB_PUSH_PROVIDER:-NONE}
+      RB_GEOCODER: ${RB_GEOCODER:-nominatim}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    networks: [ridebokking]
+
+  admin-web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/dev/Dockerfile.web
+      args:
+        APP_DIR: admin-web
+        VITE_API_BASE: https://${API_HOST:?Set API_HOST in .env}
+    restart: unless-stopped
+    networks: [ridebokking]
+
+  operator-web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/dev/Dockerfile.web
+      args:
+        APP_DIR: operator-web
+        VITE_API_BASE: https://${API_HOST:?Set API_HOST in .env}
+    restart: unless-stopped
+    networks: [ridebokking]
+
+  customer-web:
+    build:
+      context: ../..
+      dockerfile: infrastructure/dev/Dockerfile.web
+      args:
+        APP_DIR: customer-web
+        VITE_API_BASE: https://${API_HOST:?Set API_HOST in .env}
+    restart: unless-stopped
+    networks: [ridebokking]
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+      ADMIN_HOST: ${ADMIN_HOST:?Set ADMIN_HOST in .env}
+      OPERATOR_HOST: ${OPERATOR_HOST:?Set OPERATOR_HOST in .env}
+      APP_HOST: ${APP_HOST:?Set APP_HOST in .env}
+      API_HOST: ${API_HOST:?Set API_HOST in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ridebokking_dev_caddy_data:/data
+      - ridebokking_dev_caddy_config:/config
+    depends_on:
+      - admin-web
+      - operator-web
+      - customer-web
+      - backend
+    restart: unless-stopped
+    networks: [ridebokking]
+
+volumes:
+  ridebokking_dev_postgres:
+  ridebokking_dev_caddy_data:
+  ridebokking_dev_caddy_config:
+
+networks:
+  ridebokking:
+    driver: bridge
