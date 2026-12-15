@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider } from '../lib/auth';
-import { Login } from '../Login';
+import { Login, customerSiteUrl, isLocalNetworkHost } from '../Login';
+import { resetEnvironmentCache } from '../ui/EnvBadge';
 import { SignInForm } from '../SignInForm';
 
 function memStorage(): Storage {
@@ -130,5 +131,37 @@ describe('operator portal sign-in', () => {
     render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
     expect(screen.getByRole('heading', { name: 'Bus Operator sign in' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Create a RideBooking account' })).toHaveAttribute('href', expect.stringContaining(':5175/register'));
+  });
+
+  it('on a hosted portal links to the customer website the server names, never to port 5175', async () => {
+    resetEnvironmentCache();
+    const { api } = fakeApi({ '/api/public/app-config': () => [200, { customerWebsite: 'https://shop.example.com' }] });
+    expect(customerSiteUrl('/register', 'https://shop.example.com/')).toBe('https://shop.example.com/register');
+    expect(isLocalNetworkHost('rbdevoperator.onrender.com')).toBe(false);
+    expect(isLocalNetworkHost('192.168.1.5')).toBe(true);
+    const where = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...where, protocol: 'https:', hostname: 'ops.example.com' } });
+    try {
+      expect(customerSiteUrl('/register', '')).toBeNull();
+      render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
+      expect(await screen.findByRole('link', { name: 'Create a RideBooking account' })).toHaveAttribute('href', 'https://shop.example.com/register');
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: where });
+    }
+  });
+
+  it('on a hosted portal with no customer website configured shows plain text instead of a broken link', async () => {
+    resetEnvironmentCache();
+    const { api, calls } = fakeApi({ '/api/public/app-config': () => [200, {}] });
+    const where = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...where, protocol: 'https:', hostname: 'ops.example.com' } });
+    try {
+      render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
+      await waitFor(() => expect(calls.some((c) => c.url === '/api/public/app-config')).toBe(true));
+      expect(screen.queryByRole('link', { name: /Create a RideBooking account/ })).toBeNull();
+      expect(screen.getByText(/Create a RideBooking account in the RideBooking app/)).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: where });
+    }
   });
 });

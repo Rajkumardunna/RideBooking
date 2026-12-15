@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { ApiClient } from './lib/api';
+import { ApiClient, tabStorage } from './lib/api';
 import { AuthProvider, useAuth } from './lib/auth';
 import { Login } from './Login';
 import { ALL_NAV_ITEMS } from './nav';
@@ -9,7 +9,7 @@ import { ROUTES } from './routes';
 import { Shell } from './Shell';
 import { ErrorState, LoadingState, ToastProvider } from './ui/components';
 
-export const operatorApi = new ApiClient({ storageKey: 'rb.operator' });
+export const operatorApi = new ApiClient({ storageKey: 'rb.operator', storage: tabStorage('rb.operator') });
 
 /** Signed-in user → load their operator. No operator / not approved → registration status page. */
 function OperatorGate() {

@@ -29,11 +29,14 @@ public class AppConfigController {
     private final BrandingConfig branding;
     private final String adminWebUrl;
     private final String operatorWebUrl;
+    private final String customerWebUrl;
 
     public AppConfigController(SettingsService settings, I18nService i18n, PaymentService payments, AppProperties props, BrandingConfig branding,
                                @Value("${rb.public.admin-web-url:}") String adminWebUrl,
-                               @Value("${rb.public.operator-web-url:}") String operatorWebUrl) {
+                               @Value("${rb.public.operator-web-url:}") String operatorWebUrl,
+                               @Value("${rb.public.customer-web-url:}") String customerWebUrl) {
         this.adminWebUrl = adminWebUrl;
+        this.customerWebUrl = customerWebUrl;
         this.operatorWebUrl = operatorWebUrl;
         this.settings = settings;
         this.branding = branding;
@@ -75,6 +78,9 @@ public class AppConfigController {
         // Staff web portals, so the app can show admins and operators the right address. Only safe links are given.
         Map<String, String> portals = portalLinks(adminWebUrl, operatorWebUrl, props.isTesting());
         if (!portals.isEmpty()) m.put("portals", portals);
+        // Customer website (RB_PUBLIC_CUSTOMER_WEB_URL): the operator portal links new bus operators there to create an account.
+        String customerSite = customerWebsite(customerWebUrl, props.isTesting());
+        if (customerSite != null) m.put("customerWebsite", customerSite);
         return m;
     }
 
@@ -89,6 +95,11 @@ public class AppConfigController {
         if (safeLink(admin, testing)) portals.put("admin", admin);
         if (safeLink(operator, testing)) portals.put("operator", operator);
         return portals;
+    }
+
+    static String customerWebsite(String customerWebUrl, boolean testing) {
+        String url = cleanUrl(customerWebUrl);
+        return safeLink(url, testing) ? url : null;
     }
 
     private static boolean safeLink(String url, boolean testing) {

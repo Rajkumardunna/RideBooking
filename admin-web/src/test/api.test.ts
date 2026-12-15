@@ -1,4 +1,4 @@
-import { ApiClient, ApiError, normalizePage, query, Storage } from '../lib/api';
+import { ApiClient, ApiError, normalizePage, query, Storage, tabStorage } from '../lib/api';
 
 function memStorage(): Storage {
   const m = new Map<string, string>();
@@ -52,6 +52,59 @@ describe('ApiClient', () => {
     await expect(api.get('/api/me')).rejects.toBeInstanceOf(ApiError);
     expect(loggedOut).toBe(true);
     expect(api.accessToken).toBeNull();
+  });
+
+  it('keeps the session when the server cannot be reached during refresh', async () => {
+    const api = new ApiClient({ base: 'http://x', storageKey: 't', storage: memStorage(), fetchFn: async (url) => {
+      if (String(url).endsWith('/refresh')) throw new TypeError('offline');
+      return json(401, { code: 'UNAUTHORIZED', message: 'Please log in' });
+    } });
+    api.saveTokens(tokens(1));
+    let loggedOut = false;
+    api.onLogout(() => { loggedOut = true; });
+    await expect(api.get('/api/me')).rejects.toMatchObject({ code: 'NETWORK' });
+    expect(loggedOut).toBe(false);
+    expect(api.refreshToken).toBe('R1');
+  });
+
+  it('keeps the session when the server answers refresh with a server error (waking up)', async () => {
+    const api = new ApiClient({ base: 'http://x', storageKey: 't', storage: memStorage(), fetchFn: async (url) =>
+      String(url).endsWith('/refresh') ? json(502, {}) : json(401, { code: 'UNAUTHORIZED', message: 'Please log in' }) });
+    api.saveTokens(tokens(1));
+    let loggedOut = false;
+    api.onLogout(() => { loggedOut = true; });
+    await expect(api.get('/api/me')).rejects.toMatchObject({ code: 'NETWORK' });
+    expect(loggedOut).toBe(false);
+    expect(api.accessToken).toBe('A1');
+  });
+
+  it('keeps each tab signed in on its own (two tabs, two admins)', async () => {
+    const legacy = memStorage();
+    const tab1 = tabStorage('rb.admin', memStorage(), legacy);
+    const tab2 = tabStorage('rb.admin', memStorage(), legacy);
+    const seen: string[] = [];
+    const fetchFn = (async (_url: string, init?: RequestInit) => {
+      seen.push(String((init?.headers as Record<string, string>)?.Authorization));
+      return json(200, {});
+    }) as unknown as typeof fetch;
+    const superTab = new ApiClient({ base: 'http://x', storageKey: 'rb.admin', storage: tab1, fetchFn });
+    const cityTab = new ApiClient({ base: 'http://x', storageKey: 'rb.admin', storage: tab2, fetchFn });
+    superTab.saveTokens(tokens(1));
+    cityTab.saveTokens(tokens(2));
+    await superTab.put('/api/admin/users/5/details', {});
+    expect(seen.pop()).toBe('Bearer A1');
+    cityTab.clear(); // signing out in the other tab
+    await superTab.put('/api/admin/users/5/details', {});
+    expect(seen.pop()).toBe('Bearer A1');
+  });
+
+  it('moves a sign-in saved by the older version into the tab once', () => {
+    const legacy = memStorage();
+    legacy.setItem('rb.admin.access', 'A9'); legacy.setItem('rb.admin.refresh', 'R9'); legacy.setItem('rb.admin.user', '{}');
+    const tab = tabStorage('rb.admin', memStorage(), legacy);
+    expect(tab.getItem('rb.admin.access')).toBe('A9');
+    expect(legacy.getItem('rb.admin.access')).toBeNull();
+    expect(legacy.getItem('rb.admin.refresh')).toBeNull();
   });
 
   it('turns error bodies into ApiError with code and message', async () => {

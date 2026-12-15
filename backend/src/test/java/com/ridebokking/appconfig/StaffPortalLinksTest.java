@@ -25,4 +25,13 @@ class StaffPortalLinksTest {
         assertEquals(Map.of("admin", "http://192.168.1.5:5173"),
                 AppConfigController.portalLinks("http://192.168.1.5:5173", null, true));
     }
+
+    @Test
+    void customerWebsiteLinkForTheOperatorPortal() {
+        assertEquals("https://shop.example.com", AppConfigController.customerWebsite(" https://shop.example.com/ ", false));
+        assertEquals(null, AppConfigController.customerWebsite("", false));
+        assertEquals(null, AppConfigController.customerWebsite("javascript:alert(1)", false));
+        assertEquals(null, AppConfigController.customerWebsite("http://192.168.1.5:5175", false));
+        assertEquals("http://192.168.1.5:5175", AppConfigController.customerWebsite("http://192.168.1.5:5175", true));
+    }
 }

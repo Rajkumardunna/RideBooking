@@ -54,6 +54,30 @@ describe('ApiClient', () => {
     expect(api.accessToken).toBeNull();
   });
 
+  it('keeps the session when the server cannot be reached during refresh', async () => {
+    const api = new ApiClient({ base: 'http://x', storageKey: 't', storage: memStorage(), fetchFn: async (url) => {
+      if (String(url).endsWith('/refresh')) throw new TypeError('offline');
+      return json(401, { code: 'UNAUTHORIZED', message: 'Please log in' });
+    } });
+    api.saveTokens(tokens(1));
+    let loggedOut = false;
+    api.onLogout(() => { loggedOut = true; });
+    await expect(api.get('/api/me')).rejects.toMatchObject({ code: 'NETWORK' });
+    expect(loggedOut).toBe(false);
+    expect(api.refreshToken).toBe('R1');
+  });
+
+  it('keeps the session when the server answers refresh with a server error (waking up)', async () => {
+    const api = new ApiClient({ base: 'http://x', storageKey: 't', storage: memStorage(), fetchFn: async (url) =>
+      String(url).endsWith('/refresh') ? json(502, {}) : json(401, { code: 'UNAUTHORIZED', message: 'Please log in' }) });
+    api.saveTokens(tokens(1));
+    let loggedOut = false;
+    api.onLogout(() => { loggedOut = true; });
+    await expect(api.get('/api/me')).rejects.toMatchObject({ code: 'NETWORK' });
+    expect(loggedOut).toBe(false);
+    expect(api.accessToken).toBe('A1');
+  });
+
   it('turns error bodies into ApiError with code and message', async () => {
     const api = new ApiClient({ base: 'http://x', storageKey: 't', storage: memStorage(), fetchFn: async () => json(409, { code: 'ALREADY_PAID', message: 'This order is already paid' }) });
     await expect(api.post('/x', {})).rejects.toMatchObject({ status: 409, code: 'ALREADY_PAID', message: 'This order is already paid' });

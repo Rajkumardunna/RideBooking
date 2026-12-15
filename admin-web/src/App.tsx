@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { ApiClient } from './lib/api';
+import { ApiClient, tabStorage } from './lib/api';
 import { AuthProvider, RequireRole, useAuth } from './lib/auth';
 import { Login } from './Login';
 import { ALL_ADMINS, ALL_NAV_ITEMS, LEGACY_PORTAL_PATHS } from './nav';
@@ -7,7 +7,7 @@ import { Shell } from './Shell';
 import { ToastProvider } from './ui/components';
 import { ROUTES } from './routes';
 
-export const adminApi = new ApiClient({ storageKey: 'rb.admin' });
+export const adminApi = new ApiClient({ storageKey: 'rb.admin', storage: tabStorage('rb.admin') });
 
 /** Old per-role addresses (/super-admin, /city-admin, /support-admin) lead to the one admin portal at /. */
 export const isLegacyPortalPath = (path: string) => LEGACY_PORTAL_PATHS.includes(path.replace(/\/+$/, '') || '/');

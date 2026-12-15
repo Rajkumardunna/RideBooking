@@ -1,7 +1,8 @@
 // Small fetch-based API client.
 // - Adds "Authorization: Bearer <access token>".
 // - On 401 it calls /api/auth/refresh once (shared by all waiting calls) and retries.
-// - If refresh fails, tokens are cleared and listeners are told to show the login page.
+// - If the server refuses the refresh, tokens are cleared and listeners are told to show the login page.
+// - If the server cannot be reached, the session is kept and a NETWORK error is thrown (no logout).
 
 export const API_BASE: string =
   (import.meta.env?.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || defaultApiBase();
@@ -52,6 +53,22 @@ export interface Storage {
 
 type FetchFn = typeof fetch;
 
+/**
+ * Staff portals keep the sign-in per browser tab (sessionStorage), so two tabs can be signed in as different admins
+ * (for example Super Admin in one tab and City Admin in another) without one tab signing the other out or overwriting
+ * its session. Reloading a tab keeps it signed in. Tokens left in localStorage by an older version are moved once.
+ */
+export function tabStorage(storageKey: string, session: Storage = window.sessionStorage, legacy: Storage = window.localStorage): Storage {
+  try {
+    const parts = ['.access', '.refresh', '.user'];
+    if (session.getItem(storageKey + '.access') === null && legacy.getItem(storageKey + '.access') !== null) {
+      parts.forEach((k) => { const v = legacy.getItem(storageKey + k); if (v !== null) session.setItem(storageKey + k, v); });
+    }
+    parts.forEach((k) => legacy.removeItem(storageKey + k));
+  } catch { /* storage blocked: sign in again */ }
+  return session;
+}
+
 export interface ApiClientOptions {
   base?: string;
   storageKey: string;
@@ -59,12 +76,18 @@ export interface ApiClientOptions {
   fetchFn?: FetchFn;
 }
 
+type RefreshOutcome = 'OK' | 'DENIED' | 'UNREACHABLE';
+
+function networkError(): ApiError {
+  return new ApiError(0, 'NETWORK', 'Cannot reach the RideBooking server. Check your internet connection and try again in a minute (the server can take up to a minute to wake up).');
+}
+
 export class ApiClient {
   private base: string;
   private key: string;
   private storage: Storage;
   private fetchFn: FetchFn;
-  private refreshing: Promise<boolean> | null = null;
+  private refreshing: Promise<RefreshOutcome> | null = null;
   private listeners = new Set<() => void>();
 
   constructor(opts: ApiClientOptions) {
@@ -132,19 +155,27 @@ export class ApiClient {
 
   /** Only one refresh runs at a time; other callers wait for the same result. */
   refresh(): Promise<boolean> {
+    return this.refreshOutcome().then((r) => r === 'OK');
+  }
+
+  /**
+   * OK: new tokens saved. DENIED: the server refused the refresh token (signed out, expired, revoked).
+   * UNREACHABLE: no answer or a server error (for example while the server wakes up): the session is kept.
+   */
+  private refreshOutcome(): Promise<RefreshOutcome> {
     if (!this.refreshing) {
       const rt = this.refreshToken;
-      this.refreshing = (async () => {
-        if (!rt) return false;
+      this.refreshing = (async (): Promise<RefreshOutcome> => {
+        if (!rt) return 'DENIED';
         try {
           const res = await this.fetchFn(this.base + '/api/auth/refresh', {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }),
           });
-          if (!res.ok) return false;
+          if (!res.ok) return res.status >= 500 || res.status === 429 ? 'UNREACHABLE' : 'DENIED';
           this.saveTokens((await res.json()) as TokenResponse);
-          return true;
+          return 'OK';
         } catch {
-          return false;
+          return 'UNREACHABLE';
         }
       })().finally(() => { setTimeout(() => { this.refreshing = null; }, 0); });
     }
@@ -168,12 +199,15 @@ export class ApiClient {
     try {
       res = await doFetch();
     } catch {
-      throw new ApiError(0, 'NETWORK', 'Cannot reach the RideBooking server. Check your internet connection and try again in a minute (the server can take up to a minute to wake up).');
+      throw networkError();
     }
     if (res.status === 401 && auth && opts.retry !== false && this.refreshToken) {
-      const ok = await this.refresh();
-      if (ok) res = await doFetch();
-      else {
+      const outcome = await this.refreshOutcome();
+      if (outcome === 'OK') {
+        try { res = await doFetch(); } catch { throw networkError(); }
+      } else if (outcome === 'UNREACHABLE') {
+        throw networkError();
+      } else {
         this.clear();
         this.emitLogout();
       }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { query } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { Modal, PageHeader, SelectField, StatusBadge, TextArea, TextField, dateTime, errorText, useAsync, useToast } from '../ui/components';
+import { Check, Modal, PageHeader, SelectField, StatusBadge, TextArea, TextField, dateTime, errorText, useAsync, useToast } from '../ui/components';
 import { ActionButton, ApiTable } from '../ui/resource';
 import { AdminUser, CreateStaffDialog, RolesDialog, STAFF_ROLE_LABELS } from './UsersPages';
 
@@ -66,7 +66,7 @@ export function AdminUsersPage() {
             { key: 'created', header: 'Created', render: (r) => dateTime(r.createdAt) },
             { key: 'act', header: 'Actions', render: (r) => r.status === 'DELETED' ? <span className="muted small">Deleted</span> : (
               <div className="row" style={{ gap: 6 }}>
-                <button className="btn btn-sm" onClick={() => setEditDetails(r)}>Edit details</button>
+                <button className="btn btn-sm" onClick={() => setEditDetails(r)}>Edit</button>
                 <button className="btn btn-sm" onClick={() => setEditRoles(r)}>Roles &amp; cities</button>
                 {r.user.id !== me?.id && <AccountActions row={r} onDone={refresh} />}
               </div>
@@ -104,26 +104,37 @@ function AccountActions({ row, onDone }: { row: AdminUser; onDone: () => void })
   );
 }
 
-/** Name and email of an admin account. The mobile number is the sign-in identity and is not changed here. */
+/**
+ * Edit an admin account: name, email, admin role and (for a City Admin) the cities, saved together with one reason.
+ * The mobile number is the sign-in identity and is not changed here. Customer, Driver and Operator roles are kept.
+ */
 function DetailsDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () => void; onSaved: () => void }) {
-  const { api } = useAuth();
+  const { api, user: me } = useAuth();
   const toast = useToast();
+  const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities'), []);
   const [fullName, setFullName] = useState(row.user.fullName);
   const [email, setEmail] = useState(row.user.email ?? '');
+  const [staffRoles, setStaffRoles] = useState<string[]>(ADMIN_ROLE_ORDER.filter((r) => row.user.roles.includes(r)));
+  const [cityIds, setCityIds] = useState<number[]>(row.adminCityIds);
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const self = row.user.id === me?.id;
+  const toggleRole = (r: string, on: boolean) => setStaffRoles(on ? ADMIN_ROLE_ORDER.filter((x) => x === r || staffRoles.includes(x)) : staffRoles.filter((x) => x !== r));
   const save = async () => {
     const e: Record<string, string> = {};
     if (fullName.trim().length < 2) e.fullName = 'Enter the full name';
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) e.email = 'Enter a valid email';
+    if (staffRoles.length === 0) e.roles = 'Choose at least one admin role. To stop their admin access, use Deactivate.';
+    if (staffRoles.includes('CITY_ADMIN') && cityIds.length === 0) e.cities = 'City Admin needs at least one city';
     if (reason.trim().length < 3) e.reason = 'Please write a reason';
     setErrors(e);
     if (Object.keys(e).length || busy) return;
     setBusy(true);
     try {
-      await api.put(`/api/admin/users/${row.user.id}/details`, { fullName: fullName.trim(), email: email.trim(), reason: reason.trim() });
-      toast('Details updated');
+      await api.put(`/api/admin/users/${row.user.id}/details`, { fullName: fullName.trim(), email: email.trim(), reason: reason.trim(),
+        staffRoles, cityIds: staffRoles.includes('CITY_ADMIN') ? cityIds : [] });
+      toast('Admin account updated');
       onSaved();
     } catch (err) {
       setErrors({ form: errorText(err) });
@@ -132,13 +143,32 @@ function DetailsDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () 
     }
   };
   return (
-    <Modal title={'Edit details – ' + row.user.fullName} onClose={onClose}
-      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save details'}</button></>}>
+    <Modal title={'Edit admin – ' + row.user.fullName} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save changes'}</button></>}>
       <div className="stack">
         {errors.form && <div className="alert alert-bad" role="alert">{errors.form}</div>}
         <TextField label="Mobile number (sign-in, cannot be changed here)" value={row.user.phone} onChange={() => undefined} disabled />
         <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="off" error={errors.fullName} />
         <TextField label="Email (optional)" type="email" value={email} onChange={setEmail} inputMode="email" autoComplete="off" error={errors.email} />
+        <fieldset className="card card-pad" style={{ border: '1px solid var(--border)' }}>
+          <legend className="small">Admin role</legend>
+          <div className="row">
+            {ADMIN_ROLE_ORDER.map((r) => (
+              <Check key={r} label={STAFF_ROLE_LABELS[r]} checked={staffRoles.includes(r)}
+                disabled={self && r === 'SUPER_ADMIN'} onChange={(on) => toggleRole(r, on)} />
+            ))}
+          </div>
+          {errors.roles && <div className="alert alert-bad small" role="alert">{errors.roles}</div>}
+        </fieldset>
+        {staffRoles.includes('CITY_ADMIN') && (
+          <fieldset className="card card-pad" style={{ border: '1px solid var(--border)' }}>
+            <legend className="small">Cities this City Admin manages</legend>
+            <div className="row">
+              {(cities ?? []).map((c) => <Check key={c.id} label={c.name} checked={cityIds.includes(c.id)} onChange={(on) => setCityIds(on ? [...cityIds, c.id] : cityIds.filter((x) => x !== c.id))} />)}
+            </div>
+            {errors.cities && <div className="alert alert-bad small" role="alert">{errors.cities}</div>}
+          </fieldset>
+        )}
         <TextArea label="Reason (required, kept in the audit log)" value={reason} onChange={setReason} error={errors.reason} />
       </div>
     </Modal>

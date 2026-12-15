@@ -22,9 +22,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
         where (:q is null or lower(u.fullName) like lower(concat('%', cast(:q as string), '%')) or u.phone like concat('%', cast(:q as string), '%'))
           and (:status is null or u.status = :status)
           and (:role is null or :role member of u.roles)
+          and (:hideSuperAdmins = false or com.ridebokking.user.Role.SUPER_ADMIN not member of u.roles)
         order by u.createdAt desc
         """)
-    Page<User> search(@Param("q") String q, @Param("status") String status, @Param("role") Role role, Pageable pageable);
+    Page<User> search(@Param("q") String q, @Param("status") String status, @Param("role") Role role,
+                      @Param("hideSuperAdmins") boolean hideSuperAdmins, Pageable pageable);
 
     /** Admin accounts only (Super Admin, City Admin, Support Admin), for Admin User Management. */
     @Query("""
@@ -49,6 +51,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
           and (cast(:q as text) is null or lower(u.full_name) like lower(concat('%', cast(:q as text), '%')) or u.phone like concat('%', cast(:q as text), '%'))
           and (cast(:status as text) is null or u.status = cast(:status as text))
           and (cast(:role as text) is null or exists (select 1 from user_roles r where r.user_id = u.id and r.role = cast(:role as text)))
+          and not exists (select 1 from user_roles sr where sr.user_id = u.id and sr.role = 'SUPER_ADMIN')
         """;
 
     @Query(value = "select u.* from users u where " + IN_CITIES + " order by u.created_at desc",

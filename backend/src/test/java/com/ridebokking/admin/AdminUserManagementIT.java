@@ -71,6 +71,21 @@ class AdminUserManagementIT extends IntegrationTestBase {
         putJson("/api/admin/users/" + cityId + "/roles", superAdmin, Map.of("roles", List.of("CITY_ADMIN"), "cityIds", List.of(2), "reason", "IT: back to one city"))
                 .andExpect(status().isOk());
 
+        // Edit details can also change the admin role and the City Admin cities in one save (Edit dialog).
+        putJson("/api/admin/users/" + supportId + "/details", superAdmin, Map.of("fullName", "Support Desk Lead", "reason", "IT: now city admin",
+                "staffRoles", List.of("CITY_ADMIN"), "cityIds", List.of(1, 2)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adminCityIds.length()").value(2));
+        List<String> nowRoles = read(get("/api/admin/users/" + supportId, superAdmin), "$.user.roles");
+        assertThat(nowRoles).containsExactlyInAnyOrder("CUSTOMER", "CITY_ADMIN");
+        assertThat(lastAuditAction(superAdmin, supportId)).isEqualTo("USER_ROLES_CHANGED");
+        putJson("/api/admin/users/" + supportId + "/details", superAdmin, Map.of("fullName", "Support Desk Lead", "reason", "IT",
+                "staffRoles", List.of("CITY_ADMIN"), "cityIds", List.of())).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CITY_REQUIRED"));
+        putJson("/api/admin/users/" + supportId + "/details", superAdmin, Map.of("fullName", "Support Desk Lead", "reason", "IT",
+                "staffRoles", List.of("DRIVER"))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("STAFF_ROLE_REQUIRED"));
+        putJson("/api/admin/users/" + supportId + "/details", superAdmin, Map.of("fullName", "Support Desk Lead", "reason", "IT: back",
+                "staffRoles", List.of("SUPPORT_ADMIN"), "cityIds", List.of(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adminCityIds.length()").value(0));
+
         // A Super Admin cannot switch off their own account.
         long selfId = readLong(get("/api/me", superAdmin), "$.id");
         postJson("/api/admin/users/" + selfId + "/deactivate", superAdmin, Map.of("reason", "IT")).andExpect(status().isBadRequest());
@@ -147,5 +162,31 @@ class AdminUserManagementIT extends IntegrationTestBase {
         get("/api/admin/support/tickets", token).andExpect(status().isUnauthorized());
         passwordLogin("9822200031", "Weekend@2026").andExpect(status().isUnauthorized());
         setPasswordAndSignIn("9822200031", "NewWeekend@2026");
+    }
+
+    @Test
+    void superAdminAccountsAreHiddenFromCityAndSupportAdmins() throws Exception {
+        String superAdmin = login(TestAccounts.SUPER_ADMIN);
+        long superId = readLong(get("/api/admin/users?q=" + TestAccounts.SUPER_ADMIN, superAdmin).andExpect(status().isOk()), "$.content[0].user.id");
+        // A person who is both City Admin and Support Admin (like the hosted DEV account) is still not a Super Admin.
+        create(superAdmin, "9822200041", "Two Hats", "SUPPORT_ADMIN", List.of());
+        putJson("/api/admin/users/" + readLong(get("/api/admin/users?q=9822200041", superAdmin), "$.content[0].user.id") + "/roles", superAdmin,
+                Map.of("roles", List.of("CITY_ADMIN", "SUPPORT_ADMIN"), "cityIds", List.of(1), "reason", "IT")).andExpect(status().isOk());
+        String twoHats = setPasswordAndSignIn("9822200041", "TwoHats@2026");
+
+        for (String token : List.of(login(TestAccounts.SUPPORT_ADMIN), login(TestAccounts.CITY_ADMIN_HYD), twoHats)) {
+            List<String> phones = read(get("/api/admin/users?page=0", token).andExpect(status().isOk()), "$.content[*].user.phone");
+            assertThat(phones).doesNotContain(TestAccounts.SUPER_ADMIN);
+            get("/api/admin/users?q=" + TestAccounts.SUPER_ADMIN, token).andExpect(jsonPath("$.totalElements").value(0));
+            get("/api/admin/users?role=SUPER_ADMIN", token).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+            get("/api/admin/users/" + superId, token).andExpect(status().is4xxClientError());
+            postJson("/api/admin/users/" + superId + "/suspend", token, Map.of("reason", "IT")).andExpect(status().is4xxClientError());
+            postJson("/api/admin/users/" + superId + "/reactivate", token, Map.of("reason", "IT")).andExpect(status().is4xxClientError());
+        }
+        // Support Admin still sees customers, and the Super Admin still sees everyone.
+        List<String> supportSees = read(get("/api/admin/users?q=" + TestAccounts.CUSTOMER_MALE, login(TestAccounts.SUPPORT_ADMIN)), "$.content[*].user.phone");
+        assertThat(supportSees).contains(TestAccounts.CUSTOMER_MALE);
+        get("/api/admin/users/" + superId, superAdmin).andExpect(status().isOk());
+        get("/api/admin/users?role=SUPER_ADMIN", superAdmin).andExpect(jsonPath("$.totalElements").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
     }
 }

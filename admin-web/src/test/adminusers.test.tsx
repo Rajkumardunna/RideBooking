@@ -77,15 +77,46 @@ describe('Admin User Management', () => {
     await waitFor(() => expect(calls.some((c) => c.url === '/api/admin/users/2/deactivate' && c.body.reason === 'Left the team')).toBe(true));
   });
 
-  it('edits name and email with a reason; the mobile number is read-only', async () => {
+  it('edits name and email with a reason; the mobile number is read-only; roles and cities are kept', async () => {
     const calls = setup();
-    await userEvent.click(within((await screen.findByText('Hyd Lead')).closest('tr')!).getByRole('button', { name: 'Edit details' }));
+    await userEvent.click(within((await screen.findByText('Hyd Lead')).closest('tr')!).getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText(/Mobile number/)).toBeDisabled();
+    expect(screen.getByLabelText('City Admin')).toBeChecked();
+    expect(await screen.findByLabelText('Hyderabad')).toBeChecked();
+    expect(screen.getByLabelText('Vijayawada')).toBeChecked();
     await userEvent.clear(screen.getByLabelText('Full name'));
     await userEvent.type(screen.getByLabelText('Full name'), 'Hyderabad Lead');
     await userEvent.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Name spelling');
-    await userEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/2/details')?.body)
-      .toEqual({ fullName: 'Hyderabad Lead', email: '', reason: 'Name spelling' }));
+      .toEqual({ fullName: 'Hyderabad Lead', email: '', reason: 'Name spelling', staffRoles: ['CITY_ADMIN'], cityIds: [1, 2] }));
+  });
+
+  it('edit changes the cities of a City Admin, and needs at least one city', async () => {
+    const calls = setup();
+    await userEvent.click(within((await screen.findByText('Hyd Lead')).closest('tr')!).getByRole('button', { name: 'Edit' }));
+    await userEvent.click(await screen.findByLabelText('Hyderabad'));
+    await userEvent.click(screen.getByLabelText('Vijayawada'));
+    await userEvent.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Move city');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('City Admin needs at least one city')).toBeInTheDocument();
+    expect(calls.some((c) => c.url === '/api/admin/users/2/details')).toBe(false);
+    await userEvent.click(screen.getByLabelText('Vijayawada'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/2/details')?.body)
+      .toMatchObject({ staffRoles: ['CITY_ADMIN'], cityIds: [2], reason: 'Move city' }));
+  });
+
+  it('edit can turn a Support Admin into a City Admin with cities', async () => {
+    const calls = setup();
+    await userEvent.click(within((await screen.findByText('Desk')).closest('tr')!).getByRole('button', { name: 'Edit' }));
+    expect(screen.queryByLabelText('Hyderabad')).toBeNull();
+    await userEvent.click(screen.getByLabelText('Support Admin'));
+    await userEvent.click(screen.getByLabelText('City Admin'));
+    await userEvent.click(await screen.findByLabelText('Vijayawada'));
+    await userEvent.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'New city');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/3/details')?.body)
+      .toMatchObject({ staffRoles: ['CITY_ADMIN'], cityIds: [2] }));
   });
 });
