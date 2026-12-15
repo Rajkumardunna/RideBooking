@@ -1,0 +1,199 @@
+name: RideBokking DEV Sequential Pipeline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ridebokking-dev-sequential-pipeline
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-build:
+    name: Deploy DEV services in order and build APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout DEV branch only
+        uses: actions/checkout@v4
+        with:
+          ref: dev_141226
+
+      - name: Validate required configuration
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          BACKEND_SERVICE_ID: ${{ secrets.RENDER_BACKEND_SERVICE_ID }}
+          CUSTOMER_SERVICE_ID: ${{ secrets.RENDER_CUSTOMER_WEB_SERVICE_ID }}
+          ADMIN_SERVICE_ID: ${{ secrets.RENDER_ADMIN_WEB_SERVICE_ID }}
+          OPERATOR_SERVICE_ID: ${{ secrets.RENDER_OPERATOR_WEB_SERVICE_ID }}
+          API_URL: ${{ vars.RB_DEV_API_URL }}
+          CUSTOMER_URL: ${{ vars.RB_DEV_CUSTOMER_WEB_URL }}
+          ADMIN_URL: ${{ vars.RB_DEV_ADMIN_WEB_URL }}
+          OPERATOR_URL: ${{ vars.RB_DEV_OPERATOR_WEB_URL }}
+        run: |
+          set -euo pipefail
+          for name in RENDER_API_KEY BACKEND_SERVICE_ID CUSTOMER_SERVICE_ID ADMIN_SERVICE_ID OPERATOR_SERVICE_ID API_URL CUSTOMER_URL ADMIN_URL OPERATOR_URL; do
+            if [ -z "${!name:-}" ]; then echo "::error::Missing GitHub secret/variable: $name"; exit 1; fi
+          done
+          for url in "$API_URL" "$CUSTOMER_URL" "$ADMIN_URL" "$OPERATOR_URL"; do
+            case "$url" in https://*) ;; *) echo "::error::All DEV URLs must use HTTPS"; exit 1;; esac
+          done
+
+      - name: Set up deployment helper
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/render-deploy.sh" <<'SCRIPT'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          service_id="$1"
+          health_url="$2"
+          label="$3"
+          api_key="$RENDER_API_KEY"
+          echo "::group::Deploy $label"
+          response=$(curl --fail-with-body --silent --show-error -X POST \
+            "https://api.render.com/v1/services/$service_id/deploys" \
+            -H "Authorization: Bearer $api_key" \
+            -H "Accept: application/json" -H "Content-Type: application/json" \
+            -d '{"clearCache":"do_not_clear"}')
+          deploy_id=$(echo "$response" | jq -r '.id // .deploy.id // empty')
+          if [ -z "$deploy_id" ]; then echo "::error::Render did not return a deploy ID for $label"; echo "$response"; exit 1; fi
+          echo "$label deploy ID: $deploy_id"
+          for attempt in $(seq 1 60); do
+            deploy=$(curl --fail-with-body --silent --show-error \
+              "https://api.render.com/v1/services/$service_id/deploys/$deploy_id" \
+              -H "Authorization: Bearer $api_key" -H "Accept: application/json")
+            status=$(echo "$deploy" | jq -r '.status // .deploy.status // "unknown"')
+            echo "$label deployment status: $status (check $attempt/60)"
+            case "$status" in
+              live) break ;;
+              build_failed|update_failed|canceled|deactivated) echo "::error::$label deployment ended with status $status"; echo "$deploy"; exit 1 ;;
+            esac
+            if [ "$attempt" -eq 60 ]; then echo "::error::Timed out waiting for $label deployment"; exit 1; fi
+            sleep 15
+          done
+          echo "Checking $label health at $health_url"
+          healthy=false
+          for attempt in $(seq 1 20); do
+            code=$(curl --silent --output /tmp/health-body --write-out '%{http_code}' --max-time 15 "$health_url" || true)
+            if [ "$code" = "200" ]; then
+              healthy=true
+              cat /tmp/health-body
+              break
+            fi
+            echo "$label health check returned HTTP ${code:-no-response} (check $attempt/20)"
+            sleep 10
+          done
+          if [ "$healthy" != true ]; then echo "::error::$label health check failed"; exit 1; fi
+          echo "::$endgroup::"
+          SCRIPT
+          chmod +x "$RUNNER_TEMP/render-deploy.sh"
+
+      - name: Deploy Backend API and verify health
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ secrets.RENDER_BACKEND_SERVICE_ID }}
+          API_URL: ${{ vars.RB_DEV_API_URL }}
+        run: "$RUNNER_TEMP/render-deploy.sh \"$SERVICE_ID\" \"$API_URL/actuator/health\" 'Backend API'"
+
+      - name: Deploy Customer Web and verify health
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ secrets.RENDER_CUSTOMER_WEB_SERVICE_ID }}
+          SITE_URL: ${{ vars.RB_DEV_CUSTOMER_WEB_URL }}
+        run: "$RUNNER_TEMP/render-deploy.sh \"$SERVICE_ID\" \"$SITE_URL\" 'Customer Web'"
+
+      - name: Deploy Admin Web and verify health
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ secrets.RENDER_ADMIN_WEB_SERVICE_ID }}
+          SITE_URL: ${{ vars.RB_DEV_ADMIN_WEB_URL }}
+        run: "$RUNNER_TEMP/render-deploy.sh \"$SERVICE_ID\" \"$SITE_URL\" 'Admin Web'"
+
+      - name: Deploy Operator Web and verify health
+        shell: bash
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SERVICE_ID: ${{ secrets.RENDER_OPERATOR_WEB_SERVICE_ID }}
+          SITE_URL: ${{ vars.RB_DEV_OPERATOR_WEB_URL }}
+        run: "$RUNNER_TEMP/render-deploy.sh \"$SERVICE_ID\" \"$SITE_URL\" 'Operator Web'"
+
+      - name: Set up Java and Flutter
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+
+      - name: Install Android NDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"'
+
+      - name: Analyze and test Flutter app
+        working-directory: mobile-app
+        run: |
+          rm -f android/local.properties
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test -r expanded
+
+      - name: Build DEV APK
+        working-directory: mobile-app
+        env:
+          RB_KEYSTORE_BASE64: ${{ secrets.RB_KEYSTORE_BASE64 }}
+          RB_KEYSTORE_PASSWORD: ${{ secrets.RB_KEYSTORE_PASSWORD }}
+          RB_KEY_ALIAS: ${{ secrets.RB_KEY_ALIAS }}
+          RB_KEY_PASSWORD: ${{ secrets.RB_KEY_PASSWORD }}
+          RB_DEV_API_URL: ${{ vars.RB_DEV_API_URL }}
+        run: |
+          set -euo pipefail
+          if [ -n "${RB_KEYSTORE_BASE64:-}" ]; then
+            echo "$RB_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rb-testing.jks"
+            export RB_KEYSTORE_PATH="$RUNNER_TEMP/rb-testing.jks"
+          else
+            echo "::warning::DEV signing secrets are not configured; APK may not update an installation signed with a different key."
+          fi
+          flutter build apk --release --dart-define=RB_API_BASE="$RB_DEV_API_URL" --dart-define=RB_ENV=DEV
+
+      - name: Verify APK and create checksum
+        shell: bash
+        env:
+          RB_DEV_API_URL: ${{ vars.RB_DEV_API_URL }}
+        run: |
+          set -euo pipefail
+          apk=mobile-app/build/app/outputs/flutter-apk/app-release.apk
+          test -s "$apk"
+          mkdir -p out
+          cp "$apk" out/RideBokking-DEV.apk
+          sha256sum out/RideBokking-DEV.apk | tee out/SHA256.txt
+          echo "API: $RB_DEV_API_URL" >> out/SHA256.txt
+          ls -lh out/RideBokking-DEV.apk
+
+      - name: Upload DEV APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RideBokking-DEV-APK
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Final pipeline summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## RideBokking DEV Sequential Pipeline"
+            echo "- Source branch: dev_141226"
+            echo "- Source commit: $(git rev-parse HEAD)"
+            echo "- Order: Backend API → Customer Web → Admin Web → Operator Web → Android DEV APK"
+            echo "- A failed deployment or health check stops all later stages."
+          } >> "$GITHUB_STEP_SUMMARY"
