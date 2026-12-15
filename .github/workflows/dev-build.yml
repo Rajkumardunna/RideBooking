@@ -37,7 +37,7 @@ jobs:
         env:
           POSTGRES_USER: rb_test
           POSTGRES_PASSWORD: rb_test_only
-          POSTGRES_DB: ridebokking_it
+          POSTGRES_DB: ridebooking_it
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U rb_test" --health-interval 5s --health-timeout 5s --health-retries 20
@@ -54,7 +54,7 @@ jobs:
           RB_DB_EMBEDDED: "false"
         run: >
           mvn -B test
-          -Dspring.datasource.url=jdbc:postgresql://localhost:5432/ridebokking_it
+          -Dspring.datasource.url=jdbc:postgresql://localhost:5432/ridebooking_it
           -Dspring.datasource.username=rb_test -Dspring.datasource.password=rb_test_only
           -Drb.test.clean-db=true -Dspring.flyway.clean-disabled=false
       - uses: actions/upload-artifact@v4
