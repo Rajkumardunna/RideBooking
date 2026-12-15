@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
@@ -28,21 +30,55 @@ class AppState extends ChangeNotifier {
   bool sessionExpired = false;
 
   // ---------- startup ----------
+  /// Longest the splash waits for optional start-up data (settings, translations). They keep loading after that
+  /// and update the screens when they arrive; until then the cached or built-in values are used.
+  static const optionalStartupWait = Duration(seconds: 6);
+
+  /// Longest the splash waits to restore a signed-in session before offering "Try again".
+  static const sessionRestoreWait = Duration(seconds: 20);
+
+  /// True when a signed-in session could not be checked because the server did not answer. The app then shows
+  /// a "Try again" screen instead of an endless splash (the sign-in is kept; nothing is logged out).
+  bool sessionCheckFailed = false;
+
+  /// Start-up: never waits forever. Only restoring a signed-in session is required; everything else is optional.
   Future<void> init() async {
     final cached = decodeBrandingCache(prefs.brandingCache);
     if (cached != null) config = AppConfig.fromJson(cached);
-    await loadConfig();
-    if (await tokens.access() != null) {
-      try {
-        user = UserView.fromJson(await api.get('/api/me') as Map<String, dynamic>);
-        _applyUserPrefs();
-      } on ApiException catch (e) {
-        if (!e.isNetwork) await tokens.clear();
-      }
-    }
-    await loadServerTranslations();
+    // A sleeping hosted server starts waking now, while the splash is on screen.
+    unawaited(api.ping());
+    final optional = Future.wait([loadConfig(), loadServerTranslations()]);
+    await optional.timeout(optionalStartupWait, onTimeout: () => const []);
+    await _restoreSession();
     ready = true;
     notifyListeners();
+  }
+
+  /// "Try again" on the start-up problem screen.
+  Future<void> retryStartup() async {
+    sessionCheckFailed = false;
+    notifyListeners();
+    unawaited(loadConfig());
+    await _restoreSession();
+    notifyListeners();
+  }
+
+  Future<void> _restoreSession() async {
+    if (await tokens.access() == null) return;
+    try {
+      final me = await api.get('/api/me').timeout(sessionRestoreWait);
+      user = UserView.fromJson(me as Map<String, dynamic>);
+      sessionCheckFailed = false;
+      _applyUserPrefs();
+    } on ApiException catch (e) {
+      if (e.isNetwork) {
+        sessionCheckFailed = true;
+      } else {
+        await tokens.clear(); // the server answered: the saved sign-in is no longer valid
+      }
+    } on TimeoutException {
+      sessionCheckFailed = true;
+    }
   }
 
   Future<void> loadConfig() async {
@@ -51,6 +87,7 @@ class AppState extends ChangeNotifier {
       if (j is Map<String, dynamic>) {
         config = AppConfig.fromJson(j);
         if (j['branding'] != null || j['splash'] != null) await prefs.setBrandingCache(brandingCacheOf(j));
+        if (ready) notifyListeners(); // arrived after start-up: refresh the screens
       }
     } catch (_) {
       // Offline or endpoint not deployed yet: keep safe defaults.
@@ -65,6 +102,7 @@ class AppState extends ChangeNotifier {
       if (map is Map) {
         AppStrings.mergeServer(locale.languageCode,
             map.map((k, v) => MapEntry('$k', '$v'))..removeWhere((k, v) => k == 'language' || k == 'messages'));
+        if (ready) notifyListeners();
       }
     } catch (_) {}
   }

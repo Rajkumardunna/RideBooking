@@ -94,6 +94,9 @@ Keep dump files private (they hold test users' data) and off GitHub.
 | Problem | Do this |
 |---|---|
 | Admin login says "Mobile number or password is wrong" on a new DB | No Super Admin yet: set the bootstrap variables (section 2), redeploy, sign in, then set `…ENABLED=false`. |
+| App shows "Cannot reach the server" or "The server is taking too long" | 1) Open `<api>/actuator/health` in a phone browser: it must say UP. A sleeping free Render service can take up to a minute to wake; the app now pings it at start-up and retries each read once. 2) The DEV APK always uses its built-in HTTPS address (an address saved by an older local build is ignored). 3) Run `flutter test test/live_dev_api_test.dart --dart-define=RB_LIVE_API=<api>` for the app's own network calls against the server. |
+| App splash never ends | Fixed 15-Dec-2026: start-up waits at most 6 s for settings and translations (they finish in the background) and at most 20 s to restore a signed-in session; then it opens, or shows **Try again** (the sign-in is kept). |
+| BookTheBus shows no popular routes, search finds no buses, LocalRide says "No vehicle types are set up" | Not a connection problem: DEV data. The DEV seed adds only Hyderabad. A Super Admin adds cities, LocalRide fares (Pricing) and operators add routes and trips. |
 | OTP never arrives | DEV has no SMS. Check `RB_OTP_MODE=TEST`. Super/Support Admin → "Verification Codes" shows the latest code. `503 OTP_DELIVERY_UNAVAILABLE` means mode is SMS without a provider. |
 | Account locked | 5 wrong passwords lock for 15 minutes (stored in the DB). Wait, or use "Forgot password" (OTP), which sets a new password and clears the lock. |
 | App shows "PRODUCTION" or "TESTING" on DEV | `SPRING_PROFILES_ACTIVE` is wrong. It must be `dev`. |

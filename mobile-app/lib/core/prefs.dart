@@ -18,7 +18,15 @@ class Prefs {
   /// Environment the APK was built for (DEV, TESTING ...), shown as a badge even before the server answers.
   static const buildEnvironment = String.fromEnvironment('RB_ENV', defaultValue: 'TESTING');
 
-  String get serverUrl => _p.getString('serverUrl') ?? defaultServer;
+  /// Builds with a built-in HTTPS server (DEV and Live APKs) always use it: an address saved by an older local or
+  /// testing build must never override it (those builds have no Server settings screen to correct it).
+  /// Local builds (no built-in HTTPS address) use the address typed in Server settings, if any.
+  String get serverUrl => resolveServerUrl(saved: _p.getString('serverUrl'), builtIn: defaultServer);
+  static bool get hasBuiltInServer => defaultServer.startsWith('https://');
+
+  /// The address the app talks to: a built-in HTTPS address always wins; otherwise the saved one, if any.
+  static String resolveServerUrl({required String? saved, required String builtIn}) =>
+      builtIn.startsWith('https://') || saved == null || saved.isEmpty ? builtIn : saved;
   Future<void> setServerUrl(String v) => _p.setString('serverUrl', v.trim().replaceAll(RegExp(r'/+$'), ''));
 
   String get themeMode => _p.getString('themeMode') ?? 'SYSTEM';

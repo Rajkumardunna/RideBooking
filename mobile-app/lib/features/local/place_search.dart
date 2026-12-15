@@ -303,7 +303,9 @@ class _SavedPlacesScreenState extends State<SavedPlacesScreen> {
   Future<List<Map<String, dynamic>>> _fetch() async =>
       ((await context.read<AppState>().api.get('/api/me/places')) as List).cast<Map<String, dynamic>>();
 
-  void _reload() => setState(() => _load = _fetch());
+  void _reload() => setState(() {
+        _load = _fetch();
+      });
 
   Future<void> _add() async {
     final picked = await Navigator.push<PickedPlace>(

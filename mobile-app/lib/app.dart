@@ -46,6 +46,8 @@ class _RootGateState extends State<RootGate> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     if (!s.ready) return const SplashScreen();
+    // A signed-in session could not be checked (server not answering): explain and offer Try again, never spin forever.
+    if (s.sessionCheckFailed) return const StartupProblemScreen();
     if (!_introDone &&
         IntroPolicy.shouldShow(enabled: s.config.introEnabled, lastShown: s.prefs.introLastShown, now: DateTime.now())) {
       return IntroScreen(onDone: () {
@@ -71,6 +73,53 @@ class SplashScreen extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Shown when the server did not answer while restoring a signed-in session. The sign-in is kept.
+class StartupProblemScreen extends StatefulWidget {
+  const StartupProblemScreen({super.key});
+  @override
+  State<StartupProblemScreen> createState() => _StartupProblemScreenState();
+}
+
+class _StartupProblemScreenState extends State<StartupProblemScreen> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    setState(() => _busy = true);
+    await context.read<AppState>().retryStartup();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(RbSpace.xl),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const BrandMark(size: 64),
+              const SizedBox(height: RbSpace.lg),
+              Text(context.tr('startup_problem_title'), key: const Key('startup_problem'), textAlign: TextAlign.center, style: t.titleLarge),
+              const SizedBox(height: RbSpace.sm),
+              Text(context.tr('startup_problem_body'), textAlign: TextAlign.center, style: t.bodyMedium),
+              const SizedBox(height: RbSpace.lg),
+              FilledButton.icon(
+                key: const Key('startup_retry'),
+                onPressed: _busy ? null : _retry,
+                icon: _busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                    : const Icon(Icons.refresh_rounded),
+                label: Text(context.tr('retry')),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// RideBokking logo: a rounded tile with a winding route from a start ring to a destination pin.

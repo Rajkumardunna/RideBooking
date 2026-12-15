@@ -68,6 +68,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorBody("NOT_FOUND", "Not found", null, Instant.now()));
     }
 
+    /** Wrong HTTP method (for example GET on a POST-only endpoint): 405, not a server error. */
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorBody> wrongMethod(org.springframework.web.HttpRequestMethodNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(new ErrorBody("METHOD_NOT_ALLOWED",
+                "This address does not accept " + e.getMethod() + " requests", null, Instant.now()));
+    }
+
+    /** Wrong body format (for example no JSON content type): 415, not a server error. */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorBody> wrongMediaType(org.springframework.web.HttpMediaTypeNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(new ErrorBody("UNSUPPORTED_MEDIA_TYPE",
+                "Send the request body as JSON", null, Instant.now()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorBody> other(Exception e) {
         log.error("Unexpected error", e);

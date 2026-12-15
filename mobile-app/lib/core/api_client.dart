@@ -14,7 +14,11 @@ class ApiException implements Exception {
   final String message;
   final Map<String, dynamic>? details;
 
+  /// No answer from the server: offline, unreachable, or too slow ([isTimeout]).
   bool get isNetwork => status == 0;
+
+  /// The server did not answer in time (for example a hosted DEV server waking up after a quiet period).
+  bool get isTimeout => status == 0 && code == 'TIMEOUT';
 
   @override
   String toString() => '$code: $message';
@@ -25,8 +29,15 @@ class ApiException implements Exception {
 /// - On 401 it tries the refresh token once, then repeats the call.
 /// - If refresh fails, [onSessionExpired] is called (the app shows the login screen).
 class ApiClient {
-  ApiClient({required this.baseUrl, required this.tokens, http.Client? client, this.language = 'en'})
+  ApiClient({required this.baseUrl, required this.tokens, http.Client? client, this.language = 'en',
+      this.timeout = const Duration(seconds: 25), this.retryDelay = const Duration(seconds: 2)})
       : _http = client ?? http.Client();
+
+  /// How long one request may take.
+  final Duration timeout;
+
+  /// Pause before the single automatic retry of a read (GET) that got no answer.
+  final Duration retryDelay;
 
   String Function() baseUrl;
   final TokenStore tokens;
@@ -35,7 +46,6 @@ class ApiClient {
   void Function()? onSessionExpired;
   Future<void>? _refreshing;
 
-  static const _timeout = Duration(seconds: 25);
 
   Uri uri(String path, [Map<String, Object?>? query]) {
     final q = <String, String>{};
@@ -45,8 +55,27 @@ class ApiClient {
     return Uri.parse('${baseUrl()}$path').replace(queryParameters: q.isEmpty ? null : q);
   }
 
-  Future<dynamic> get(String path, {Map<String, Object?>? query, bool auth = true}) =>
-      _send('GET', path, query: query, auth: auth);
+  /// Reads are safe to repeat, so a read that gets no answer is tried once more after [retryDelay]
+  /// (a sleeping hosted server usually answers the second time). Writes are never repeated automatically.
+  Future<dynamic> get(String path, {Map<String, Object?>? query, bool auth = true}) async {
+    try {
+      return await _send('GET', path, query: query, auth: auth);
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      await Future<void>.delayed(retryDelay);
+      return _send('GET', path, query: query, auth: auth);
+    }
+  }
+
+  /// Wakes the server (health check) without waiting for anything else. True when it answered.
+  Future<bool> ping({Duration timeout = const Duration(seconds: 70)}) async {
+    try {
+      final res = await _http.get(uri('/actuator/health')).timeout(timeout);
+      return res.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<dynamic> post(String path, [Object? body, Map<String, String>? headers, bool auth = true]) =>
       _send('POST', path, body: body, headers: headers, auth: auth);
@@ -73,9 +102,9 @@ class ApiClient {
     }
     http.Response res;
     try {
-      res = await http.Response.fromStream(await _http.send(req).timeout(_timeout));
+      res = await http.Response.fromStream(await _http.send(req).timeout(timeout));
     } on TimeoutException {
-      throw ApiException(0, 'NETWORK', 'Server did not answer in time');
+      throw ApiException(0, 'TIMEOUT', 'Server did not answer in time');
     } catch (e) {
       throw ApiException(0, 'NETWORK', 'Cannot reach the server');
     }
@@ -92,7 +121,7 @@ class ApiClient {
     final req = http.Request('GET', uri(path));
     final t = await tokens.access();
     if (t != null) req.headers['Authorization'] = 'Bearer $t';
-    final res = await http.Response.fromStream(await _http.send(req).timeout(_timeout));
+    final res = await http.Response.fromStream(await _http.send(req).timeout(timeout));
     if (res.statusCode >= 400) _decode(res, true);
     return res.bodyBytes;
   }
@@ -126,7 +155,7 @@ class ApiClient {
     try {
       final res = await _http
           .post(uri('/api/auth/refresh'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'refreshToken': r}))
-          .timeout(_timeout);
+          .timeout(timeout);
       if (res.statusCode == 200) {
         final j = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         await tokens.save(j['accessToken'] as String, j['refreshToken'] as String);

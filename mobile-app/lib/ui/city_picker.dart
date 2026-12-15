@@ -45,7 +45,9 @@ class _CityPickerState extends State<_CityPicker> {
               future: _all,
               builder: (context, snap) {
                 if (snap.hasError) {
-                  return ErrorView(message: errorText(context, snap.error!), onRetry: () => setState(() => _all = _load()));
+                  return ErrorView(message: errorText(context, snap.error!), onRetry: () => setState(() {
+                        _all = _load();
+                      }));
                 }
                 if (!snap.hasData) return const LoadingView();
                 final list = snap.data!.where((c) => _q.isEmpty || c.name.toLowerCase().contains(_q)).toList();

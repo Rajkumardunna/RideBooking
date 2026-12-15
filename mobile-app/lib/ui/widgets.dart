@@ -17,6 +17,7 @@ class TestingBanner extends StatelessWidget {
 /// Translates a backend error to friendly text. Known codes have their own text (error_<CODE>).
 String errorText(BuildContext context, Object e) {
   if (e is ApiException) {
+    if (e.isTimeout) return context.tr('error_timeout');
     if (e.isNetwork) return context.tr('error_network');
     final key = 'error_${e.code}';
     final s = AppStrings.of(context);
@@ -55,7 +56,10 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
 
   Future<void> _reload() async {
     final f = widget.load();
-    setState(() => _future = f);
+    // Block body: an arrow here would return the Future to setState, which Flutter rejects (Retry did nothing).
+    setState(() {
+      _future = f;
+    });
     await f.catchError((_) => null as dynamic);
   }
 
