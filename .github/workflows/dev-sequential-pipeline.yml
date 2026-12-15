@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ridebokking-dev-sequential-pipeline
+  group: ridebooking-dev-sequential-pipeline
   cancel-in-progress: false
 
 jobs:
