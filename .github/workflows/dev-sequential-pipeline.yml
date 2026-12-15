@@ -87,7 +87,7 @@ jobs:
             sleep 10
           done
           if [ "$healthy" != true ]; then echo "::error::$label health check failed"; exit 1; fi
-          echo "::$endgroup::"
+          echo "::endgroup::"
           SCRIPT
           chmod +x "$RUNNER_TEMP/render-deploy.sh"
 
