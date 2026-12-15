@@ -24,5 +24,5 @@ export function EnvBadge({ api }: { api: ApiClient }) {
   const [env, setEnv] = useState<string | null>(null);
   useEffect(() => { let alive = true; fetchEnvironment(api).then((e) => alive && setEnv(e)); return () => { alive = false; }; }, [api]);
   if (env !== 'OFFLINE') return null;
-  return <span className="env-badge env-offline" role="status" title="The RideBokking server cannot be reached">Server unreachable</span>;
+  return <span className="env-badge env-offline" role="status" title="The RideBooking server cannot be reached">Server unreachable</span>;
 }

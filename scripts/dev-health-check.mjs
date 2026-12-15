@@ -1,4 +1,4 @@
-// Health check of the hosted RideBokking DEV environment. Node 20+, no packages needed. Read-only: it never signs in.
+// Health check of the hosted RideBooking DEV environment. Node 20+, no packages needed. Read-only: it never signs in.
 //
 //   RB_DEV_API_URL=https://api...  RB_DEV_ADMIN_URL=https://admin...  RB_DEV_OPERATOR_URL=https://operator...
 //   RB_DEV_CUSTOMER_URL=https://app...  node scripts/dev-health-check.mjs

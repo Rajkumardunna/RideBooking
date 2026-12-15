@@ -24,7 +24,7 @@ class ApiException implements Exception {
   String toString() => '$code: $message';
 }
 
-/// Talks to the RideBokking backend.
+/// Talks to the RideBooking backend.
 /// - Adds "Authorization: Bearer" automatically.
 /// - On 401 it tries the refresh token once, then repeats the call.
 /// - If refresh fails, [onSessionExpired] is called (the app shows the login screen).

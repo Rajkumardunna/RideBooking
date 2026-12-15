@@ -88,7 +88,7 @@ public class EmailVerificationService {
         String delivery;
         if (email != null) {
             try {
-                email.send(u, "Verify your RideBokking email",
+                email.send(u, "Verify your RideBooking email",
                         "Hello " + u.getFullName() + ",\n\nPlease confirm your email address: " + link
                                 + "\n\nThe link works for 24 hours. If you did not ask for this, ignore this email.");
             } catch (RuntimeException e) {

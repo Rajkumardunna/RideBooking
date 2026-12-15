@@ -30,7 +30,7 @@ export function RegistrationPage({ denied, onChanged }: { denied: string; onChan
         <div className={'alert ' + (pending ? 'alert-info' : 'alert-bad')} role="status">{denied || 'Your operator account is not available.'}</div>
         {notStaff ? (
           <>
-            <p>To sell bus tickets on RideBokking, register your travels. RideBokking Admin checks the details and approves the account.
+            <p>To sell bus tickets on RideBooking, register your travels. RideBooking Admin checks the details and approves the account.
               Until then you cannot add buses or trips.</p>
             <div><FormButton label="Register my travels" primary title="Register bus operator" fields={registerFields}
               initial={{ supportsTransfer: false }} onSubmit={(p) => api.post('/api/bus/operators/register', p)} onDone={onChanged} /></div>
@@ -40,7 +40,7 @@ export function RegistrationPage({ denied, onChanged }: { denied: string; onChan
           <p>Your registration is waiting for Admin approval. You will get a notification when it is approved.
             <button className="btn btn-sm" style={{ marginLeft: 8 }} onClick={onChanged}>Check again</button></p>
         ) : (
-          <p>Please contact RideBokking support for help with your operator account.</p>
+          <p>Please contact RideBooking support for help with your operator account.</p>
         )}
       </div>
     </div>

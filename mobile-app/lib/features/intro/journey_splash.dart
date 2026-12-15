@@ -1,4 +1,4 @@
-/// "Journey Begins" splash: the RideBokking logo glows over an evening city road. A bus and a motorbike travel
+/// "Journey Begins" splash: the RideBooking logo glows over an evening city road. A bus and a motorbike travel
 /// one way in the far lane, a car and an auto-rickshaw the other way in the near lane, all on screen together,
 /// with headlights, shadows and a slowly moving skyline. Then the brand text settles in.
 ///

@@ -1,4 +1,4 @@
-# RideBokking DEV health check (read-only; never signs in).
+# RideBooking DEV health check (read-only; never signs in).
 # Uses repository variables RB_DEV_API_URL, RB_DEV_ADMIN_URL, RB_DEV_OPERATOR_URL, RB_DEV_CUSTOMER_URL.
 # Run it from the Actions tab ("Run workflow") after a DEV deploy.
 # Note: GitHub runs "schedule" only from the default branch, so the timer starts working only if this

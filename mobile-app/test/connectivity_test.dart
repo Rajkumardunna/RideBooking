@@ -97,7 +97,7 @@ void main() {
     testWidgets('slow server (answers after 10 s): the app does not wait for it; settings arrive later', (tester) async {
       final s = await startingState(fakeServer((r) async {
         await Future<void>.delayed(const Duration(seconds: 10));
-        if (r.url.path == '/api/public/app-config') return json({'appName': 'RideBokking', 'supportPhone': '1800'});
+        if (r.url.path == '/api/public/app-config') return json({'appName': 'RideBooking', 'supportPhone': '1800'});
         return null;
       }));
       unawaited(s.init());

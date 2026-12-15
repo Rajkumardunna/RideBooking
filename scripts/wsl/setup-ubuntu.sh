@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of the RideBokking TESTING build tools inside WSL Ubuntu (24.04).
+# One-time setup of the RideBooking TESTING build tools inside WSL Ubuntu (24.04).
 # Why WSL: Windows Smart App Control on the dev PC blocks unsigned Windows programs
 # (Flutter's dart.exe, PostgreSQL). Smart App Control stays ON; Linux tools run inside WSL.
 #

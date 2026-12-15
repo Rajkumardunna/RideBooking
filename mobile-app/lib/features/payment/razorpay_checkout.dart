@@ -64,7 +64,7 @@ class RazorpayCheckoutLauncher implements CheckoutLauncher {
       'order_id': orderId,
       'amount': amountPaise,
       'currency': 'INR',
-      'name': 'RideBokking',
+      'name': 'RideBooking',
       'description': description,
       'prefill': {
         'name': ?name,

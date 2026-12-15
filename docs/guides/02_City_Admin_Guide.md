@@ -6,7 +6,7 @@ guide: 02
 
 # 1. Purpose and who uses it
 
-A City Admin runs RideBokking in one or more assigned cities: drivers and vehicles, LocalRide fares and service hours, service areas,
+A City Admin runs RideBooking in one or more assigned cities: drivers and vehicles, LocalRide fares and service hours, service areas,
 city services, rides and bookings, settlements, subscriptions, bonuses, reports and the city's default language. A City Admin sees and changes
 **only** the data of their assigned cities; everything else is refused by the backend.
 
@@ -131,7 +131,7 @@ Languages → *City default language* table → **Change** for your city (for ex
 
 # 5. Complete workflow example: a new driver in Hyderabad
 
-1. A customer registers in the app and chooses **Drive with RideBokking**, city Hyderabad, adds an auto and uploads five documents.
+1. A customer registers in the app and chooses **Drive with RideBooking**, city Hyderabad, adds an auto and uploads five documents.
 2. The City Admin sees the driver under Drivers → PENDING (Documents waiting shows 5).
 3. Reviews and approves identity proof and driving licence, then the driver; reviews RC, insurance and permit, then the auto.
 4. The driver gets the DRIVER role and a trial subscription, opens the app, goes online near the city centre.

@@ -45,7 +45,7 @@ Files: `support/SupportService.java`, `support/SupportController.java`, `support
 
 ## 2. SOS (emergency alert)
 
-**Important:** RideBokking records the SOS and alerts people. It is **not** an emergency service and
+**Important:** RideBooking records the SOS and alerts people. It is **not** an emergency service and
 does not promise that anyone will respond. The app always shows the emergency number
 (setting `support.emergency_number`, default **112**) and the text key `sos.notice`.
 

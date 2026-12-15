@@ -5,7 +5,7 @@ import { BrandMark } from './ui/Icon';
 import { SignInForm } from './SignInForm';
 
 /** Title of the one admin portal. */
-export const PORTAL_TITLE = 'RideBokking Admin Portal';
+export const PORTAL_TITLE = 'RideBooking Admin Portal';
 
 /** Role names shown to admins (the role decides the dashboard and menu after sign-in). */
 export const ROLE_NAMES: Record<string, string> = { SUPER_ADMIN: 'Super Admin', CITY_ADMIN: 'City Admin', SUPPORT_ADMIN: 'Support Admin' };
@@ -27,7 +27,7 @@ export function Login() {
       await logout();
       throw new Error(u.roles.includes('OPERATOR')
         ? 'This is a bus operator account. Please use the BookTheBus operator console.'
-        : 'This account cannot use the admin portal. Customers use the RideBokking website or app.');
+        : 'This account cannot use the admin portal. Customers use the RideBooking website or app.');
     }
   };
 
@@ -36,7 +36,7 @@ export function Login() {
       <section className="login-art" aria-hidden="true">
         <div className="brand" style={{ padding: 0 }}>
           <BrandMark />
-          <div><div className="brand-name">RideBokking</div><div className="brand-sub">Admin Portal</div></div>
+          <div><div className="brand-name">RideBooking</div><div className="brand-sub">Admin Portal</div></div>
         </div>
         <div>
           <h1>Run the whole platform from one place.</h1>

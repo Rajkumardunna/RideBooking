@@ -6,7 +6,7 @@ guide: 14
 
 # 1. Purpose and who uses it
 
-For the developer or administrator who runs RideBokking on the development PC, checks it, installs the testing app on phones and prepares a later Live release.
+For the developer or administrator who runs RideBooking on the development PC, checks it, installs the testing app on phones and prepares a later Live release.
 Everything here is the **testing** environment: test accounts, sandbox payments, log-only SMS, nothing deployed to the internet.
 
 | Item | Value |
@@ -67,7 +67,7 @@ Flutter cannot run on this PC because Windows Smart App Control blocks its unsig
 
 Runs on every push to `main`: backend tests on PostgreSQL; `npm ci`, tests and build of the three web apps; Android NDK; `flutter analyze` and tests;
 builds the testing APK signed with the fixed testing key from repository secrets; records version, size, SHA-256 and signer; uploads the artifact
-`RideBokking-Test-APK`. Downloaded builds are kept under `builds\testing\ci-<commit>-run<id>\`.
+`RideBooking-Test-APK`. Downloaded builds are kept under `builds\testing\ci-<commit>-run<id>\`.
 
 # 5. Installing the Android app
 

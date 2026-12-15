@@ -1,4 +1,4 @@
-# RideBokking backend settings.
+# RideBooking backend settings.
 # Default profile is "testing". Production must run with SPRING_PROFILES_ACTIVE=production.
 spring:
   application:
@@ -81,7 +81,7 @@ rb:
     fcm:
       service-account-json-base64: ${RB_FCM_SERVICE_ACCOUNT_JSON_BASE64:}
   geocoding:
-    # Address search for pickup/drop: "none" = only places RideBokking knows; "nominatim" = also OpenStreetMap (free, no key).
+    # Address search for pickup/drop: "none" = only places RideBooking knows; "nominatim" = also OpenStreetMap (free, no key).
     provider: ${RB_GEOCODER:none}
     url: ${RB_GEOCODER_URL:https://nominatim.openstreetmap.org}
   upload:

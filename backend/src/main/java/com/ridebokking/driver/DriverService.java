@@ -393,7 +393,7 @@ public class DriverService {
         profiles.save(p);
         audit.record(adminId, "DRIVER_" + p.getStatus(), "DRIVER", driverId, old, p.getStatus(), note);
         notifications.notify(driverId, "DOCUMENT_UPDATE", AuthService.params("message", switch (p.getStatus()) {
-            case "APPROVED" -> "Your driver account is approved. Welcome to RideBokking!";
+            case "APPROVED" -> "Your driver account is approved. Welcome to RideBooking!";
             case "REJECTED" -> "Your driver application was not approved: " + note;
             default -> "More information is needed for your driver application: " + note;
         }), "Driver account", "{message}");

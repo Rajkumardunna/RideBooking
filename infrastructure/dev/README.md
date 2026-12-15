@@ -1,4 +1,4 @@
-# RideBokking DEV Hosting — preparation
+# RideBooking DEV Hosting — preparation
 
 Branch: `dev_141226`  
 Base: `main` (left unchanged)  

@@ -129,6 +129,6 @@ describe('operator portal sign-in', () => {
     const { api } = fakeApi({});
     render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
     expect(screen.getByRole('heading', { name: 'Bus Operator sign in' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Create a RideBokking account' })).toHaveAttribute('href', expect.stringContaining(':5175/register'));
+    expect(screen.getByRole('link', { name: 'Create a RideBooking account' })).toHaveAttribute('href', expect.stringContaining(':5175/register'));
   });
 });

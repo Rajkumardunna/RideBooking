@@ -18,7 +18,7 @@ class RideBokkingApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     return MaterialApp(
-      title: 'RideBokking',
+      title: 'RideBooking',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light, s.accent),
       darkTheme: buildTheme(Brightness.dark, s.accent),
@@ -122,7 +122,7 @@ class _StartupProblemScreenState extends State<StartupProblemScreen> {
   }
 }
 
-/// RideBokking logo: a rounded tile with a winding route from a start ring to a destination pin.
+/// RideBooking logo: a rounded tile with a winding route from a start ring to a destination pin.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 48});
   final double size;
@@ -130,7 +130,7 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = context.watch<AppState>().accent.color;
     return Semantics(
-      label: 'RideBokking',
+      label: 'RideBooking',
       child: Container(
         width: size,
         height: size,

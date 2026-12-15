@@ -38,7 +38,7 @@ class Prefs {
   String? get language => _p.getString('language');
   Future<void> setLanguage(String v) => _p.setString('language', v);
 
-  /// Date (yyyy-MM-dd) when the daily welcome (RideBokking name and journey quote) was last shown.
+  /// Date (yyyy-MM-dd) when the daily welcome (RideBooking name and journey quote) was last shown.
   String? get introLastShown => _p.getString('introLastShown');
   Future<void> setIntroLastShown(String v) => _p.setString('introLastShown', v);
 

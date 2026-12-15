@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shown by Android before the first Flutter frame: dark brand background with the RideBokking mark,
+<!-- Shown by Android before the first Flutter frame: dark brand background with the RideBooking mark,
      matching the Flutter splash that follows. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/rb_launch_background" />

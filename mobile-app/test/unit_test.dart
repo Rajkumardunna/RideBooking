@@ -60,7 +60,7 @@ void main() {
   group('JSON models', () {
     test('AppConfig reads the real /api/public/app-config shape', () {
       final c = AppConfig.fromJson({
-        'appName': 'RideBokking',
+        'appName': 'RideBooking',
         'developerCredit': 'Developed by Rajkumardunna',
         'defaultLanguage': 'te',
         'languages': [

@@ -220,7 +220,7 @@ Each change needs a reason and is written to the audit log. City Admin and Suppo
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `branding.app_name` | App name on the splash | RideBokking |
+| `branding.app_name` | App name on the splash | RideBooking |
 | `branding.tagline` (+ `.te`, `.hi`) | Line under the services | `-` = built-in "Every journey has a purpose." |
 | `branding.devotional` (+ `.te`, `.hi`) | Devotional line | `-` = built-in "May God's blessings travel with you." |
 | `branding.devotional.enabled` | Show the devotional line at all | true |

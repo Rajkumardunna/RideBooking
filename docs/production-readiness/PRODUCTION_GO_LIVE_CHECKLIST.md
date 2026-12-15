@@ -1,4 +1,4 @@
-# RideBokking – Production Go-Live Checklist
+# RideBooking – Production Go-Live Checklist
 
 Use this list for the PROD environment. Every item needs a person, a date and evidence (screenshot, log line or test result).
 Nothing here has been done yet (13-Dec-2026). Items marked **(approval)** need the owner's explicit approval first.

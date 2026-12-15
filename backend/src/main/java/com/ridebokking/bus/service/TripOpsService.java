@@ -61,7 +61,7 @@ public class TripOpsService {
     public ScanResult scan(OperatorAccess.Ctx ctx, Long tripId, String qrData) {
         String token = TicketQr.tokenFrom(qrData);
         BookingPassenger p = token == null ? null : passengers.findByQrToken(token).orElse(null);
-        if (p == null) return record(null, tripId, ctx.userId(), "INVALID", "This QR code is not a RideBokking ticket", null);
+        if (p == null) return record(null, tripId, ctx.userId(), "INVALID", "This QR code is not a RideBooking ticket", null);
         p = passengers.lockByIds(List.of(p.getId())).get(0);
         BusTrip trip = trips.findById(p.getTripId()).orElseThrow();
         if (!trip.getOperatorId().equals(ctx.operatorId())) return record(null, tripId, ctx.userId(), "INVALID", "This ticket is not for your bus", null);

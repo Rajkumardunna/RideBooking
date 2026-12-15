@@ -27,7 +27,7 @@ class BrandingConfigIT extends IntegrationTestBase {
     @Test
     void defaultsLeaveTextToTheAppsTranslations() throws Exception {
         get("/api/public/app-config", null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.appName").value("RideBokking"))
+                .andExpect(jsonPath("$.appName").value("RideBooking"))
                 .andExpect(jsonPath("$.branding.services[0].name").value("BookTheBus"))
                 .andExpect(jsonPath("$.branding.services[1].name").value("FriendlyRide"))
                 .andExpect(jsonPath("$.branding.services[2].name").value("LocalRide"))

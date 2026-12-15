@@ -1,4 +1,4 @@
-# 21 – RideBokking final platform guide (testing environment)
+# 21 – RideBooking final platform guide (testing environment)
 
 Last checked: 12-Dec-2026 on the development PC. This is the one guide to read first. It is written for a developer or
 administrator who has never seen the project. Older documents (01–20) hold more detail on single topics.
@@ -39,7 +39,7 @@ nothing deployed to the internet.
 | Web apps | React 18.3, Vite 5.4, React Router 6.28, TypeScript, Vitest |
 | Android app | Flutter 3.50 (Dart 3), `flutter_map` with OpenStreetMap tiles, `geolocator`, secure token storage |
 | Builds | GitHub Actions workflow `testing-build`: backend tests on PostgreSQL, web tests and builds, Flutter analyze and tests, signed APK |
-| Maps and addresses | OpenStreetMap tiles; address search from RideBokking's own stops plus OpenStreetMap Nominatim (free, testing only, see section 20) |
+| Maps and addresses | OpenStreetMap tiles; address search from RideBooking's own stops plus OpenStreetMap Nominatim (free, testing only, see section 20) |
 
 ## 3. The six roles and what they may do
 
@@ -177,7 +177,7 @@ a request for more seats than are left is refused, so a trip cannot be overbooke
 
 ## 12. Customer guide (Android app and website)
 
-1. First start: the splash shows **RideBokking** and today's journey quote. Once a day a short welcome shows the quote again
+1. First start: the splash shows **RideBooking** and today's journey quote. Once a day a short welcome shows the quote again
    (tap or wait 3 seconds). The quote is one of 28, in English, Telugu or Hindi to match the app language; no quote repeats until
    all have been shown. Profile → "Faith-inspired quotes" turns off the two blessing quotes.
 2. **Bus**: From, To, date, passengers → choose a bus (sort, AC, seater or sleeper) → seats → boarding and dropping point →
@@ -191,7 +191,7 @@ a request for more seats than are left is refused, so a trip cannot be overbooke
 
 ## 13. Driver guide (Android app)
 
-1. Profile → **Drive with RideBokking** → city → add vehicle → upload documents (photo, number, expiry).
+1. Profile → **Drive with RideBooking** → city → add vehicle → upload documents (photo, number, expiry).
 2. Each document shows one state: **Not uploaded**, **Pending review**, **Approved**, **Rejected** (with the reason),
    **Resubmission required** (with the reason) or **Expired**. The top of the screen shows "x of y documents approved · z waiting for review".
    "Still needed" lists only documents the driver must upload or upload again; documents waiting for review are listed separately.
@@ -278,7 +278,7 @@ The end-to-end script uses the testing accounts, adds clearly named "E2E" record
 | Dependency | Now | Needed for Live |
 |---|---|---|
 | Map tiles | public OpenStreetMap tile server (fine for testing) | a tile provider agreement or own tile server |
-| Address search | RideBokking stops (offline) + OpenStreetMap Nominatim, 1 request per second, cached, testing profile only | own Nominatim server or a paid geocoding service (your approval) |
+| Address search | RideBooking stops (offline) + OpenStreetMap Nominatim, 1 request per second, cached, testing profile only | own Nominatim server or a paid geocoding service (your approval) |
 | Road routes | straight dashed line; distance from the backend | a routing service (OSRM self-hosted is free; Google is paid) |
 | SMS / email OTP | logged only, code shown in testing | an SMS provider with DLT registration (paid) |
 | Payments | sandbox simulator | payment gateway merchant account (your approval) |

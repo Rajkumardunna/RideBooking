@@ -5,7 +5,7 @@ import '../core/l10n.dart';
 import 'theme.dart';
 
 /// Wraps every screen. The environment name (DEV, TESTING) is never shown to users: customers and staff
-/// always see plain "RideBokking". The environment stays available to code in AppState.config.environment.
+/// always see plain "RideBooking". The environment stays available to code in AppState.config.environment.
 class TestingBanner extends StatelessWidget {
   const TestingBanner({super.key, required this.child});
   final Widget child;

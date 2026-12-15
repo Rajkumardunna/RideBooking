@@ -1,6 +1,6 @@
 # 02 – Functional Requirements
 
-Simple English. Source: the RideBokking Master Development Prompt (11-Dec-2026).
+Simple English. Source: the RideBooking Master Development Prompt (11-Dec-2026).
 Each requirement has an ID. `03_Feature_Implementation_Report.md` gives the status of each ID.
 
 ## ACC – Accounts and roles

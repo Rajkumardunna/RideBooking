@@ -1,4 +1,4 @@
-// RideBokking icon set: simple 24px outline icons (no icon library dependency).
+// RideBooking icon set: simple 24px outline icons (no icon library dependency).
 // Same file in admin-web and operator-web.
 
 const P: Record<string, string> = {
@@ -47,7 +47,7 @@ export function Icon({ name, size = 18, className }: { name: string; size?: numb
   );
 }
 
-/** RideBokking logo: rounded tile, winding route from a start ring to a destination pin. */
+/** RideBooking logo: rounded tile, winding route from a start ring to a destination pin. */
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className="brand-svg">

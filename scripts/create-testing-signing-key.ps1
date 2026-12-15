@@ -1,4 +1,4 @@
-# Creates the ONE permanent signing key for RideBokking TESTING APKs (com.ridebokking.test) and stores it
+# Creates the ONE permanent signing key for RideBooking TESTING APKs (com.ridebokking.test) and stores it
 # as GitHub Actions secrets, so every testing APK has the same signature and updates the installed app in place.
 #
 # Never use this key for a Live / production app: production must have its own separate key.
@@ -34,7 +34,7 @@ $pw = ([Convert]::ToBase64String($bytes) -replace '[^A-Za-z0-9]', '')
 $env:RB_KS_PW = $pw
 try {
     & $keytool -genkeypair -keystore $ks -storetype PKCS12 -alias $Alias -keyalg RSA -keysize 4096 -validity 10950 `
-        -dname "CN=RideBokking Testing APK, OU=Testing, O=RideBokking, C=IN" -storepass:env RB_KS_PW -keypass:env RB_KS_PW 2>&1 | Out-Null
+        -dname "CN=RideBooking Testing APK, OU=Testing, O=RideBooking, C=IN" -storepass:env RB_KS_PW -keypass:env RB_KS_PW 2>&1 | Out-Null
     if (-not (Test-Path $ks)) { "keytool did not create the keystore"; exit 1 }
     ConvertTo-SecureString $pw -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -Path $pwFile -Encoding ascii
 

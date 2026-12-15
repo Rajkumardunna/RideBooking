@@ -1,4 +1,4 @@
-# RideBokking – Monthly and One-Time Cost Estimate (Hyderabad pilot)
+# RideBooking – Monthly and One-Time Cost Estimate (Hyderabad pilot)
 
 Checked: 13-Dec-2026. **Planning estimate, not a quote.** Nothing has been bought.
 

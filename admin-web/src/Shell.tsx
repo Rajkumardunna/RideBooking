@@ -22,7 +22,7 @@ export function Shell() {
       <aside className={'sidebar' + (open ? ' open' : '')} aria-label="Main menu">
         <div className="brand">
           <BrandMark />
-          <div><div className="brand-name">RideBokking</div><div className="brand-sub">Admin Portal · {roleLabel(user?.roles ?? [])}</div></div>
+          <div><div className="brand-name">RideBooking</div><div className="brand-sub">Admin Portal · {roleLabel(user?.roles ?? [])}</div></div>
         </div>
         <nav>
           {groups.map((g) => (

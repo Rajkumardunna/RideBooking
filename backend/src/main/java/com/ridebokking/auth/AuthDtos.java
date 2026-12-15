@@ -15,7 +15,7 @@ public final class AuthDtos {
 
     /**
      * sent: true only when an SMS provider accepted the message. delivery: SMS, TEST or LOG (how the code reaches the
-     * tester). testOtp: filled only by a local testing machine (never by hosted DEV or production).
+     * tester). testOtp: filled only in TEST mode on testing/DEV servers while otp.show_code_on_screen is on (never in production).
      */
     public record SendOtpResponse(boolean sent, String delivery, int validMinutes, int resendAfterSeconds, String testOtp) {}
 

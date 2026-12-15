@@ -1,4 +1,4 @@
-# RideBokking – Third-Party Provider Comparison and Cost Checklist
+# RideBooking – Third-Party Provider Comparison and Cost Checklist
 
 Checked: 13-Dec-2026 from public web sources (mostly third-party comparisons; marked **to verify** where the provider's own page was not confirmed).
 **No account was created and no provider was contacted.** UAT keeps sandbox/test modes. Real SMS and real payment collection stay off until the owner
@@ -33,7 +33,7 @@ approves and the business setup (company, GSTIN, bank, KYC, DLT) is complete.
 1. Register the **principal entity** (company) on one operator DLT portal (Jio, Airtel, Vi, BSNL); fee ≈ ₹5,900 one-time (some waive) – to verify.
 2. Register **sender IDs (headers)**, e.g. a 6-character header like `RDBKNG` (approval needed; name is a decision).
 3. Register **content templates**, category *Service Implicit* / OTP. Template must match the code exactly, with variables:
-   * `Your RideBokking OTP is {#var#}. Valid for {#var#} minutes. Do not share it.` (current text in `AuthService.java`)
+   * `Your RideBooking OTP is {#var#}. Valid for {#var#} minutes. Do not share it.` (current text in `AuthService.java`)
    * Booking confirmation, cancellation/refund, SOS alert to trusted contacts (current templates in `notification_templates`, adapted to DLT format).
 4. Link the provider (telemarketer) to the entity on the DLT portal (consent/chain binding as the operator requires).
 5. Test in UAT with an allowlist of tester numbers only.
@@ -59,7 +59,7 @@ Email is optional for pilot day one (OTP is by SMS). Recommended: SES after the 
 | MapTiler / Stadia / similar tile providers | small free tiers | per-tile pricing | Tiles only | to verify |
 
 **Recommendation for the pilot:** one commercial provider with a free tier for tiles + autocomplete + routing (Google or Ola Maps), keys restricted by
-Android package/SHA-1 and website referrer, daily quotas and budget alerts. Keep RideBokking's own stop search first (it is free) and cache results.
+Android package/SHA-1 and website referrer, daily quotas and budget alerts. Keep RideBooking's own stop search first (it is free) and cache results.
 
 ## 5. Payment gateway
 

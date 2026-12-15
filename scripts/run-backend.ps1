@@ -1,4 +1,4 @@
-# Starts the RideBokking backend in the TESTING environment (embedded PostgreSQL, sandbox payments).
+# Starts the RideBooking backend in the TESTING environment (embedded PostgreSQL, sandbox payments).
 # Usage: powershell -File scripts\run-backend.ps1 [-Port 8080] [-DataDir D:\DevTools\pgdata\app]
 # The database folder is kept between runs. On this PC it must NOT be under C:\Users
 # (security software removes PostgreSQL files there), so the default is on D:.

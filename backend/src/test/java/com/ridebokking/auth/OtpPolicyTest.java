@@ -15,6 +15,15 @@ class OtpPolicyTest {
         NoSettings() { super(null, null); }
         @Override public String getString(String key, String d) { return d; }
         @Override public int getInt(String key, int d) { return d; }
+        @Override public boolean getBool(String key, boolean d) { return d; }
+    }
+
+    /** SettingsService stand-in where Super Admin switched codes on screen off. */
+    static final class CodesOffScreen extends SettingsService {
+        CodesOffScreen() { super(null, null); }
+        @Override public String getString(String key, String d) { return d; }
+        @Override public int getInt(String key, int d) { return d; }
+        @Override public boolean getBool(String key, boolean d) { return OtpPolicy.KEY_SHOW_CODE_ON_SCREEN.equals(key) ? false : d; }
     }
 
     static AppProperties props(String env, String mode, String strategy, String fixed) {
@@ -53,5 +62,13 @@ class OtpPolicyTest {
         OtpPolicy p = new OtpPolicy(props("dev", "TEST", "FIXED", "12"), new NoSettings());
         assertThat(p.current().testStrategy()).isEqualTo(OtpPolicy.TestStrategy.GENERATED);
         assertThat(p.fixedTestCode()).isNull();
+    }
+
+    @Test
+    void codeOnScreenOnlyOnTestingAndDevAndOnlyWhileAllowed() {
+        assertThat(new OtpPolicy(props("dev", "TEST", null, null), new NoSettings()).showCodeOnScreen()).isTrue();
+        assertThat(new OtpPolicy(props("testing", "TEST", null, null), new NoSettings()).showCodeOnScreen()).isTrue();
+        assertThat(new OtpPolicy(props("dev", "TEST", null, null), new CodesOffScreen()).showCodeOnScreen()).isFalse();
+        assertThat(new OtpPolicy(props("production", "SMS", null, null), new NoSettings()).showCodeOnScreen()).isFalse();
     }
 }

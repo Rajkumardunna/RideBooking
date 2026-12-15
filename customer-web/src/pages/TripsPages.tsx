@@ -199,7 +199,7 @@ export function BusBookingPage() {
                   {Number(b.refundedAmount ?? 0) > 0 && <Row k="Refunded" v={money(b.refundedAmount)} />}
                   {b.trip.operatorPhone && <Row k="Operator phone" v={<a href={'tel:' + b.trip.operatorPhone}>{b.trip.operatorPhone}</a>} />}
                 </dl>
-                {active.length > 0 && <p className="muted small">At boarding, show the ticket QR in the RideBokking mobile app or tell the staff your ticket number.</p>}
+                {active.length > 0 && <p className="muted small">At boarding, show the ticket QR in the RideBooking mobile app or tell the staff your ticket number.</p>}
               </div>
               <div className="row">
                 {b.status === 'PENDING_PAYMENT' && <button className="btn btn-primary" onClick={() => pay(b)}>Pay {money(b.totalAmount)}</button>}

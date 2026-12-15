@@ -165,7 +165,7 @@ Ratings     ─ ratings; share links ─ trip_shares
 | Service areas, service hours, city switch | IMPLEMENTED AND TESTED |
 | Matching with timeout and fallback, NO_DRIVER | IMPLEMENTED AND TESTED (`LocalRideIT`) |
 | Full lifecycle with OTP, cash, ledger, ratings, share link, cancellation fees | IMPLEMENTED AND TESTED |
-| Address search (RideBokking stops + OpenStreetMap Nominatim), map pins and route line | IMPLEMENTED; Nominatim used in the testing profile only |
+| Address search (RideBooking stops + OpenStreetMap Nominatim), map pins and route line | IMPLEMENTED; Nominatim used in the testing profile only |
 | Live tracking | IMPLEMENTED by polling the ride every few seconds (WebSocket push not used for rides) |
 | Road distance, real ETA and turn-by-turn route | BLOCKED: needs a routing service (OSRM self-hosted is free; Google is paid). Straight line × 1.3 now |
 | Online ride payment with a real gateway | BLOCKED: sandbox only |

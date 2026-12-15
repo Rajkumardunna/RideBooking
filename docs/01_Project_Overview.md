@@ -2,9 +2,9 @@
 
 Simple English. Last updated: 11-Dec-2026.
 
-## What is RideBokking?
+## What is RideBooking?
 
-RideBokking is one app for travel in India. It has three services:
+RideBooking is one app for travel in India. It has three services:
 
 | Service | What it does |
 |---|---|

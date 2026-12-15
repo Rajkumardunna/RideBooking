@@ -8,7 +8,7 @@ The orange **TESTING** badge means sandbox payments and test data – never use 
 
 ## 1. Sign in
 
-1. Open the dashboard and sign in with your RideBokking mobile number and password.
+1. Open the dashboard and sign in with your RideBooking mobile number and password.
 2. The dashboard asks the server who you are (`GET /api/operator/me`).
    - **You are staff of an approved operator** → the dashboard opens with the menu for your role.
    - **You are not staff of any operator** → you see **Operator registration**. Press *Register my travels*, fill in the name, contact phone, optional legal name / email / GST, and whether passengers may resell tickets. Admin must approve it.
@@ -48,7 +48,7 @@ The menu hides what your role cannot do. The server checks the same rules again,
 - **Boarding Scan:** choose today's trip, then scan the passenger's QR. USB/Bluetooth scanners type into the box automatically. On phones with Chrome you can also press *Use camera*. Results:
   - **BOARDED** (green) – let the passenger in.
   - **DUPLICATE** (yellow) – this ticket already boarded.
-  - **WRONG TRIP** / **INVALID** (red) – ticket for another trip, cancelled, resold (old QR no longer works) or not a RideBokking ticket.
+  - **WRONG TRIP** / **INVALID** (red) – ticket for another trip, cancelled, resold (old QR no longer works) or not a RideBooking ticket.
 - **Cancel trip** (owner/manager): needs a reason. **Every confirmed passenger gets a 100% refund** and is told at once. Trips are never cancelled silently.
 
 ## 5. Bookings, cancellations and refunds
@@ -59,11 +59,11 @@ The menu hides what your role cannot do. The server checks the same rules again,
 ## 6. Money
 
 - **Analytics & Reports:** bookings, revenue, cancellations, refunds, occupancy, on-time %, rating, revenue per route (chart + table), *Download CSV*.
-- **Settlements:** periods prepared by RideBokking with sales, commission, refunds and net payable. The bank transfer itself is done outside the app (no payout provider is connected).
+- **Settlements:** periods prepared by RideBooking with sales, commission, refunds and net payable. The bank transfer itself is done outside the app (no payout provider is connected).
 
 ## 7. Staff
 
-Owner / manager: **Staff → Add staff** with the person's mobile number (they must already have a RideBokking account) and role (Manager, Booking staff, Boarding staff). *Remove* takes away access at once. A person can be staff of only one operator.
+Owner / manager: **Staff → Add staff** with the person's mobile number (they must already have a RideBooking account) and role (Manager, Booking staff, Boarding staff). *Remove* takes away access at once. A person can be staff of only one operator.
 
 ## 8. Not available yet / blocked
 

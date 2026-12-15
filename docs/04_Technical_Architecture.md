@@ -4,7 +4,7 @@ Simple English. Last updated: 11-Dec-2026.
 
 ## 1. The big picture
 
-RideBokking has five parts. They all talk to **one backend**.
+RideBooking has five parts. They all talk to **one backend**.
 
 | Part | Folder | Built with | Who uses it |
 |---|---|---|---|

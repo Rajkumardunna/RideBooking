@@ -53,7 +53,7 @@ export function AccountPage() {
         <span className="avatar lg">{(user?.fullName ?? '?').charAt(0).toUpperCase()}</span>
         <div><h1>{user?.fullName}</h1><div className="muted">+91 {user?.phone}</div></div>
         <span className="spacer" />
-        <button className="btn" onClick={async () => { if (window.confirm('Sign out of RideBokking in this browser?')) { await logout(); nav('/'); } }}><Icon name="logout" />Sign out</button>
+        <button className="btn" onClick={async () => { if (window.confirm('Sign out of RideBooking in this browser?')) { await logout(); nav('/'); } }}><Icon name="logout" />Sign out</button>
       </div>
       {portal && <div className="alert alert-info">Your staff work is in the <b>{portal}</b>, a separate website.</div>}
 

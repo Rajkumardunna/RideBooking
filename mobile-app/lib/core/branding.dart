@@ -71,7 +71,7 @@ class SplashConfig {
 
 class BrandingConfig {
   const BrandingConfig({
-    this.appName = 'RideBokking',
+    this.appName = 'RideBooking',
     this.services = const ['BookTheBus', 'FriendlyRide', 'LocalRide'],
     this.overrides = const {},
     this.showDevotional = true,
@@ -123,7 +123,7 @@ class BrandingConfig {
       });
     }
     return BrandingConfig(
-      appName: name is String && name.trim().isNotEmpty ? name.trim() : 'RideBokking',
+      appName: name is String && name.trim().isNotEmpty ? name.trim() : 'RideBooking',
       services: services.isEmpty ? const ['BookTheBus', 'FriendlyRide', 'LocalRide'] : services,
       overrides: overrides,
       showDevotional: j['showDevotional'] is bool ? j['showDevotional'] as bool : true,

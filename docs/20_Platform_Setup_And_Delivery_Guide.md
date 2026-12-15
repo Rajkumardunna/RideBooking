@@ -127,7 +127,7 @@ Earlier builds stay in their own folders under `builds\testing`.
 1. Copy the APK to the phone (USB, or Google Drive / email to yourself) and tap it.
 2. If asked, allow *Install unknown apps* for the app you opened it from (Files, Drive or Chrome). Keep Play Protect on;
    if it warns about an unknown developer, choose *More details → Install anyway*.
-3. **Only once:** if an older RideBokking Test from before 12-Dec-2026 is installed (builds up to `68033a3`, signed with throwaway keys),
+3. **Only once:** if an older RideBooking Test from before 12-Dec-2026 is installed (builds up to `68033a3`, signed with throwaway keys),
    uninstall it first. From 0.1.0 build 1 signed with the fixed key (`fe0536d`) onwards, every new APK installs over the old one.
 4. Open the app → Profile → Server address → `http://<PC address>:8080` (phone on the same Wi-Fi as the PC; the emulator uses `http://10.0.2.2:8080`).
 
@@ -146,7 +146,7 @@ Earlier builds stay in their own folders under `builds\testing`.
 
 ### Fixed testing signing key (created 12-Dec-2026)
 
-* One key, only for `com.ridebokking.test`: RSA 4096, valid until 4-Dec-2056, owner `CN=RideBokking Testing APK, OU=Testing, O=RideBokking, C=IN`, alias `ridebokking-testing`.
+* One key, only for `com.ridebokking.test`: RSA 4096, valid until 4-Dec-2056, owner `CN=RideBooking Testing APK, OU=Testing, O=RideBooking, C=IN`, alias `ridebokking-testing`.
 * Certificate fingerprints (public, safe to share):
   * SHA-256 `FD:F1:43:12:F4:77:CD:7A:3C:FA:B8:39:AD:1D:04:5F:8E:7C:57:07:69:C7:7C:78:9F:99:D0:33:7A:8D:E3:4B`
   * SHA-1 `05:36:9B:6A:61:88:79:D2:4B:FD:58:33:52:FB:9E:79:26:D7:80:C6`

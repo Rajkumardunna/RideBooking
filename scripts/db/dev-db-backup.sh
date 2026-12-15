@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Back up the RideBokking DEV PostgreSQL database to a local file (custom format, compressed).
+# Back up the RideBooking DEV PostgreSQL database to a local file (custom format, compressed).
 #
 #   RB_BACKUP_DB_URL='postgresql://user@host:5432/dbname?sslmode=require' PGPASSWORD=... scripts/db/dev-db-backup.sh [out-dir]
 #

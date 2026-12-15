@@ -14,7 +14,7 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
     @Test
     void appConfigIsPublicAndComplete() throws Exception {
         get("/api/public/app-config", null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.appName").value("RideBokking"))
+                .andExpect(jsonPath("$.appName").value("RideBooking"))
                 .andExpect(jsonPath("$.busBrand").value("BookTheBus"))
                 .andExpect(jsonPath("$.developerCredit").value("@rajkumardunna"))
                 .andExpect(jsonPath("$.environment").value("TESTING"))

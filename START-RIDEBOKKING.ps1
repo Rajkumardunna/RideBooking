@@ -1,4 +1,4 @@
-# START-RIDEBOKKING.ps1 - starts the whole RideBokking TESTING platform on this PC with one command.
+# START-RIDEBOKKING.ps1 - starts the whole RideBooking TESTING platform on this PC with one command.
 #
 #   powershell -ExecutionPolicy Bypass -File .\START-RIDEBOKKING.ps1            start everything (reuses what is already running)
 #   powershell -ExecutionPolicy Bypass -File .\START-RIDEBOKKING.ps1 -Status    only check what is running
@@ -75,7 +75,7 @@ if ($Stop) {
 
 # ---------------------------------------------------------------- checks
 Write-Host ''
-Write-Host 'RideBokking TESTING platform' -ForegroundColor Cyan
+Write-Host 'RideBooking TESTING platform' -ForegroundColor Cyan
 Write-Host '============================'
 $problems = 0
 
@@ -107,7 +107,7 @@ if ($backendUp) {
     Write-Host '[ OK ] Backend already running on port 8080 (reused)' -ForegroundColor Green
 } elseif (Test-Port 8080) {
     $problems++
-    Write-Host '[FAIL] Port 8080 is used by another program that is not the RideBokking backend. Close it and run again.' -ForegroundColor Red
+    Write-Host '[FAIL] Port 8080 is used by another program that is not the RideBooking backend. Close it and run again.' -ForegroundColor Red
 } elseif ($pgUp -and $pwSet) {
     Write-Host -NoNewline '[....] Starting backend (database ridebokking_dev)'
     $backendArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'scripts\run-backend-pg18.ps1'))

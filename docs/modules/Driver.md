@@ -1,6 +1,6 @@
 # Driver module (backend)
 
-Simple guide to the driver side of RideBokking: onboarding, documents, vehicles, online/offline,
+Simple guide to the driver side of RideBooking: onboarding, documents, vehicles, online/offline,
 subscriptions, earnings ledger, bonuses and settlements. Used by LocalRide and FriendlyRide.
 
 Test run: 11-Dec-2026, `builds/reports/mvn-rides.log`. **23 tests, 0 failures, BUILD SUCCESS**

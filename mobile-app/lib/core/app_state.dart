@@ -140,7 +140,7 @@ class AppState extends ChangeNotifier {
 
   Map<String, String> device() => {
         'deviceId': prefs.deviceId,
-        'deviceName': 'RideBokking app',
+        'deviceName': 'RideBooking app',
         'platform': defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID',
       };
 
@@ -207,7 +207,7 @@ class AppState extends ChangeNotifier {
 
   // ---------- driver mode ----------
   /// Driver dashboard: on by default for DRIVER accounts after login; others reach it only through
-  /// "Drive with RideBokking" (driver application and its status).
+  /// "Drive with RideBooking" (driver application and its status).
   bool get driverMode => prefs.driverMode && loggedIn;
 
   Future<void> setDriverMode(bool v) async {

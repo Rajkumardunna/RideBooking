@@ -117,7 +117,7 @@ public class AuthService {
         boolean sent = false;
         switch (p.mode()) {
             case SMS -> {
-                String text = "Your RideBokking OTP is " + code + ". Valid for " + p.validMinutes() + " minutes. Do not share it.";
+                String text = "Your RideBooking OTP is " + code + ". Valid for " + p.validMinutes() + " minutes. Do not share it.";
                 try {
                     notifications.sendSmsOrThrow(target, text);
                     sent = true;
@@ -136,8 +136,9 @@ public class AuthService {
             }
             default -> { }
         }
-        // The code itself is returned only on a local testing machine, never by a hosted DEV or production server.
-        String shown = props.isTesting() && p.mode() == OtpPolicy.Mode.TEST ? code : null;
+        // TEST mode sends no SMS, so on testing/DEV servers the code is returned for the sign-in screen to show, unless
+        // Super Admin switched otp.show_code_on_screen off. Production never runs TEST mode and never returns the code.
+        String shown = props.isNonProduction() && p.mode() == OtpPolicy.Mode.TEST && otpPolicy.showCodeOnScreen() ? code : null;
         return new SendOtpResponse(sent, p.mode().name(), p.validMinutes(), p.resendCooldownSeconds(), shown);
     }
 

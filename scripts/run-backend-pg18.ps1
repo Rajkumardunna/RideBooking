@@ -1,4 +1,4 @@
-# Starts the RideBokking backend (TESTING profile: sandbox payments, log-only SMS/email, test accounts)
+# Starts the RideBooking backend (TESTING profile: sandbox payments, log-only SMS/email, test accounts)
 # against the PostgreSQL server installed on this PC, for phone testing over the local Wi-Fi.
 # Used where Windows Smart App Control blocks the embedded PostgreSQL of scripts\run-backend.ps1.
 # One-time setup: database ridebokking_dev owned by rb_test (NOT ridebokking_it: the tests wipe that one),

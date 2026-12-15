@@ -20,7 +20,7 @@ routes, trips, fares and bookings; the operator id always comes from the signed-
 
 # 2. Becoming an operator (registration and approval)
 
-1. Create a normal RideBokking account on the website (`http://localhost:5175/register`) or in the app (mobile OTP, name, password).
+1. Create a normal RideBooking account on the website (`http://localhost:5175/register`) or in the app (mobile OTP, name, password).
 2. Open the operator portal and sign in with that account. Because you are not an operator yet, the portal shows **Register my travels**.
 3. Fill in: **Travels name** (shown to customers), legal or company name, **contact phone**, email, **GST number** (15 letters and digits),
    and whether passengers may resell or transfer tickets. Press **Register**.
@@ -30,7 +30,7 @@ routes, trips, fares and bookings; the operator id always comes from the signed-
 ![Operator portal sign-in](images/operator-login.jpg)
 
 The sign-in page says **Bus Operator sign in**, has **Show** password, **Sign in with OTP** and **Forgot password?**, and explains:
-*New bus operator? Create a RideBokking account, then sign in here and choose Register my travels. RideBokking Admin approves new operators.
+*New bus operator? Create a RideBooking account, then sign in here and choose Register my travels. RideBooking Admin approves new operators.
 Staff: ask your owner to add your mobile number.* An account that is not an operator and has not registered is told so and stays on the registration page.
 
 # 3. Menu by staff role
@@ -128,12 +128,12 @@ A ticket can board only once. QR codes contain only `RBT:` and a random token, n
 ![Analytics](images/operator-analytics.jpg)
 
 * **Analytics**: bookings, revenue, cancelled tickets, occupancy, on-time and rating for a period, per route; **Download CSV**.
-* **Settlements**: per period: ticket sales, commission (`bus.commission.percent`, 10%), refunds, net payable and status. RideBokking prepares them;
+* **Settlements**: per period: ticket sales, commission (`bus.commission.percent`, 10%), refunds, net payable and status. RideBooking prepares them;
   the bank transfer is done outside the app.
 
   ![Settlements](images/operator-settlements.jpg)
 
-* **Staff**: **Add staff** with a mobile number that already has a RideBokking account and a role (MANAGER, BOOKING_STAFF, BOARDING_STAFF);
+* **Staff**: **Add staff** with a mobile number that already has a RideBooking account and a role (MANAGER, BOOKING_STAFF, BOARDING_STAFF);
   **Remove**. The owner cannot be removed. A person can be staff of only one operator.
 
   ![Staff](images/operator-staff.jpg)

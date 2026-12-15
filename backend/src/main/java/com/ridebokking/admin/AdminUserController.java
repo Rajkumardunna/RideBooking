@@ -196,7 +196,7 @@ public class AdminUserController {
         u.setUpdatedAt(Instant.now());
         sessions.revokeAll(u.getId(), Instant.now());
         audit.record(CurrentUser.id(), "STAFF_ACCESS_RESET", "USER", id, null, null, r.reason());
-        notifications.sendSms(u, "Your RideBokking admin access was reset. Set a new password with Forgot password on the admin portal, using this mobile number.");
+        notifications.sendSms(u, "Your RideBooking admin access was reset. Set a new password with Forgot password on the admin portal, using this mobile number.");
         return view(users.save(u));
     }
 
@@ -244,7 +244,7 @@ public class AdminUserController {
     /**
      * Super Admin creates an account for a new City Admin, Support Admin or Super Admin. No password is set or shown:
      * the new staff member sets their own with "Forgot password" (OTP to their mobile), then signs in on the admin portal.
-     * Someone who already has a RideBokking account gets the role through Edit roles instead.
+     * Someone who already has a RideBooking account gets the role through Edit roles instead.
      */
     @PostMapping("/staff")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
@@ -279,7 +279,7 @@ public class AdminUserController {
         if (wanted.contains(Role.CITY_ADMIN)) r.cityIds().forEach(c -> scopes.add(u.getId(), c));
         audit.record(CurrentUser.id(), "STAFF_ACCOUNT_CREATED", "USER", u.getId(), null,
                 new TreeSet<>(u.getRoles()) + (wanted.contains(Role.CITY_ADMIN) ? " cities=" + r.cityIds() : ""), r.reason());
-        notifications.sendSms(u, "You have been added to RideBokking as staff. Set your password with Forgot password on the admin portal, using this mobile number.");
+        notifications.sendSms(u, "You have been added to RideBooking as staff. Set your password with Forgot password on the admin portal, using this mobile number.");
         return view(u);
     }
 

@@ -4,7 +4,7 @@ Simple English. Written 14-Dec-2026 (app 0.3.0 build 6). Android app only (the w
 
 ## 1. What the user sees ("Journey Begins", premium road scene, redesigned 14-Dec-2026)
 
-1. The existing RideBokking logo (unchanged `BrandMark`) glows over an evening city: dusk sky, a two-layer skyline with
+1. The existing RideBooking logo (unchanged `BrandMark`) glows over an evening city: dusk sky, a two-layer skyline with
    lit windows (slow parallax) and a road with kerb, lane marks and edge line.
 2. All four vehicle types are on screen together from the first frame, drawn as realistic side views with metallic
    paint, glass, rotating wheels, headlights, tail lights and soft ground shadows:
@@ -28,7 +28,7 @@ Where it appears:
 
 | Field | English default | Translation key |
 |---|---|---|
-| Brand name | RideBokking | – (setting `branding.app_name`) |
+| Brand name | RideBooking | – (setting `branding.app_name`) |
 | Services line | BookTheBus · FriendlyRide · LocalRide | – (from the server's service list) |
 | Tagline | Every journey has a purpose. | `brand_tagline` |
 | Devotional line | May God's blessings travel with you. | `brand_devotional` |
@@ -83,9 +83,9 @@ install uses the built-in text).
 
 ## 6. Names and labels customers see
 
-- Launcher name is exactly **RideBokking** on Android (`AndroidManifest.xml`) and iOS (`CFBundleDisplayName`).
+- Launcher name is exactly **RideBooking** on Android (`AndroidManifest.xml`) and iOS (`CFBundleDisplayName`).
   The application id stays `com.ridebokking.test` (not changed).
-- No customer- or staff-facing screen shows DEV, TEST, TESTING, "Testing server" or "RideBokking DEV": splash, login, OTP
+- No customer- or staff-facing screen shows DEV, TEST, TESTING, "Testing server" or "RideBooking DEV": splash, login, OTP
   notices, payment screens, About, notifications, the three web portals. The server environment is still reported by
   `/api/public/app-config` (`environment`) and used internally (profiles, OTP test tooling, sandbox payments, Render config).
 - The web environment badge now only appears when the server cannot be reached ("Server unreachable").

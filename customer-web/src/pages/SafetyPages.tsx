@@ -67,7 +67,7 @@ export function SafetyPage() {
 
       <div className="card card-pad stack sos-card">
         <h2><Icon name="alert" /> Emergency SOS</h2>
-        <p className="muted">Sends your location to the RideBokking safety team and SMS to your trusted contacts. For police, fire or ambulance call <a href={`tel:${emergency}`}><b>{emergency}</b></a>.</p>
+        <p className="muted">Sends your location to the RideBooking safety team and SMS to your trusted contacts. For police, fire or ambulance call <a href={`tel:${emergency}`}><b>{emergency}</b></a>.</p>
         <button className="btn btn-danger btn-lg" disabled={sos === 'busy'} onClick={() => setSos('confirm')}>{sos === 'busy' ? 'Sending SOS…' : 'Send SOS'}</button>
       </div>
 
@@ -108,7 +108,7 @@ export function SafetyPage() {
       {sos === 'confirm' && (
         <Modal title="Send SOS?" onClose={() => setSos('idle')}>
           <div className="stack">
-            <p>Your location goes to the RideBokking safety team and your trusted contacts.</p>
+            <p>Your location goes to the RideBooking safety team and your trusted contacts.</p>
             <button className="btn btn-danger btn-lg" onClick={raise}>Yes, send SOS</button>
             <a className="btn btn-lg" href={`tel:${emergency}`}>Call {emergency}</a>
           </div>

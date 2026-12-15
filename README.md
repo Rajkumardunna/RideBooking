@@ -1,4 +1,4 @@
-# RideBokking
+# RideBooking
 
 One app for travel:
 

@@ -1,4 +1,4 @@
-# RideBokking – Android (Google Play) and Website Production Release
+# RideBooking – Android (Google Play) and Website Production Release
 
 Checked: 13-Dec-2026. **Nothing has been published.** Publishing needs the owner's approval (decision list in HYDERABAD_PILOT_LAUNCH_PLAN.md).
 
@@ -7,7 +7,7 @@ Checked: 13-Dec-2026. **Nothing has been published.** Publishing needs the owner
 | | Testing app (today) | Production app (proposed) |
 |---|---|---|
 | Package (`applicationId`) | `com.ridebokking.test` – keep unchanged | **`com.ridebokking.app`** (decision D5; permanent once published) |
-| App name | RideBokking (testing) | RideBokking |
+| App name | RideBooking (testing) | RideBooking |
 | Signing | fixed testing key (`%USERPROFILE%\.ridebokking-signing`, GitHub secrets). Never sign production with it | Google **Play App Signing** holds the app signing key; we keep only an **upload key** (new, separate) |
 | Distribution | APK file to testers | Android App Bundle (AAB) via Play Console |
 | Server | user-editable (default `http://10.0.2.2:8080`) | fixed `https://api.<domain>`, not editable |

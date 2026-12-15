@@ -42,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RideTestDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(RideTestDataSeeder.class);
-    private static final byte[] PLACEHOLDER = ("%PDF-1.4\n% RideBokking TEST DOCUMENT - not a real document\n%%EOF\n").getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] PLACEHOLDER = ("%PDF-1.4\n% RideBooking TEST DOCUMENT - not a real document\n%%EOF\n").getBytes(StandardCharsets.US_ASCII);
 
     private final UserRepository users;
     private final CityRepository cities;

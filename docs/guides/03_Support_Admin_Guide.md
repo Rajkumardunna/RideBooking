@@ -78,7 +78,7 @@ to a Super Admin colleague in a note and set priority HIGH.
 
 ![SOS and safety](images/support-sos.jpg)
 
-RideBokking records an SOS and alerts people; it is **not** an emergency service. The app always shows the emergency number (setting
+RideBooking records an SOS and alerts people; it is **not** an emergency service. The app always shows the emergency number (setting
 `support.emergency_number`, 112).
 
 1. Open alerts are listed first with the time, user, ride and last location (map link).

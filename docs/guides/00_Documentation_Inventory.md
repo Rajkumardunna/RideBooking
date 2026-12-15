@@ -1,12 +1,12 @@
 ---
 title: Documentation Inventory
-subtitle: Every RideBokking document, what it covers, and where its PDF is
+subtitle: Every RideBooking document, what it covers, and where its PDF is
 guide: 00
 ---
 
 # 1. Purpose
 
-This inventory lists all RideBokking documentation in `D:\Claude_Projects\RideBokking\docs` as checked on 13-Dec-2026, so nothing is written twice.
+This inventory lists all RideBooking documentation in `D:\Claude_Projects\RideBokking\docs` as checked on 13-Dec-2026, so nothing is written twice.
 It was made before the user guides were written. **Finding: no documentation PDF existed.** The only PDF files in the project were driver document uploads
 (user data in `uploads\driver-docs` and `backend\uploads\driver-docs`), which are not documentation and were not touched.
 

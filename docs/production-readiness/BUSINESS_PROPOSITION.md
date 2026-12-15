@@ -1,8 +1,8 @@
-# RideBokking – Business Proposition for a Hyderabad Pilot
+# RideBooking – Business Proposition for a Hyderabad Pilot
 
 Prepared: 13-Dec-2026. Labels used throughout:
 
-* **[Fact – code]** verified in the RideBokking code or live testing database.
+* **[Fact – code]** verified in the RideBooking code or live testing database.
 * **[Fact – public]** from a public source (link given); still worth re-checking before decisions.
 * **[Assumption]** a planning guess to be tested in the pilot. **No market size, market share or revenue figure in this document is a fact.**
 
@@ -36,7 +36,7 @@ with verified drivers and operators, upfront prices and Telugu, Hindi and Englis
 **Bus operators** [Fact – code for the steps; Assumption for targets]
 1. Field visits to 5–10 private operators running Hyderabad routes; demo the operator portal.
 2. Operator creates an account → *Register my travels* → Super Admin checks GST, permits and contact → approval.
-3. RideBokking staff help set up the first layout, bus, route and schedule (≈ 1–2 hours per operator, assumption).
+3. RideBooking staff help set up the first layout, bus, route and schedule (≈ 1–2 hours per operator, assumption).
 4. Boarding staff trained on the QR scanner; settlement terms signed (commission %, cycle, bank details offline).
 Pilot target [Assumption]: 2–3 operators, 3–6 routes (e.g. Hyderabad–Vijayawada, Hyderabad–Bengaluru, Hyderabad–Tirupati as in test data).
 

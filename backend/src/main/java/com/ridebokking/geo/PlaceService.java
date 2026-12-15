@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Address search for pickup and drop points.
- * 1. Places RideBokking already knows (cities and bus boarding/dropping points) – always available, offline.
+ * 1. Places RideBooking already knows (cities and bus boarding/dropping points) – always available, offline.
  * 2. OpenStreetMap Nominatim (free, no key) when rb.geocoding.provider=nominatim. Its usage policy allows at most
  *    one request per second and asks for caching and a clear User-Agent; this class does both. A Live service with
  *    many users needs its own Nominatim server or a paid geocoding provider (needs the owner's approval).
@@ -70,7 +70,7 @@ public class PlaceService {
             }
         }
         // Best name match first (name starts with the text, then contains it, then only the address does),
-        // then places RideBokking knows, then the nearest.
+        // then places RideBooking knows, then the nearest.
         String needle = query.toLowerCase(Locale.ROOT);
         Comparator<Place> order = Comparator.comparingInt((Place p) -> matchRank(p, needle))
                 .thenComparingInt(p -> "RIDEBOKKING".equals(p.source()) ? 0 : 1);
@@ -202,7 +202,7 @@ public class PlaceService {
             if (wait > 0) Thread.sleep(wait);
             lastCallAt = System.currentTimeMillis();
             HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(5))
-                    .header("User-Agent", "RideBokking-Testing/0.1 (testing build; low volume)")
+                    .header("User-Agent", "RideBooking-Testing/0.1 (testing build; low volume)")
                     .header("Accept", "application/json").GET().build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() != 200) {

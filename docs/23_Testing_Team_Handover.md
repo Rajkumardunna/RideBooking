@@ -1,4 +1,4 @@
-# Testing Team Handover – RideBokking DEV
+# Testing Team Handover – RideBooking DEV
 
 Simple English. Branch `dev_141226`. Written 14-Dec-2026.
 DEV is a **test environment**: test people, test phones, test money only. Never use a real customer's details.
@@ -21,7 +21,7 @@ The first request after a quiet period can take up to a minute (free hosting wak
 | Role | How the account is made |
 |---|---|
 | Customer | Register in the app or on the customer website with your test mobile number. |
-| Driver | Register as a customer in the app, then "Drive with RideBokking": city, vehicle, documents. A City Admin or Super Admin approves the documents. |
+| Driver | Register as a customer in the app, then "Drive with RideBooking": city, vehicle, documents. A City Admin or Super Admin approves the documents. |
 | Bus Operator (owner) | Register a customer account, sign in to the operator portal with it and register the company; Super Admin approves. The owner then adds staff (Manager, Booking staff, Boarding staff) in the operator portal. |
 | City Admin, Support Admin | Super Admin creates it (Admin Users → Create admin account). You then use "Forgot password" on the admin portal to set your own password. |
 | Super Admin | Given by the project owner only. |

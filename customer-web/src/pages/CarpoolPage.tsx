@@ -34,7 +34,7 @@ export function CarpoolPage() {
   return (
     <div className="container page">
       <div className="page-head">
-        <div><h1>FriendlyRide</h1><p className="muted">Share a car between cities. Drivers are verified by RideBokking; you agree the seat price with the driver.</p></div>
+        <div><h1>FriendlyRide</h1><p className="muted">Share a car between cities. Drivers are verified by RideBooking; you agree the seat price with the driver.</p></div>
       </div>
       <div className="card card-pad">
         <CarpoolSearchForm key={sp.toString()} initial={{ from: from || undefined, to: to || undefined, date: date || undefined, seats }}

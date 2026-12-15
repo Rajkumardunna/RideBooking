@@ -1,4 +1,4 @@
-// Builds the RideBokking user guides as PDF files.
+// Builds the RideBooking user guides as PDF files.
 // Input:  docs/guides/NN_*.md (front matter: title, subtitle, guide) and docs/guides/images/*.jpg
 // Output: docs/pdf/NN_*.pdf (one per guide) and docs/pdf/RideBokking_Complete_Project_Documentation.pdf
 // Uses the installed Google Chrome or Microsoft Edge through playwright-core (no browser download).
@@ -106,7 +106,7 @@ const tocHtml = (title, items) => `<section class="toc"><h1>${esc(title)}</h1><o
   `<li class="d${t.depth}"><a href="#${t.id}">${t.text}</a></li>`).join('')}</ol></section>`;
 
 const footer = (title) => `<div style="font-family:Segoe UI,Arial;font-size:7.5pt;color:#6b7585;width:100%;padding:0 15mm;display:flex;justify-content:space-between">
-  <span>RideBokking · ${esc(title)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+  <span>RideBooking · ${esc(title)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
 const header = `<div style="font-family:Segoe UI,Arial;font-size:7.5pt;color:#9aa3b0;width:100%;padding:0 15mm;text-align:right">${esc(VERSION)} · ${esc(DATE)}</div>`;
 
 async function toPdf(browser, html, pdfFile, title) {
@@ -146,7 +146,7 @@ try {
   const book = cover({ title: 'Complete Project Documentation', subtitle: 'User guides for every role and module, configuration, architecture, testing and deployment' },
     `${all.length} documents (inventory and 14 guides)<br>`) + tocHtml('Contents', bookToc) +
     parts.map(({ g, body }) => `<section class="guide"><div id="guide-${esc(g.guide)}">${cover(g)}</div>${body}</section>`).join('\n');
-  await toPdf(browser, page('RideBokking Complete Project Documentation', book), path.join(OUT, COMBINED), 'Complete Project Documentation');
+  await toPdf(browser, page('RideBooking Complete Project Documentation', book), path.join(OUT, COMBINED), 'Complete Project Documentation');
   console.log('PDF', COMBINED);
 } finally {
   await browser.close();

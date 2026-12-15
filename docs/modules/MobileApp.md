@@ -1,4 +1,4 @@
-# Mobile App (Flutter) – RideBokking
+# Mobile App (Flutter) – RideBooking
 
 One Flutter app for customers and drivers (driver mode is a switch in Profile).
 Code: `mobile-app/`. This document describes the **TESTING** build only. No Live build has been made.
@@ -11,7 +11,7 @@ Last updated: 12 Dec 2026.
 
 | Item | Value |
 |---|---|
-| App name / id | RideBokking / `com.ridebokking.test` (Android and iOS) |
+| App name / id | RideBooking / `com.ridebokking.test` (Android and iOS) |
 | Version | 0.1.0 (build 1) |
 | Android | minSdk 24 (Android 7.0), release build signed with the local **debug** key (testing only) |
 | Server | Settings → Server address. Default `http://10.0.2.2:8080` (emulator → PC). Plain HTTP is allowed **only** in this testing build (`android/app/src/main/res/xml/network_security_config.xml`). |

@@ -24,7 +24,7 @@ void main() {
 
   test('guest calls used by Home, BookTheBus, FriendlyRide and LocalRide', () async {
     final cfg = await api.get('/api/public/app-config', auth: false) as Map<String, dynamic>;
-    expect(cfg['appName'], 'RideBokking');
+    expect(cfg['appName'], 'RideBooking');
     final cities = await api.get('/api/public/cities') as List;
     expect(cities, isNotEmpty);
     final from = (cities.first as Map)['id'];

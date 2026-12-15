@@ -101,14 +101,14 @@ public class OperatorService {
         }).toList();
     }
 
-    /** Owner adds an existing RideBokking user as staff. */
+    /** Owner adds an existing RideBooking user as staff. */
     @Transactional
     public StaffView addStaff(OperatorAccess.Ctx ctx, String phone, String staffRole) {
         if (!STAFF_ROLES.contains(staffRole) || OperatorStaff.OWNER.equals(staffRole)) {
             throw ApiException.badRequest("INVALID_STAFF_ROLE", "Staff role must be MANAGER, BOOKING_STAFF or BOARDING_STAFF");
         }
         User u = users.findByPhone(phone == null ? "" : phone.trim())
-                .orElseThrow(() -> ApiException.badRequest("USER_NOT_FOUND", "No RideBokking account with this mobile number. Ask them to register first."));
+                .orElseThrow(() -> ApiException.badRequest("USER_NOT_FOUND", "No RideBooking account with this mobile number. Ask them to register first."));
         staff.findByUserIdAndActiveTrue(u.getId()).stream().filter(s -> !s.getOperatorId().equals(ctx.operatorId())).findAny()
                 .ifPresent(s -> { throw ApiException.conflict("ALREADY_OPERATOR_STAFF", "This person is staff of another operator"); });
         OperatorStaff s = staff.findByOperatorIdAndUserId(ctx.operatorId(), u.getId()).orElseGet(OperatorStaff::new);

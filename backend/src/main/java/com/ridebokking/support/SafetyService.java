@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Safety features: SOS incidents, trusted contacts, block and report.
- * Important: RideBokking records and alerts. It does NOT promise an emergency response.
+ * Important: RideBooking records and alerts. It does NOT promise an emergency response.
  * The app always shows the national emergency number (setting support.emergency_number, default 112).
  */
 @Service
@@ -114,7 +114,7 @@ public class SafetyService {
         incidents.save(s);
 
         String mapLink = "https://maps.google.com/?q=" + s.getLatitude().toPlainString() + "," + s.getLongitude().toPlainString();
-        String text = user.getFullName() + " pressed SOS on RideBokking. Location: " + mapLink
+        String text = user.getFullName() + " pressed SOS on RideBooking. Location: " + mapLink
                 + (rideType == null ? "" : " (" + rideType + " " + rideId + ")") + ". Please call them. Emergency: " + emergencyNumber();
         for (TrustedContact c : contacts.findByUserIdOrderByCreatedAtAsc(userId)) {
             SosContactAlert a = new SosContactAlert();

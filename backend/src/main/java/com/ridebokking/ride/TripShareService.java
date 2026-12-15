@@ -68,7 +68,7 @@ public class TripShareService {
             User contact = new User();
             contact.setId(-1L);
             contact.setPhone(s.getContactPhone());
-            notifications.sendSms(contact, "RideBokking: your contact shared a live trip with you. Track: " + s.getShareUrl());
+            notifications.sendSms(contact, "RideBooking: your contact shared a live trip with you. Track: " + s.getShareUrl());
         }
         return s;
     }

@@ -2,7 +2,7 @@ import { useAuth } from './lib/auth';
 import { SignInForm } from './SignInForm';
 import { BrandMark } from './ui/Icon';
 
-/** Customer website on the same computer (port 5175): new operators create their RideBokking account there first. */
+/** Customer website on the same computer (port 5175): new operators create their RideBooking account there first. */
 export function customerSiteUrl(path = '/register'): string {
   return `${window.location.protocol}//${window.location.hostname}:5175${path}`;
 }
@@ -15,7 +15,7 @@ export function Login({ title, subtitle, allowed }: { title: string; subtitle: s
       <section className="login-art" aria-hidden="true">
         <div className="brand" style={{ padding: 0 }}>
           <BrandMark />
-          <div><div className="brand-name">RideBokking</div><div className="brand-sub">Bus Operator Portal</div></div>
+          <div><div className="brand-name">RideBooking</div><div className="brand-sub">Bus Operator Portal</div></div>
         </div>
         <div>
           <h1>{title}</h1>
@@ -31,8 +31,8 @@ export function Login({ title, subtitle, allowed }: { title: string; subtitle: s
           }
         }}>
           <p className="small muted" style={{ margin: 0 }}>
-            New bus operator? <a href={customerSiteUrl()}>Create a RideBokking account</a>, then sign in here and choose
-            <b> Register my travels</b>. RideBokking Admin approves new operators. Staff: ask your owner to add your mobile number.
+            New bus operator? <a href={customerSiteUrl()}>Create a RideBooking account</a>, then sign in here and choose
+            <b> Register my travels</b>. RideBooking Admin approves new operators. Staff: ask your owner to add your mobile number.
           </p>
         </SignInForm>
       </section>

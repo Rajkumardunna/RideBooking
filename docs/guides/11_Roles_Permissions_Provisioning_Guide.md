@@ -6,7 +6,7 @@ guide: 11
 
 # 1. Purpose and who uses it
 
-This guide is for the Super Admin and for developers. It explains who may do what in RideBokking, how every kind of account is created and how the
+This guide is for the Super Admin and for developers. It explains who may do what in RideBooking, how every kind of account is created and how the
 server enforces it. **The backend decides every permission**: hiding a menu is never the only protection; a call without the right role gets `403`.
 
 | Item | Value |
@@ -34,7 +34,7 @@ A person can have several roles (for example a customer who is also a driver). E
 | Role | Created by | Activated by |
 |---|---|---|
 | Customer | Self sign-up on the website (`/register`) or app, with mobile OTP. Sign-up ignores any role sent with it | Active at once |
-| Driver | Signed-in customer: Profile → **Drive with RideBokking**, vehicle and documents | City or Super Admin approves documents, then the driver (adds `DRIVER`) |
+| Driver | Signed-in customer: Profile → **Drive with RideBooking**, vehicle and documents | City or Super Admin approves documents, then the driver (adds `DRIVER`) |
 | Bus operator | Customer account, then operator portal → **Register my travels** | Super Admin approves the operator (adds `OPERATOR`, makes them OWNER). The owner adds staff by mobile number |
 | Super, City, Support Admin | **No public sign-up.** Super Admin → **Admin Users** → **Create admin account** | The new person opens the admin portal → **Forgot password?** → code to their own phone → sets their password |
 

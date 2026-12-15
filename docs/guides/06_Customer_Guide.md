@@ -14,7 +14,7 @@ Customers book three services with one account:
 
 | Item | Value |
 |---|---|
-| Android app | RideBokking (testing build `com.ridebokking.test`, version 0.2.2) |
+| Android app | RideBooking (testing build `com.ridebokking.test`, version 0.2.2) |
 | Website on the PC | `http://localhost:5175` |
 | From a phone on the same Wi-Fi | `http://<PC Wi-Fi address>:5175`; app server address `http://<PC Wi-Fi address>:8080` |
 | Required role | `CUSTOMER` (every account has it). Guests can browse and search without an account |
@@ -112,7 +112,7 @@ The website home has the same three services as tabs, with **From**, **To**, **J
    ![FriendlyRide trip](images/app-friendlyride-trip.jpg)
 
 4. The driver accepts, rejects or counters. You can accept a counter, counter again (up to 6 rounds) or cancel. Each offer expires after 30 minutes.
-5. When accepted, the seats are yours. Pay the agreed amount to the driver directly; RideBokking charges nothing.
+5. When accepted, the seats are yours. Pay the agreed amount to the driver directly; RideBooking charges nothing.
 6. After the trip, rate the driver.
 
 Website: `/carpool`.
@@ -121,7 +121,7 @@ Website: `/carpool`.
 
 # 6. LocalRide step by step
 
-1. Home → **Where are you going?** (or the LocalRide tile). Set the **pickup** and **drop**: type an address (suggestions from RideBokking stops and OpenStreetMap),
+1. Home → **Where are you going?** (or the LocalRide tile). Set the **pickup** and **drop**: type an address (suggestions from RideBooking stops and OpenStreetMap),
    **Use my location**, saved places (Home, Work), recent places, or tap the map.
 
    ![LocalRide map](images/app-localride.jpg)

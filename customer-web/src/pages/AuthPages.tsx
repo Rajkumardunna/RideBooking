@@ -25,7 +25,7 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle: str
           <li><Icon name="car" />FriendlyRide — share a car between cities</li>
           <li><Icon name="bike" />LocalRide — Bike, Auto or Cab in town</li>
         </ul>
-        <p className="small">The same sign-in works in the RideBokking mobile app.</p>
+        <p className="small">The same sign-in works in the RideBooking mobile app.</p>
       </section>
       <section className="auth-pane">
         <div className="auth-card card card-pad">
@@ -214,7 +214,7 @@ export function RegisterPage() {
           <PasswordField id="r-pw" label="Password (8+ characters, a letter and a number)" value={f.password} onChange={(v) => setF({ ...f, password: v })} error={errors.password} autoComplete="new-password" />
           <PasswordField id="r-pw2" label="Confirm password" value={f.again} onChange={(v) => setF({ ...f, again: v })} error={errors.again} autoComplete="new-password" />
           <button className="btn btn-primary btn-lg block" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
-          <p className="muted small">New accounts are customer accounts. Drivers apply from the mobile app; staff accounts are created by RideBokking.</p>
+          <p className="muted small">New accounts are customer accounts. Drivers apply from the mobile app; staff accounts are created by RideBooking.</p>
         </form>
       )}
       <p className="center">Already have an account? <Link to={'/login?next=' + encodeURIComponent(next)}>Sign in</Link></p>

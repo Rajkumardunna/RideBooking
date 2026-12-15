@@ -1,4 +1,4 @@
-// Browser smoke test of the three RideBokking web portals against a running TESTING (or DEV) backend.
+// Browser smoke test of the three RideBooking web portals against a running TESTING (or DEV) backend.
 //
 //   cd tests/e2e && npm install
 //   RB_ADMIN_URL=http://localhost:5173 RB_OPERATOR_URL=http://localhost:5174 RB_CUSTOMER_URL=http://localhost:5175 \

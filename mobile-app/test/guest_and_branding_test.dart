@@ -25,15 +25,15 @@ void main() {
     }
   });
 
-  test('launcher name is exactly RideBokking; application id unchanged', () {
+  test('launcher name is exactly RideBooking; application id unchanged', () {
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-    expect(manifest, contains('android:label="RideBokking"'));
+    expect(manifest, contains('android:label="RideBooking"'));
     final gradle = File('android/app/build.gradle.kts').existsSync()
         ? File('android/app/build.gradle.kts').readAsStringSync()
         : File('android/app/build.gradle').readAsStringSync();
     expect(gradle, contains('com.ridebokking.test'));
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
-    expect(plist, contains('<string>RideBokking</string>'));
+    expect(plist, contains('<string>RideBooking</string>'));
   });
 
   testWidgets('login offers password, OTP, forgot password, create account and Continue as Guest, with no env labels',

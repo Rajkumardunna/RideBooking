@@ -14,8 +14,8 @@
     <groupId>com.ridebokking</groupId>
     <artifactId>ridebokking-backend</artifactId>
     <version>0.1.0-TESTING</version>
-    <name>RideBokking Backend</name>
-    <description>RideBokking platform API: BookTheBus, FriendlyRide, LocalRide, Admin and Operator.</description>
+    <name>RideBooking Backend</name>
+    <description>RideBooking platform API: BookTheBus, FriendlyRide, LocalRide, Admin and Operator.</description>
 
     <properties>
         <java.version>21</java.version>

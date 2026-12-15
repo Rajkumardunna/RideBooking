@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// RideBokking design system.
+/// RideBooking design system.
 /// Deep "ink" navy base, warm paper surfaces, and one Admin-approved accent colour.
 enum Accent { teal, indigo, coral, amber, emerald }
 

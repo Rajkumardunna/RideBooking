@@ -1,4 +1,4 @@
-/// Daily journey quote shown under the RideBokking name on the splash and welcome screens.
+/// Daily journey quote shown under the RideBooking name on the splash and welcome screens.
 ///
 /// - Bundled in the app (works offline, no external service).
 /// - One quote per calendar day, the same all day, a different one the next day.

@@ -1,6 +1,6 @@
-# Customer App Guide (RideBokking app)
+# Customer App Guide (RideBooking app)
 
-This guide is for people testing the customer side of the **RideBokking** Android app (package `com.ridebokking.test`).
+This guide is for people testing the customer side of the **RideBooking** Android app (package `com.ridebokking.test`).
 It is a **testing** app. It talks to the testing server only. Payments are simulated. No real money moves.
 
 ## 1. Install and connect

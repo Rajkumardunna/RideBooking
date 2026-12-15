@@ -239,7 +239,7 @@ class _WelcomeHeader extends StatelessWidget {
           const BrandMark(size: 44),
           const SizedBox(width: 12),
           const Expanded(
-            child: Text('RideBokking',
+            child: Text('RideBooking',
                 style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
           ),
           if (closable)

@@ -60,7 +60,7 @@ public class SmtpEmailSender implements ChannelSender {
             MimeMessage m = new MimeMessage(session);
             m.setFrom(new InternetAddress(from));
             m.setRecipient(Message.RecipientType.TO, new InternetAddress(to.getEmail()));
-            m.setSubject(title == null ? "RideBokking" : title, "UTF-8");
+            m.setSubject(title == null ? "RideBooking" : title, "UTF-8");
             m.setText(body == null ? "" : body, "UTF-8");
             try (Transport t = session.getTransport("smtp")) {
                 t.connect(host, port, user.isBlank() ? null : user, user.isBlank() ? null : password);

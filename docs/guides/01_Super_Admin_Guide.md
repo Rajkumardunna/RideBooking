@@ -6,7 +6,7 @@ guide: 01
 
 # 1. Purpose and who uses it
 
-The Super Admin runs the whole RideBokking platform: cities and services, bus operators, drivers, fares, payments,
+The Super Admin runs the whole RideBooking platform: cities and services, bus operators, drivers, fares, payments,
 refunds, settlements, languages, notifications, staff accounts, system settings and app releases. A Super Admin can see every city and
 every record. Every change asks for a reason and is written to the audit log with the person's name, the time, the old value and the new value.
 

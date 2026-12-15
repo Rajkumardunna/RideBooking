@@ -1,6 +1,6 @@
 /**
  * Razorpay Standard Checkout for the web. The server creates the order; this opens Razorpay's own payment
- * window (card/UPI details never touch RideBokking), then the server checks the signature and asks Razorpay
+ * window (card/UPI details never touch RideBooking), then the server checks the signature and asks Razorpay
  * whether the money was captured. In DEV the server accepts only Razorpay TEST keys: no real money moves.
  */
 const SCRIPT = 'https://checkout.razorpay.com/v1/checkout.js';
@@ -45,7 +45,7 @@ export async function openRazorpayCheckout(o: CheckoutOptions): Promise<Razorpay
       order_id: o.orderId,
       amount: o.amountPaise,
       currency: 'INR',
-      name: 'RideBokking',
+      name: 'RideBooking',
       description: o.description,
       prefill: o.prefill ?? {},
       theme: { color: '#0f766e' },

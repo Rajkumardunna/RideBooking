@@ -6,7 +6,7 @@ guide: 10
 
 # 1. Purpose and who uses it
 
-This guide explains every money movement in RideBokking: customer payments, refunds, driver earnings and settlements, operator settlements,
+This guide explains every money movement in RideBooking: customer payments, refunds, driver earnings and settlements, operator settlements,
 subscriptions and bonuses. **No real money moves in this project.** Testing uses the built-in `SANDBOX_SIMULATOR`, which refuses to start outside the testing
 environment. Real gateways, payouts and the wallet are BLOCKED until accounts are opened and approved.
 
@@ -121,7 +121,7 @@ Rides ─> driver_ledger ─> settlements (job at 10:00)          Bus ─> opera
 
 * Customers see only their own payments; the payment reference alone does not give access to someone else's payment.
 * Refund, refund completion, ledger adjustments, subscription grants, bonus approvals and settlement changes are Super Admin only and audited.
-* No card, UPI or bank details are stored or typed anywhere in RideBokking.
+* No card, UPI or bank details are stored or typed anywhere in RideBooking.
 * The sandbox cannot run in the production profile (the server refuses to start).
 
 # 10. Common errors and troubleshooting

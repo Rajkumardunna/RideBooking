@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>RideBokking</string>
+	<string>RideBooking</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -48,11 +48,11 @@
 		</dict>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>RideBokking uses your location to find pickup points, show nearby drivers and send SOS alerts.</string>
+	<string>RideBooking uses your location to find pickup points, show nearby drivers and send SOS alerts.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>RideBokking uses the camera to photograph driver and vehicle documents.</string>
+	<string>RideBooking uses the camera to photograph driver and vehicle documents.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>RideBokking lets you choose document photos from your gallery.</string>
+	<string>RideBooking lets you choose document photos from your gallery.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

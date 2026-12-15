@@ -86,7 +86,7 @@ export function SettlementsPage() {
   const { data, error, loading, reload } = useAsync(() => api.get<OperatorSettlement[]>('/api/operator/settlements'), []);
   return (
     <>
-      <PageHeader title="Settlements" subtitle="RideBokking prepares a settlement for each finished period. The bank transfer is done outside the app; the status shows when it is paid." />
+      <PageHeader title="Settlements" subtitle="RideBooking prepares a settlement for each finished period. The bank transfer is done outside the app; the status shows when it is paid." />
       <div className="card">
         <DataTable<OperatorSettlement> rows={data} loading={loading} error={error} onRetry={reload} caption="Settlements" rowKey={(s) => s.id} emptyText="No settlements yet"
           columns={settlementColumns()} />
@@ -97,7 +97,7 @@ export function SettlementsPage() {
 
 interface StaffView { id: number; userId: number; name: string; phone: string; staffRole: string; active: boolean }
 const staffFields: FormField[] = [
-  { name: 'phone', label: 'Mobile number (must have a RideBokking account)', required: true, pattern: /^[6-9][0-9]{9}$/, patternMessage: 'Enter a 10-digit mobile number' },
+  { name: 'phone', label: 'Mobile number (must have a RideBooking account)', required: true, pattern: /^[6-9][0-9]{9}$/, patternMessage: 'Enter a 10-digit mobile number' },
   { name: 'staffRole', label: 'Staff role', type: 'select', required: true, options: [
     { value: 'MANAGER', label: 'Manager – everything except owner settings' },
     { value: 'BOOKING_STAFF', label: 'Booking staff – bookings and trips' },

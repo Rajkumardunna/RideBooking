@@ -1,6 +1,6 @@
 # BookTheBus – Bus Ticket Booking (Backend)
 
-Simple English guide to the bus module of RideBokking.
+Simple English guide to the bus module of RideBooking.
 Status words: **COMPLETED** (built and proved by an automated test), **IMPLEMENTED** (built, compiles, not yet covered by an automated test), **PENDING** (not built yet), **BLOCKED** (cannot be finished without something from outside).
 
 Last updated: 11 Dec 2026.

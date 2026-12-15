@@ -7,7 +7,7 @@ guide: 08
 # 1. Purpose and who uses it
 
 FriendlyRide is intercity carpooling. A verified driver who is travelling from one city to another offers the empty seats of their car;
-passengers share the fuel cost. It is **free at launch**: RideBokking takes no fee (`friendlyride.platform_fee` = 0) and passengers pay the driver directly.
+passengers share the fuel cost. It is **free at launch**: RideBooking takes no fee (`friendlyride.platform_fee` = 0) and passengers pay the driver directly.
 The seat price is capped so that it stays cost sharing, not a taxi business.
 
 | Who | Where | Role |
@@ -80,7 +80,7 @@ exactly 3 accepted and 5 refused.
 * Admin: Bookings & Rides → FriendlyRide → **Open** → **Cancel trip** with a reason (audited). City Admins only for trips from or to their cities.
 * After completion: passenger rates the driver; driver rates a passenger (`POST /api/rides/ratings`, rideType FRIENDLY).
 * **Share trip** link for the driver or an accepted passenger.
-* Payment: the passenger pays the agreed amount to the driver directly (cash or their own UPI). No payment passes through RideBokking.
+* Payment: the passenger pays the agreed amount to the driver directly (cash or their own UPI). No payment passes through RideBooking.
 
 # 7. Data flow
 

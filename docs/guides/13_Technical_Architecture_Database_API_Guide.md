@@ -6,7 +6,7 @@ guide: 13
 
 # 1. Purpose and who uses it
 
-For developers and technical administrators. It describes how RideBokking is built, how data moves and every API endpoint with the roles allowed.
+For developers and technical administrators. It describes how RideBooking is built, how data moves and every API endpoint with the roles allowed.
 More detail: `docs/04_Technical_Architecture.md`, `docs/05_Database_Documentation.md`, `docs/06_API_Documentation.md` (generated from code by
 `scripts/docs-pdf/api-doc.js`), `docs/12_Security_Documentation.md`.
 

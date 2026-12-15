@@ -15,7 +15,7 @@ String todaysQuote(BuildContext context) {
   return quoteFor(DateTime.now(), s.locale.languageCode, includeFaith: s.prefs.faithQuotes);
 }
 
-/// Daily welcome: the RideBokking name with today's journey quote, at most once per day
+/// Daily welcome: the RideBooking name with today's journey quote, at most once per day
 /// (Admin can turn it off). Continues by itself after a few seconds, or with one tap.
 class IntroScreen extends StatefulWidget {
   const IntroScreen({super.key, required this.onDone});

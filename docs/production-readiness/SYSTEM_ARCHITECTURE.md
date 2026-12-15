@@ -1,4 +1,4 @@
-# RideBokking – System Architecture and Repository Audit
+# RideBooking – System Architecture and Repository Audit
 
 Checked: 13-Dec-2026 (India time), repository `main` at commit `75e3135`. Every statement below was checked in the code unless it is marked **Assumption** or **To verify**.
 Nothing was deployed, purchased or changed in the application for this document.
@@ -7,7 +7,7 @@ Nothing was deployed, purchased or changed in the application for this document.
 
 ## 1. Summary
 
-RideBokking is a **modular monolith**: one Spring Boot backend, one PostgreSQL database, three React web apps and one Flutter Android app.
+RideBooking is a **modular monolith**: one Spring Boot backend, one PostgreSQL database, three React web apps and one Flutter Android app.
 It works end to end in the **testing** environment (89 backend tests on PostgreSQL, 92 web tests, 94 end-to-end checks, 42 Flutter tests in CI).
 It is **not yet production-ready**: the production profile exists, but real providers (SMS, payments, email, push), production CORS origins,
 proxy-aware client IPs, a production Android identity and any hosting are missing. Section 12 lists every gap.
@@ -97,13 +97,13 @@ Package `com.ridebokking`: `auth`, `user`, `admin`, `bus` (`web`, `service`), `d
 * Only implementation: `LogSenders` (SMS, email, push → server log, provider `LOG_TEST`). Production defaults `RB_SMS_PROVIDER/RB_EMAIL_PROVIDER/RB_PUSH_PROVIDER = NONE`:
   messages are recorded as FAILED.
 * **Blocker:** with no SMS adapter, **OTP cannot be delivered in production**, so nobody can register or reset a password.
-* OTP text (must match the DLT template exactly): `Your RideBokking OTP is {code}. Valid for {minutes} minutes. Do not share it.` (`AuthService.java` line 95).
+* OTP text (must match the DLT template exactly): `Your RideBooking OTP is {code}. Valid for {minutes} minutes. Do not share it.` (`AuthService.java` line 95).
 
 ## 8. Maps and routing
 
 * Map tiles: `https://tile.openstreetmap.org/{z}/{x}/{y}.png` (app `local_ride_screen.dart`, website). The OSM tile policy does not allow heavy production app use;
   production needs a tile provider.
-* Address search: `geo/PlaceService` = RideBokking stops + OpenStreetMap Nominatim (testing profile only, 1 request/s, User-Agent "RideBokking-Testing/0.1").
+* Address search: `geo/PlaceService` = RideBooking stops + OpenStreetMap Nominatim (testing profile only, 1 request/s, User-Agent "RideBooking-Testing/0.1").
   Production default `RB_GEOCODER=none` (own stops only).
 * Routing: none. Distance = straight line × `maps.road_factor` (1.3), time from `maps.avg_city_speed_kmph` (22).
 
@@ -124,7 +124,7 @@ Package `com.ridebokking`: `auth`, `user`, `admin`, `bus` (`web`, `service`), `d
 ## 11. CI, environment variables and scripts
 
 * `testing-build.yml` (push to `main`, manual): backend tests on PostgreSQL 14 service; `npm ci`, tests, build of 3 web apps; Flutter analyze + tests;
-  signed testing APK + SHA-256 + signer → artifact `RideBokking-Test-APK`. No deployment job, no dependency scanning, no AAB.
+  signed testing APK + SHA-256 + signer → artifact `RideBooking-Test-APK`. No deployment job, no dependency scanning, no AAB.
 * Backend environment variables (from `application.yml`): `RB_ENV`, `RB_PORT`, `RB_DB_URL`, `RB_DB_USER`, `RB_DB_PASSWORD`, `RB_DB_EMBEDDED`, `RB_JWT_SECRET`,
   `RB_PAYMENT_PROVIDER`, `RB_SMS_PROVIDER`, `RB_EMAIL_PROVIDER`, `RB_PUSH_PROVIDER`, `RB_GEOCODER`, `RB_GEOCODER_URL`, `RB_UPLOAD_DIR`, `RB_PG_TEMPLATE`,
   `SPRING_PROFILES_ACTIVE`. Dev PC: `RB_TEST_DB_PASSWORD` (Windows user variable).

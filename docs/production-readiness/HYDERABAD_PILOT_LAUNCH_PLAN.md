@@ -1,4 +1,4 @@
-# RideBokking – Hyderabad Pilot Launch Plan (2027)
+# RideBooking – Hyderabad Pilot Launch Plan (2027)
 
 Prepared: 13-Dec-2026. Dates are **targets** that depend on the approvals in §8 and on business registrations outside the software.
 

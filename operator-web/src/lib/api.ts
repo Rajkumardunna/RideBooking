@@ -114,7 +114,7 @@ export class ApiClient {
     return t;
   }
 
-  /** Creates a 6-digit code. `sent` is true only for a real SMS; `testOtp` only on a local testing server. */
+  /** Creates a 6-digit code. `sent` is true only for a real SMS; `testOtp` only in TEST mode on a testing/DEV server (when Super Admin allows codes on screen). */
   sendOtp(phone: string, purpose: 'LOGIN' | 'RESET_PASSWORD') {
     return this.request<OtpSendResult>('POST', '/api/auth/otp/send', { phone, purpose }, { auth: false });
   }
@@ -168,7 +168,7 @@ export class ApiClient {
     try {
       res = await doFetch();
     } catch {
-      throw new ApiError(0, 'NETWORK', 'Cannot reach the RideBokking server. Check your internet connection and try again in a minute (the server can take up to a minute to wake up).');
+      throw new ApiError(0, 'NETWORK', 'Cannot reach the RideBooking server. Check your internet connection and try again in a minute (the server can take up to a minute to wake up).');
     }
     if (res.status === 401 && auth && opts.retry !== false && this.refreshToken) {
       const ok = await this.refresh();

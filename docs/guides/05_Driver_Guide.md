@@ -6,7 +6,7 @@ guide: 05
 
 # 1. Purpose and who uses it
 
-Drivers use the RideBokking Android app in **Driver mode** to give LocalRide rides (bike, auto, cab inside a city) and to offer FriendlyRide carpool
+Drivers use the RideBooking Android app in **Driver mode** to give LocalRide rides (bike, auto, cab inside a city) and to offer FriendlyRide carpool
 seats between cities. Every driver is a normal customer account first; the `DRIVER` role is given only after an admin has checked the documents.
 
 | Item | Value |
@@ -27,7 +27,7 @@ keyboard and accept typing, pasting and Android's SMS code suggestion.
 # 3. Registering as a driver
 
 1. Create an account (mobile OTP → name → password with a letter and a number) and sign in.
-2. Profile → **Drive with RideBokking** → choose your **city**.
+2. Profile → **Drive with RideBooking** → choose your **city**.
 3. **Add vehicle**: type (BIKE, AUTO, CAB, CAR), registration number (cleaned automatically, for example `ts 09 ua 4321` → `TS09UA4321`), model, colour, seats.
 4. Upload documents. Each needs a clear photo or PDF (JPG, PNG or PDF, checked by the file's content), a document number and an expiry date
    (not needed for identity proof):
@@ -99,7 +99,7 @@ without you.
 * Ledger entry types: RIDE_EARNING (+fare), CASH_COLLECTED (−fare, cash is already with you), COMMISSION (only if `localride.commission_percent` > 0;
   default 0), CANCELLATION_COMPENSATION (+, when a customer cancels late), DRIVER_CANCEL_PENALTY (−), SUBSCRIPTION, BONUS, ADJUSTMENT (Super Admin, with reason).
 * **Settlement cycle**: Daily, Weekly (Monday) or Monthly (day 1); created at 10:00 India time when your balance is positive. A Super Admin marks it PROCESSING,
-  then COMPLETED with the bank reference, or FAILED (the amount goes to the next run). Bank transfers are made by RideBokking staff outside the app.
+  then COMPLETED with the bank reference, or FAILED (the amount goes to the next run). Bank transfers are made by RideBooking staff outside the app.
 
   ![Settlement cycle](images/app-driver-settlement-cycle.jpg)
 
@@ -117,7 +117,7 @@ without you.
 3. The trip appears in search at once. Requests arrive with the passenger's offered price: **Accept**, **Reject** or **Counter** (up to 6 rounds; each offer
    expires after 30 minutes or at departure).
 4. Accepting takes the seats inside a database lock, so a trip can never be overbooked; at 0 seats it becomes FULL.
-5. **Start** (open requests expire), **Complete**, or **Cancel** with a reason (accepted passengers are told). Passengers pay you directly; RideBokking takes nothing.
+5. **Start** (open requests expire), **Complete**, or **Cancel** with a reason (accepted passengers are told). Passengers pay you directly; RideBooking takes nothing.
 
 Only approved drivers with an approved CAR or CAB that is not FriendlyRide-restricted can publish (`VEHICLE_NOT_FOR_FRIENDLYRIDE`, `DRIVER_RESTRICTED`).
 

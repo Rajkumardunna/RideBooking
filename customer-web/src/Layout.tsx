@@ -25,7 +25,7 @@ export function Layout() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="site-head">
         <div className="container head-row">
-          <Link to="/" className="logo" aria-label="RideBokking home"><BrandMark size={34} /><span>RideBokking</span></Link>
+          <Link to="/" className="logo" aria-label="RideBooking home"><BrandMark size={34} /><span>RideBooking</span></Link>
           <nav className="main-nav" aria-label="Services">
             {MAIN.map((m) => (
               <NavLink key={m.to} to={m.to} className={() => 'nav-pill' + (loc.pathname.startsWith(m.match) ? ' active' : '')}>
@@ -70,7 +70,7 @@ export function Layout() {
       <footer className="site-foot">
         <div className="container foot-row">
           <div>
-            <div className="logo"><BrandMark size={26} /><span>RideBokking</span></div>
+            <div className="logo"><BrandMark size={26} /><span>RideBooking</span></div>
             <p className="muted small">Bus tickets, shared car rides and local Bike · Auto · Cab rides — one account on web and mobile.</p>
           </div>
           <div className="foot-links">

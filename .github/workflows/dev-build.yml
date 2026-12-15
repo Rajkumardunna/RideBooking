@@ -1,7 +1,7 @@
-# RideBokking DEV build workflow. Manual runs only: Actions -> dev-build -> Run workflow.
+# RideBooking DEV build workflow. Manual runs only: Actions -> dev-build -> Run workflow.
 # Each run builds only the selected target; "all" runs every target including the DEV APK.
 # android-dev-apk: Flutter checks, then the DEV APK is built, verified (package, version, signature) and uploaded
-# with SHA256.txt as the artifact RideBokking-DEV-APK. The run fails if the APK is missing or wrong.
+# with SHA256.txt as the artifact RideBooking-DEV-APK. The run fails if the APK is missing or wrong.
 name: dev-build
 
 on:
@@ -169,7 +169,7 @@ jobs:
           echo "$badging" | grep -q "versionCode='$code'" || { echo "::error::Wrong versionCode (expected $code)"; exit 1; }
           echo "$badging" | grep -q "versionName='$v'" || { echo "::error::Wrong versionName (expected $v)"; exit 1; }
           "$bt/apksigner" verify "$f" || { echo "::error::APK signature is not valid"; exit 1; }
-          n="RideBokking-DEV-$v.apk"
+          n="RideBooking-DEV-$v.apk"
           mkdir -p out && cp "$f" "out/$n"
           {
             echo "File: $n"
@@ -191,7 +191,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk' }}
         with:
-          name: RideBokking-DEV-APK
+          name: RideBooking-DEV-APK
           path: out/
           if-no-files-found: error
           retention-days: 30

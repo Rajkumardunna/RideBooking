@@ -111,7 +111,7 @@ void main() {
 
     test('language override, then all-language override, then the built-in translation', () {
       final b = BrandingConfig.fromJson({
-        'appName': 'RideBokking',
+        'appName': 'RideBooking',
         'services': [{'code': 'BUS', 'name': 'BookTheBus'}, {'code': 'FRIENDLY', 'name': 'FriendlyRide'}, {'code': 'LOCAL', 'name': 'LocalRide'}],
         'text': {'tagline': {'*': 'All', 'te': 'Telugu'}, 'unknownField': {'*': 'x'}},
         'showDevotional': false,
@@ -138,7 +138,7 @@ void main() {
       final s = await makeState(prefs: {'language': 'en'});
       await tester.pumpWidget(wrap(s, _splash()));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(_text(tester, 'splash_brand_name'), 'RideBokking');
+      expect(_text(tester, 'splash_brand_name'), 'RideBooking');
       expect(_text(tester, 'splash_services'), 'BookTheBus · FriendlyRide · LocalRide');
       expect(_text(tester, 'splash_tagline'), 'Every journey has a purpose.');
       expect(_text(tester, 'splash_devotional'), "May God's blessings travel with you.");
@@ -180,7 +180,7 @@ void main() {
       final s = await makeState(prefs: {'language': 'en'}, client: fakeServer((r) async {
         if (r.url.path == '/api/public/app-config') {
           return http.Response(jsonEncode({
-            'branding': {'appName': 'RideBokking', 'text': {'journeyTagline': {'*': 'SAFE ROADS. HAPPY HOMES.'}}, 'showDevotional': true},
+            'branding': {'appName': 'RideBooking', 'text': {'journeyTagline': {'*': 'SAFE ROADS. HAPPY HOMES.'}}, 'showDevotional': true},
             'splash': {'enabled': false},
           }), 200, headers: {'content-type': 'application/json; charset=utf-8'});
         }

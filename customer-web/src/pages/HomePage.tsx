@@ -63,7 +63,7 @@ export function HomePage() {
           <div className="alert alert-info">You also have access to the <b>{portal}</b>. That is a separate website for staff; this site is for booking trips.</div>
         )}
         {user?.roles.includes('DRIVER') && (
-          <div className="alert alert-info">Driver tools (going online, ride requests, earnings) are in the RideBokking mobile app.</div>
+          <div className="alert alert-info">Driver tools (going online, ride requests, earnings) are in the RideBooking mobile app.</div>
         )}
 
         <section className="services" aria-label="Services">

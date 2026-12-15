@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class BrandingConfig {
 
-    public static final String APP_NAME = "RideBokking";
+    public static final String APP_NAME = "RideBooking";
     /** Service display names (one place; used by app-config). */
     public static final Map<String, String> SERVICES = Map.of("BUS", "BookTheBus", "FRIENDLY", "FriendlyRide", "LOCAL", "LocalRide");
     static final List<String> SERVICE_ORDER = List.of("BUS", "FRIENDLY", "LOCAL");

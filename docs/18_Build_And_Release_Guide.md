@@ -7,7 +7,7 @@ Simple English. Last updated: 11-Dec-2026.
 | | Testing APK (now) | Live APK (later) |
 |---|---|---|
 | Package ID | `com.ridebokking.test` | `com.ridebokking.app` (check availability on Play Store first) |
-| App name (launcher) | RideBokking | RideBokking |
+| App name (launcher) | RideBooking | RideBooking |
 | Backend | Built-in DEV HTTPS address (local builds: user enters address) | Production server (fixed HTTPS address) |
 | Payments | Sandbox simulator | Real gateway |
 | HTTP | Plain HTTP allowed (local PC) | HTTPS only |
@@ -56,7 +56,7 @@ iOS: cannot be built on Windows. Needs a Mac with Xcode and an Apple Developer a
 **Android Testing APK (cloud).** The workflow `.github/workflows/testing-build.yml` runs on GitHub's Linux machines.
 It runs the backend tests on PostgreSQL 14, the admin/operator dashboard tests and builds, Flutter analyze and tests,
 and builds the Testing APK (`com.ridebokking.test`, debug-signed, sandbox payments only). Push to a **private** repository's
-`main` branch (or start it by hand under Actions). Download the `RideBokking-Test-APK` artifact (APK + `SHA256.txt`)
+`main` branch (or start it by hand under Actions). Download the `RideBooking-Test-APK` artifact (APK + `SHA256.txt`)
 into `builds\testing\`. No secrets are needed or stored in the repository.
 
 **Backend tests on the installed PostgreSQL 18.** One-time setup in pgAdmin: login role `rb_test`, database `ridebokking_it`

@@ -29,6 +29,7 @@ public class OtpPolicy {
     public static final String KEY_MAX_ATTEMPTS = "otp.max_attempts";
     public static final String KEY_RESEND_COOLDOWN = "otp.resend_cooldown_seconds";
     public static final String KEY_MAX_SENDS_PER_HOUR = "otp.max_sends_per_hour";
+    public static final String KEY_SHOW_CODE_ON_SCREEN = "otp.show_code_on_screen";
 
     /** Effective values for one request. */
     public record Effective(Mode mode, TestStrategy testStrategy, int length, int validMinutes, int maxAttempts,
@@ -59,6 +60,14 @@ public class OtpPolicy {
             log.warn("RB_DEV_ACCESS_KEY is set in {}: it is ignored there. Remove it.", props.environmentLabel());
         }
         log.info("OTP mode {} (environment {})", envMode, props.environmentLabel());
+    }
+
+    /**
+     * Whether a TEST-mode code may be returned to the sign-in screen. Always false in production; on testing and
+     * DEV servers it follows the Super Admin setting otp.show_code_on_screen (default on).
+     */
+    public boolean showCodeOnScreen() {
+        return props.isNonProduction() && settings.getBool(KEY_SHOW_CODE_ON_SCREEN, true);
     }
 
     /** Modes the environment permits. Production: SMS and DISABLED only. */

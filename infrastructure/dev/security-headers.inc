@@ -1,4 +1,4 @@
-# Security headers for the RideBokking static web apps (admin, operator, customer).
+# Security headers for the RideBooking static web apps (admin, operator, customer).
 # Included in every location: nginx drops server-level add_header lines in a location that has its own add_header.
 # ${RB_API_ORIGIN} is filled in when the container starts (nginx image template step) from the build's VITE_API_BASE.
 add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://checkout.razorpay.com; connect-src 'self' ${RB_API_ORIGIN} https://*.razorpay.com; img-src 'self' data: blob: ${RB_API_ORIGIN} https://tile.openstreetmap.org https://*.razorpay.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://*.razorpay.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;

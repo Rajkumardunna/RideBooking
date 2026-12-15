@@ -176,7 +176,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 2600));
     expect(find.byType(IntroScreen), findsOneWidget);
-    expect(find.text('RideBokking'), findsWidgets);
+    expect(find.text('RideBooking'), findsWidgets);
     final quote = tester.widget<Text>(find.byKey(const Key('daily_quote'))).data;
     expect(quote, quoteFor(DateTime.now(), 'en'));
 

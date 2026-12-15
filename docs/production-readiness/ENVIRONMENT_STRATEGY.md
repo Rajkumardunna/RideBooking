@@ -1,4 +1,4 @@
-# RideBokking – Four-Environment Strategy (DEV, QA, UAT, PROD)
+# RideBooking – Four-Environment Strategy (DEV, QA, UAT, PROD)
 
 Checked: 13-Dec-2026. Domain names below use the placeholder `<domain>` because no domain is registered yet (decision D3 in
 HYDERABAD_PILOT_LAUNCH_PLAN.md). Nothing here has been provisioned.

@@ -102,7 +102,7 @@ Simple English. Newest entries at the bottom of each day.
 - Checked: two builds have the same certificate, and build 2 installed over build 1 on the emulator keeping sign-in, trips and settings.
 
 ### Final audit and improvement phase (12-Dec-2026, app 0.2.0 build 3, commit a5b06bb)
-- **Startup**: splash and a once-a-day welcome show RideBokking with a daily journey quote (28 bundled quotes in English, Telugu
+- **Startup**: splash and a once-a-day welcome show RideBooking with a daily journey quote (28 bundled quotes in English, Telugu
   and Hindi, one per day, no repeats until all are shown; two faith quotes can be turned off). Developer signature `@rajkumardunna`
   on About, Profile and portal sign-in pages (not on tickets or QR codes). The "EverlastingLove" intro text is replaced.
 - **Keyboard and input**: the OTP boxes reopen the number keyboard after Back (it stayed closed before), "Paste code", SMS code
@@ -127,7 +127,7 @@ Simple English. Newest entries at the bottom of each day.
 - **Guide**: `docs/21_Final_Platform_Guide.md`.
 
 ### Emulator fixes after the final audit (12-Dec-2026, app 0.2.1 build 4, commits 1567b24 and 7ec4e61)
-- Launcher icon (legacy, adaptive, monochrome) and Android start screen used Flutter's default logo; now the RideBokking mark on the brand background.
+- Launcher icon (legacy, adaptive, monochrome) and Android start screen used Flutter's default logo; now the RideBooking mark on the brand background.
 - OTP boxes: after Back, tapping showed a letter keyboard whose keys never reached the code; the hidden field now takes the tap itself and
   is re-attached when the keyboard is not on screen; the keyboard also opens by itself on arrival. New widget regression test.
 - LocalRide map keeps both pins clear of the address card. Telugu/Hindi Profile no longer has two rows both called "Help".

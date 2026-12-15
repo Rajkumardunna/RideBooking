@@ -1,4 +1,4 @@
-# RideBokking – Security and Operational Readiness Checklist
+# RideBooking – Security and Operational Readiness Checklist
 
 Checked: 13-Dec-2026 against commit `75e3135`. Status: **Ready** = built and tested; **Partial** = built, but something is missing for production;
 **Gap** = not built. Evidence points to code or test results.

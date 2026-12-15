@@ -1,4 +1,4 @@
-# RideBokking – AWS Deployment Plan and Production Architecture
+# RideBooking – AWS Deployment Plan and Production Architecture
 
 Checked: 13-Dec-2026. **Nothing has been provisioned or purchased.** Prices are in MONTHLY_COST_ESTIMATE.md with sources; figures marked
 **to verify** must be confirmed on the official AWS pricing pages (in the AWS India console, in INR) before approval.
@@ -40,7 +40,7 @@ Better long-term scaling (Auto Scaling, Multi-AZ RDS, ALB), more parts to manage
 
 ### Option D – Google Cloud Run + Cloud SQL (comparison only)
 
-Fits stateless containers. RideBokking is **not stateless**: LocalRide matching runs every 5 s, seat holds and payments expire on timers; scale-to-zero would stop
+Fits stateless containers. RideBooking is **not stateless**: LocalRide matching runs every 5 s, seat holds and payments expire on timers; scale-to-zero would stop
 those jobs and cold starts of Spring Boot add seconds. It would need `min-instances=1` with always-on CPU (billed 24×7), and Cloud SQL on top.
 Documents would need Cloud Storage (code change). See cost comparison.
 

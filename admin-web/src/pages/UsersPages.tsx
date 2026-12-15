@@ -184,7 +184,7 @@ export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; o
       <div className="stack">
         {errors.form && <div className="alert alert-bad" role="alert">{errors.form}</div>}
         <div className="small muted">For a new City Admin, Support Admin or Super Admin. No password is created or shown: the person opens this admin portal,
-          chooses <b>Forgot password</b> and sets their own with an OTP sent to this mobile number. Someone who already has a RideBokking
+          chooses <b>Forgot password</b> and sets their own with an OTP sent to this mobile number. Someone who already has a RideBooking
           account gets the role with <b>Roles &amp; cities</b>.</div>
         <TextField label="Mobile number" value={phone} onChange={(v) => setPhone(v.replace(/[^0-9]/g, '').slice(0, 10))} inputMode="numeric" autoComplete="off" error={errors.phone} />
         <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="off" error={errors.fullName} />
