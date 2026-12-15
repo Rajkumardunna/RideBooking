@@ -100,12 +100,12 @@ describe('driver document requirements', () => {
   });
 });
 
-describe('admin portal entry pages', () => {
-  it('maps each portal path to exactly one role', async () => {
-    const { PORTALS, portalForPath } = await import('../Login');
-    expect(PORTALS.map((p) => p.path)).toEqual(['/super-admin', '/city-admin', '/support-admin']);
-    expect(portalForPath('/city-admin/')?.role).toBe('CITY_ADMIN');
-    expect(portalForPath('/support-admin')?.role).toBe('SUPPORT_ADMIN');
-    expect(portalForPath('/')).toBeUndefined();
+describe('admin role on sign-in', () => {
+  it('Super, City and Support Admin are admin roles; customers and operators are not', async () => {
+    const { adminRole } = await import('../Login');
+    expect(adminRole(['CUSTOMER', 'CITY_ADMIN'])).toBe('CITY_ADMIN');
+    expect(adminRole(['SUPPORT_ADMIN', 'SUPER_ADMIN'])).toBe('SUPER_ADMIN');
+    expect(adminRole(['CUSTOMER'])).toBeUndefined();
+    expect(adminRole(['CUSTOMER', 'OPERATOR'])).toBeUndefined();
   });
 });

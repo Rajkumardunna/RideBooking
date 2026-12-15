@@ -19,8 +19,8 @@ function clientWithRoles(roles: string[], fetchFn: typeof fetch = async () => ne
 }
 
 describe('role-based navigation and guard', () => {
-  it('has all 27 admin sections', () => {
-    expect(ALL_NAV_ITEMS.length).toBe(27);
+  it('has all 28 admin sections (27 + Admin User Management)', () => {
+    expect(ALL_NAV_ITEMS.length).toBe(28);
   });
   it('City Admin does not see money/platform admin pages', () => {
     const labels = visibleNav(['CUSTOMER', 'CITY_ADMIN']).flatMap((g) => g.items.map((i) => i.label));
@@ -32,7 +32,7 @@ describe('role-based navigation and guard', () => {
     expect(labels).not.toContain('Audit Logs');
   });
   it('Super Admin sees everything', () => {
-    expect(visibleNav(['SUPER_ADMIN']).flatMap((g) => g.items).length).toBe(27);
+    expect(visibleNav(['SUPER_ADMIN']).flatMap((g) => g.items).length).toBe(28);
   });
   it('RequireRole hides content from other roles', () => {
     render(<AuthProvider api={clientWithRoles(['SUPPORT_ADMIN'])}><RequireRole roles={['SUPER_ADMIN']}><p>secret</p></RequireRole></AuthProvider>);
@@ -98,11 +98,11 @@ describe('DataTable', () => {
 });
 
 describe('portal identity and icons', () => {
-  it('names the portal from the highest admin role', async () => {
-    const { portalName } = await import('../Shell');
-    expect(portalName(['CUSTOMER', 'SUPER_ADMIN'])).toBe('Super Admin Portal');
-    expect(portalName(['CITY_ADMIN'])).toBe('City Admin Portal');
-    expect(portalName(['SUPPORT_ADMIN'])).toBe('Support Portal');
+  it('one Admin Portal; the role line comes from the widest admin role', async () => {
+    const { roleLabel } = await import('../Shell');
+    expect(roleLabel(['CUSTOMER', 'SUPER_ADMIN', 'CITY_ADMIN'])).toBe('Super Admin');
+    expect(roleLabel(['CITY_ADMIN'])).toBe('City Admin');
+    expect(roleLabel(['SUPPORT_ADMIN'])).toBe('Support Admin');
   });
   it('every menu item has a drawn icon', async () => {
     const { ICON_NAMES } = await import('../ui/Icon');

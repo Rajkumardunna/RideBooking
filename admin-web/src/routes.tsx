@@ -9,6 +9,7 @@ import { PaymentsPage } from './pages/PaymentPages';
 import { BookingsPage, PricingPage } from './pages/RidePages';
 import { ChatbotPage, LanguagesPage, SosPage, SupportPage } from './pages/SupportPages';
 import { AuditPage, SettingsPage } from './pages/SystemPages';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 import { AuthPolicyPage, DevCodesPage } from './pages/AuthPages';
 import { CustomersPage, RolesPage } from './pages/UsersPages';
 
@@ -16,6 +17,7 @@ import { CustomersPage, RolesPage } from './pages/UsersPages';
 export const ROUTES: Record<string, React.ComponentType> = {
   '/': DashboardPage,
   '/reports': ReportsPage,
+  '/admin-users': AdminUsersPage,
   '/customers': () => <CustomersPage />,
   '/drivers': DriversPage,
   '/vehicles': VehiclesPage,

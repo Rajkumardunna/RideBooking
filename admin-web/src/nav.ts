@@ -3,8 +3,11 @@ export const SUPER = 'SUPER_ADMIN';
 export const CITY = 'CITY_ADMIN';
 export const SUPPORT = 'SUPPORT_ADMIN';
 export const ALL_ADMINS = [SUPER, CITY, SUPPORT];
-/** Role entry pages (see PORTALS in Login.tsx). The build writes an entry page for each, for static hosts. */
-export const PORTAL_PATHS = ['/super-admin', '/city-admin', '/support-admin'];
+/**
+ * Old per-role addresses from before the one Main Admin Portal. They only send people to the common sign-in at /
+ * (old bookmarks keep working). The build writes an entry page for each, for static hosts.
+ */
+export const LEGACY_PORTAL_PATHS = ['/super-admin', '/city-admin', '/support-admin'];
 
 export interface NavItem { path: string; label: string; icon: string; roles: string[] }
 export interface NavGroup { title: string; items: NavItem[] }
@@ -15,6 +18,7 @@ export const NAV: NavGroup[] = [
     { path: '/reports', label: 'Reports', icon: 'chart', roles: [SUPER, CITY] },
   ] },
   { title: 'People', items: [
+    { path: '/admin-users', label: 'Admin Users', icon: 'key', roles: [SUPER] },
     { path: '/customers', label: 'Customers', icon: 'users', roles: ALL_ADMINS },
     { path: '/drivers', label: 'Drivers', icon: 'driver', roles: ALL_ADMINS },
     { path: '/vehicles', label: 'Vehicles', icon: 'car', roles: ALL_ADMINS },

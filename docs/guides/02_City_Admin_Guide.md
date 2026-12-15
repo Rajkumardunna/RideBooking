@@ -12,8 +12,8 @@ city services, rides and bookings, settlements, subscriptions, bonuses, reports 
 
 | Item | Value |
 |---|---|
-| Login URL on the PC | `http://localhost:5173/city-admin` |
-| From a phone on the same Wi-Fi | `http://<PC Wi-Fi address>:5173/city-admin` |
+| Login URL on the PC | `http://localhost:5173` (the one Main Admin Portal; old `/city-admin` links lead here) |
+| From a phone on the same Wi-Fi | `http://<PC Wi-Fi address>:5173` |
 | Required role | `CITY_ADMIN` with at least one assigned city |
 | Test account (testing database only) | `9000000002`, Hyderabad, password in `README.md`, testing OTP `123456` |
 | Who creates the account | A Super Admin (Roles & Permissions → Create staff account → City Admin → cities) |
@@ -21,7 +21,7 @@ city services, rides and bookings, settlements, subscriptions, bonuses, reports 
 # 2. Getting the account and signing in
 
 1. The Super Admin creates your account with your mobile number and your cities. You get a message (log only in testing).
-2. Open `http://localhost:5173/city-admin` → **Forgot password?** → enter your mobile number → **Send code** → type the code →
+2. Open `http://localhost:5173` → **Forgot password?** → enter your mobile number → **Send code** → type the code →
    choose a password (8 to 72 characters, at least one letter and one number) → **Save new password**.
 3. Sign in with the mobile number and the new password, or with **Sign in with OTP**.
 

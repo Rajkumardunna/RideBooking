@@ -1,7 +1,7 @@
 /// <reference types="vitest" />
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { ALL_NAV_ITEMS, PORTAL_PATHS } from './src/nav';
+import { ALL_NAV_ITEMS, LEGACY_PORTAL_PATHS } from './src/nav';
 
 
 /**
@@ -29,7 +29,7 @@ export function spaEntryPages(routes: string[]): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), spaEntryPages([...PORTAL_PATHS, ...ALL_NAV_ITEMS.map((i) => i.path)])],
+  plugins: [react(), spaEntryPages([...LEGACY_PORTAL_PATHS, ...ALL_NAV_ITEMS.map((i) => i.path)])],
   server: { port: 5173, strictPort: true },
   test: {
     environment: 'jsdom',

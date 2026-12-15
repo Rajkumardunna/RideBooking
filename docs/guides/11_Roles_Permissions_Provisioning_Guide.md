@@ -11,7 +11,7 @@ server enforces it. **The backend decides every permission**: hiding a menu is n
 
 | Item | Value |
 |---|---|
-| Where roles are managed | Admin portal `http://localhost:5173/super-admin` → **Roles & Permissions** |
+| Where roles are managed | Main Admin Portal `http://localhost:5173` → **Admin Users** (admin accounts) and **Roles & Permissions** (roles on any account) |
 | Required role | `SUPER_ADMIN` (only role that can create staff accounts or change roles) |
 | Backend | `/api/admin/users/**` (`AdminUserController`), Spring Security method rules (`@PreAuthorize`) |
 | Tables | `users`, `user_roles`, `admin_city_scopes`, `user_sessions`, `otp_codes`, `operator_staff`, `driver_profiles`, `audit_logs` |
@@ -23,9 +23,9 @@ server enforces it. **The backend decides every permission**: hiding a menu is n
 | Customer (`CUSTOMER`) | App, website | Search and book all three services, pay (sandbox), My trips, cancel with refund rules, support, SOS | Any portal or admin API |
 | Driver (`DRIVER`) | App, Driver mode | Documents, go online, LocalRide offers, FriendlyRide trips, earnings, subscription | Approve own documents, change fares |
 | Bus operator (`OPERATOR` + staff role) | Operator portal | Own layouts, buses, routes, trips, fares, bookings, boarding; staff roles OWNER, MANAGER, BOOKING_STAFF, BOARDING_STAFF | Other operators' data, platform settings |
-| Super Admin (`SUPER_ADMIN`) | `/super-admin` | Everything; every change needs a reason and is audited | Remove own Super Admin role, suspend own account |
-| City Admin (`CITY_ADMIN`) | `/city-admin` | Drivers, vehicles, rides, LocalRide fares, service areas, routes, bonuses, languages for **assigned cities only** | Other cities, system settings, refunds, roles |
-| Support Admin (`SUPPORT_ADMIN`) | `/support-admin` | Tickets, SOS, safety reports, look-ups, view payments, suspend accounts, audit log | Pricing, refunds, settlements, settings, approvals |
+| Super Admin (`SUPER_ADMIN`) | Main Admin Portal `/` | Everything; every change needs a reason and is audited | Remove own Super Admin role, suspend own account |
+| City Admin (`CITY_ADMIN`) | Main Admin Portal `/` | Drivers, vehicles, rides, LocalRide fares, service areas, routes, bonuses, languages for **assigned cities only** | Other cities, system settings, refunds, roles |
+| Support Admin (`SUPPORT_ADMIN`) | Main Admin Portal `/` | Tickets, SOS, safety reports, look-ups, view payments, suspend accounts, audit log | Pricing, refunds, settlements, settings, approvals |
 
 A person can have several roles (for example a customer who is also a driver). Every account keeps `CUSTOMER`.
 
@@ -36,20 +36,19 @@ A person can have several roles (for example a customer who is also a driver). E
 | Customer | Self sign-up on the website (`/register`) or app, with mobile OTP. Sign-up ignores any role sent with it | Active at once |
 | Driver | Signed-in customer: Profile → **Drive with RideBokking**, vehicle and documents | City or Super Admin approves documents, then the driver (adds `DRIVER`) |
 | Bus operator | Customer account, then operator portal → **Register my travels** | Super Admin approves the operator (adds `OPERATOR`, makes them OWNER). The owner adds staff by mobile number |
-| Super, City, Support Admin | **No public sign-up.** Super Admin → Roles & Permissions → **Create staff account** | The new person opens their portal → **Forgot password?** → code to their own phone → sets their password |
+| Super, City, Support Admin | **No public sign-up.** Super Admin → **Admin Users** → **Create admin account** | The new person opens the admin portal → **Forgot password?** → code to their own phone → sets their password |
 
-## Create staff account (step by step)
+## Create an admin account (step by step)
 
-![Roles & Permissions](images/super-roles.jpg)
+One Main Admin Portal: every admin role signs in at the same address and the role decides the dashboard and menu.
 
-1. Roles & Permissions → **Create staff account**.
-
-   ![Create staff account dialog](images/super-roles-create-staff.jpg)
+1. **Admin Users** (`/admin-users`, Super Admin only) → **Create admin account**.
 
 2. **Mobile number** (10 digits starting 6–9; must not have an account yet), **Full name**, optional **Email**, **Role** (Super, City or Support Admin),
    **Cities** (required for City Admin), **Reason**.
 3. **Create**. No password is created and nobody else ever knows one. The creation is audited (`STAFF_ACCOUNT_CREATED`).
-4. Tell the person their portal address. They set their own password with **Forgot password?**.
+4. Tell the person the admin portal address. They set their own password with **Forgot password?**.
+5. Later, on the same page: **Edit details**, **Roles & cities**, **Deactivate**, **Suspend**, **Activate** and **Reset access** (current password stops working; they set a new one with Forgot password). Each needs a reason and is audited (`STAFF_DETAILS_CHANGED`, `USER_ROLES_CHANGED`, `STAFF_DEACTIVATED`, `USER_SUSPENDED`, `USER_REACTIVATED`, `STAFF_ACCESS_RESET`).
 
 ## Edit roles of an existing account
 

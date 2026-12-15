@@ -55,8 +55,33 @@ Search by name or mobile, filter by status. **Suspend** logs the person out on a
 once. Their confirmed bookings are not cancelled. **Reactivate** lets them log in again.
 Accounts marked *test account* exist only in the testing database.
 
+### Admin User Management (`/admin-users`, Super Admin only)
+One Main Admin Portal for every admin role: Super Admin, City Admin and Support Admin all sign in at the same address
+(the admin site's `/`). The role decides the dashboard and the menu. The old addresses `/super-admin`, `/city-admin` and
+`/support-admin` only lead to that same sign-in page.
+
+This page lists admin accounts only (Super, City, Support Admin) with role, cities, status and created date. Filters:
+name or mobile, role, status. Actions (each needs a reason and is written to the audit log):
+
+| Action | What happens | Audit action |
+|---|---|---|
+| **Create admin account** | Mobile, full name, optional email, role (City Admin needs at least one city). No password is typed or shown: the person sets their own with **Forgot password?** (OTP to their own mobile) on the admin portal | `STAFF_ACCOUNT_CREATED` |
+| **Edit details** | Full name and email. The mobile number is the sign-in identity and is read-only | `STAFF_DETAILS_CHANGED` |
+| **Roles & cities** | Same role editor as Roles & Permissions (one role system); City Admin cities | `USER_ROLES_CHANGED` |
+| **Deactivate** | Account switched off (for example, the person left); signed out everywhere; cannot sign in | `STAFF_DEACTIVATED` |
+| **Suspend** | Blocked while something is checked; signed out everywhere; cannot sign in | `USER_SUSPENDED` |
+| **Activate** | Back to active; signs in with the existing password | `USER_REACTIVATED` |
+| **Reset access** | Current password stops working and every session ends; the person sets a new password with Forgot password (OTP). Nothing is shown to the Super Admin | `STAFF_ACCESS_RESET` |
+
+You cannot deactivate, suspend or reset your own account. Server rules (not only hidden menus): every endpoint above is
+`SUPER_ADMIN` only (`/api/admin/users/admins`, `/staff`, `/{id}/details`, `/{id}/roles`, `/{id}/deactivate`,
+`/{id}/reset-access`; suspend and activate of an admin account are refused for anyone but a Super Admin). Customer
+registration always creates a CUSTOMER account only. Tests: `AdminUserManagementIT`, `RoleLoginAndAccessIT`,
+`admin-web/src/test/adminusers.test.tsx`.
+
 ### Roles & Permissions (Super Admin)
-Click **Edit roles** to give or remove Super Admin, City Admin or Support Admin.
+Click **Edit roles** to give or remove Super Admin, City Admin or Support Admin on any existing account.
+New admin accounts are created in **Admin User Management**.
 A City Admin must have at least one city. Driver and Operator roles cannot be given here:
 they come from the driver approval and operator approval screens.
 

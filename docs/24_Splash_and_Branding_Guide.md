@@ -106,15 +106,16 @@ Keep exploring. After a successful sign-in the action the guest started continue
 starting over. The server still requires a signed-in user for every booking, payment and trip endpoint; guest mode
 changes only what the app shows. Test: "guest: protected action asks to sign in, then continues after a successful sign-in".
 
-## 8. Admin portal addresses (`/super-admin`, `/city-admin`, `/support-admin`)
+## 8. Admin portal address (one Main Admin Portal)
 
-- Each portal path, and every menu page, is built as its own entry page (`dist/super-admin/index.html` and
-  `dist/super-admin.html`, same app). So a direct link or a browser refresh works on any static host, even without a
-  rewrite rule. Role checks are unchanged: a City Admin who opens `/super-admin` still gets only City Admin pages.
+- Super Admin, City Admin and Support Admin all sign in at the admin site's `/`; the role decides the dashboard and menu.
+  The old addresses `/super-admin`, `/city-admin` and `/support-admin` still get an entry page and lead to that sign-in.
+- Every menu page is built as its own entry page (`dist/<page>/index.html` and `dist/<page>.html`, same app), so a
+  direct link or a browser refresh works on any static host, even without a rewrite rule. Role checks are unchanged.
 - Recommended on Render static sites as well: Redirects/Rewrites → Rewrite `/*` → `/index.html` (covers dynamic pages
   such as the customer `/share/:token` and `/bus/trip/:id`). This is a Render setting for the project owner.
 - Hosted web builds must be built with `VITE_API_BASE=https://<api host>`; otherwise they call `http://<host>:8080`.
-- The mobile app shows staff a link to their portal only when the server sends one: set `RB_PUBLIC_ADMIN_WEB_URL` and
+- The mobile app shows staff a link to the admin (or operator) portal only when the server sends one: set `RB_PUBLIC_ADMIN_WEB_URL` and
   `RB_PUBLIC_OPERATOR_WEB_URL` (https) on the backend. Without them no link is shown on hosted servers (no localhost links).
 
 ## 9. Not verified yet

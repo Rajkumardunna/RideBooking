@@ -104,13 +104,13 @@ void main() {
     expect(find.byType(LoginScreen), findsNothing);
   });
 
-  test('staff portal link: hosted https portal from the server, local http fallback, nothing for customers', () {
+  test('staff portal link: one Admin Portal for every admin role, hosted https portal from the server, local http fallback, nothing for customers', () {
     final hosted = AppConfig.fromJson({
       'portals': {'admin': 'https://admin.example.com', 'operator': 'https://operator.example.com'},
     });
-    expect(staffPortalUrl({'SUPER_ADMIN'}, hosted, 'https://api.example.com'), 'https://admin.example.com/super-admin');
-    expect(staffPortalUrl({'CITY_ADMIN'}, hosted, 'https://api.example.com'), 'https://admin.example.com/city-admin');
-    expect(staffPortalUrl({'SUPPORT_ADMIN'}, hosted, 'https://api.example.com'), 'https://admin.example.com/support-admin');
+    expect(staffPortalUrl({'SUPER_ADMIN'}, hosted, 'https://api.example.com'), 'https://admin.example.com');
+    expect(staffPortalUrl({'CITY_ADMIN'}, hosted, 'https://api.example.com'), 'https://admin.example.com');
+    expect(staffPortalUrl({'SUPPORT_ADMIN'}, hosted, 'https://api.example.com'), 'https://admin.example.com');
     expect(staffPortalUrl({'OPERATOR'}, hosted, 'https://api.example.com'), 'https://operator.example.com');
     expect(staffPortalUrl({'CUSTOMER'}, hosted, 'https://api.example.com'), isNull);
 
@@ -118,6 +118,6 @@ void main() {
     // Hosted server without portal addresses: no guessed (and wrong) http link.
     expect(staffPortalUrl({'SUPER_ADMIN'}, none, 'https://api.example.com'), isNull);
     // Local network server: the portal runs beside it.
-    expect(staffPortalUrl({'SUPER_ADMIN'}, none, 'http://192.168.1.5:8080'), 'http://192.168.1.5:5173/super-admin');
+    expect(staffPortalUrl({'SUPER_ADMIN'}, none, 'http://192.168.1.5:8080'), 'http://192.168.1.5:5173');
   });
 }

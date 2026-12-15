@@ -42,9 +42,9 @@ Testing accounts (testing database only). Password for all: `Test@12345`. OTP fo
 | Driver | 9000000030 bike, 31 auto, 32 cab, 33 carpool | Android app | driver dashboard: go online, ride offers, FriendlyRide trips, earnings |
 | Bus operator owner | 9000000010 | operator portal | buses, seat layouts, routes, trips, fares, bookings, boarding, staff |
 | Bus boarding staff | 9000000011 | operator portal | trips, passenger lists, boarding scan (cannot create or edit trips) |
-| Super Admin | 9000000001 | admin portal ("Super Admin Portal") | everything, including system settings and app releases |
-| City Admin (Hyderabad) | 9000000002 | admin portal ("City Admin Portal") | own city only: cities, LocalRide fares and hours, rides, drivers, routes |
-| Support Admin | 9000000003 | admin portal ("Support Portal") | support tickets, SOS, audit log (no pricing or settings) |
+| Super Admin | 9000000001 | Main Admin Portal (role line "Super Admin") | everything, including system settings and app releases |
+| City Admin (Hyderabad) | 9000000002 | Main Admin Portal (role line "City Admin") | own city only: cities, LocalRide fares and hours, rides, drivers, routes |
+| Support Admin | 9000000003 | Main Admin Portal (role line "Support Admin") | support tickets, SOS, audit log (no pricing or settings) |
 
 Customers never see admin or operator screens: the website and app have none, and the backend answers 403 if a customer calls those APIs.
 Staff who open the customer website are pointed to their own portal; drivers are pointed to the app.

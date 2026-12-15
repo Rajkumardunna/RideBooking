@@ -25,9 +25,9 @@ const SHOTS = process.env.RB_SHOT_DIR || 'shots';
 const VIEWPORTS = { phone: { width: 360, height: 780 }, tablet: { width: 768, height: 1024 }, desktop: { width: 1366, height: 850 } };
 
 const ROLES = [
-  { name: 'super-admin', portal: ADMIN, entry: '/super-admin', phone: '9000000001', kind: 'staff' },
-  { name: 'city-admin', portal: ADMIN, entry: '/city-admin', phone: '9000000002', kind: 'staff' },
-  { name: 'support-admin', portal: ADMIN, entry: '/support-admin', phone: '9000000003', kind: 'staff' },
+  { name: 'super-admin', portal: ADMIN, entry: '/', phone: '9000000001', kind: 'staff' },
+  { name: 'city-admin', portal: ADMIN, entry: '/', phone: '9000000002', kind: 'staff' },
+  { name: 'support-admin', portal: ADMIN, entry: '/', phone: '9000000003', kind: 'staff' },
   { name: 'operator-owner', portal: OPERATOR, phone: '9000000010', kind: 'staff' },
   { name: 'operator-boarding', portal: OPERATOR, phone: '9000000011', kind: 'staff' },
   { name: 'customer', portal: CUSTOMER, phone: '9000000020', kind: 'customer',

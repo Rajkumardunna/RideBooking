@@ -26,6 +26,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
         """)
     Page<User> search(@Param("q") String q, @Param("status") String status, @Param("role") Role role, Pageable pageable);
 
+    /** Admin accounts only (Super Admin, City Admin, Support Admin), for Admin User Management. */
+    @Query("""
+        select u from User u
+        where (com.ridebokking.user.Role.SUPER_ADMIN member of u.roles
+               or com.ridebokking.user.Role.CITY_ADMIN member of u.roles
+               or com.ridebokking.user.Role.SUPPORT_ADMIN member of u.roles)
+          and (:q is null or lower(u.fullName) like lower(concat('%', cast(:q as string), '%')) or u.phone like concat('%', cast(:q as string), '%'))
+          and (:status is null or u.status = :status)
+          and (:role is null or :role member of u.roles)
+        order by u.createdAt desc
+        """)
+    Page<User> searchStaff(@Param("q") String q, @Param("status") String status, @Param("role") Role role, Pageable pageable);
+
     /** People linked to the given cities: drivers registered there and customers or drivers of LocalRide rides there (City Admin view). */
     String CITY_LINK = """
         (u.id in (select dp.user_id from driver_profiles dp where dp.city_id in (:cities))

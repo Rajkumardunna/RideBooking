@@ -76,19 +76,19 @@ async function portalLogin(page, url, phone) {
 
 if (!only || only === 'admin') {
   const p = await newPage();
-  for (const [slug] of [['super-admin'], ['city-admin'], ['support-admin']]) { await p.goto(`${ADMIN}/${slug}`); await shot(p, `admin-login-${slug}`); }
-  await p.goto(ADMIN); await shot(p, 'admin-login-all-roles');
+  // One Main Admin Portal: the same sign-in page for Super Admin, City Admin and Support Admin.
+  await p.goto(ADMIN); await shot(p, 'admin-login');
   // OTP and forgot-password views
-  await p.goto(`${ADMIN}/super-admin`); await p.getByRole('button', { name: 'Sign in with OTP' }).click(); await shot(p, 'admin-login-otp');
+  await p.goto(ADMIN); await p.getByRole('button', { name: 'Sign in with OTP' }).click(); await shot(p, 'admin-login-otp');
   await p.getByRole('button', { name: 'Back to password sign-in' }).click(); await p.getByRole('button', { name: 'Forgot password?' }).click(); await shot(p, 'admin-login-forgot');
 
-  await portalLogin(p, `${ADMIN}/super-admin`, '9000000001');
-  const pages = ['/', '/reports', '/customers', '/drivers', '/vehicles', '/operators', '/cities', '/service-areas', '/routes', '/pricing',
+  await portalLogin(p, ADMIN, '9000000001');
+  const pages = ['/', '/admin-users', '/reports', '/customers', '/drivers', '/vehicles', '/operators', '/cities', '/service-areas', '/routes', '/pricing',
     '/bookings', '/sos', '/support', '/chatbot', '/payments', '/settlements', '/subscriptions', '/bonuses', '/offers', '/insurance',
     '/languages', '/notifications', '/roles', '/audit', '/settings'];
   for (const r of pages) { await p.goto(ADMIN + r); await shot(p, 'super' + (r === '/' ? '-dashboard' : r.replace('/', '-')), { wait: 2000 }); }
   // dialogs (opened, never submitted)
-  await p.goto(ADMIN + '/roles'); await p.waitForTimeout(1500); await p.getByRole('button', { name: 'Create staff account' }).click(); await shot(p, 'super-roles-create-staff');
+  await p.goto(ADMIN + '/admin-users'); await p.waitForTimeout(1500); await p.getByRole('button', { name: 'Create admin account' }).click(); await shot(p, 'super-admin-users-create');
   await p.goto(ADMIN + '/drivers'); await p.waitForTimeout(2000);
   const open = p.locator('tr', { hasText: '#14' }).getByRole('button', { name: 'Open' }).first(); if (await open.count()) { await open.click(); await shot(p, 'super-drivers-open', { wait: 2500, full: true }); }
   await p.goto(ADMIN + '/settings'); await p.waitForTimeout(2000);
@@ -96,13 +96,13 @@ if (!only || only === 'admin') {
   await p.close();
 
   const c = await newPage();
-  await portalLogin(c, `${ADMIN}/city-admin`, '9000000002');
+  await portalLogin(c, ADMIN, '9000000002');
   for (const r of ['/', '/customers', '/drivers', '/pricing', '/service-areas', '/cities', '/bookings', '/settlements']) { await c.goto(ADMIN + r); await shot(c, 'city' + (r === '/' ? '-dashboard' : r.replace('/', '-')), { wait: 2000 }); }
   await c.goto(ADMIN + '/audit'); await shot(c, 'city-audit-no-permission', { wait: 1500 });
   await c.close();
 
   const s = await newPage();
-  await portalLogin(s, `${ADMIN}/support-admin`, '9000000003');
+  await portalLogin(s, ADMIN, '9000000003');
   for (const r of ['/', '/support', '/sos', '/chatbot', '/payments', '/customers', '/notifications', '/audit']) { await s.goto(ADMIN + r); await shot(s, 'support' + (r === '/' ? '-dashboard' : r.replace('/', '-')), { wait: 2000 }); }
   await s.goto(ADMIN + '/support'); await s.waitForTimeout(2000);
   const t = s.getByRole('button', { name: 'Open' }).first(); if (await t.count()) { await t.click(); await shot(s, 'support-ticket-open', { wait: 2000, full: true }); }

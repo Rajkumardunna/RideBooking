@@ -289,6 +289,9 @@ public class AuthService {
         if (User.SUSPENDED.equals(u.getStatus())) {
             throw ApiException.forbidden("Your account is suspended. Please contact support.");
         }
+        if (User.DEACTIVATED.equals(u.getStatus())) {
+            throw ApiException.forbidden("Your account is deactivated. Please contact your Super Admin.");
+        }
         if (User.DELETED.equals(u.getStatus())) {
             throw ApiException.unauthorized("Mobile number or password is wrong");
         }

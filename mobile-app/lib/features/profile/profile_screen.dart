@@ -495,10 +495,9 @@ class SessionsScreen extends StatelessWidget {
 }
 
 /// Web portal for admin and operator accounts (they also use the app as customers). Null for customers and drivers.
+/// Super Admin, City Admin and Support Admin share the one Admin Portal; the role decides what they see there.
 String? staffPortalPath(Set<String> roles) {
-  if (roles.contains('SUPER_ADMIN')) return ':5173/super-admin';
-  if (roles.contains('CITY_ADMIN')) return ':5173/city-admin';
-  if (roles.contains('SUPPORT_ADMIN')) return ':5173/support-admin';
+  if (roles.contains('SUPER_ADMIN') || roles.contains('CITY_ADMIN') || roles.contains('SUPPORT_ADMIN')) return ':5173';
   if (roles.contains('OPERATOR')) return ':5174';
   return null;
 }
@@ -509,11 +508,9 @@ String? staffPortalPath(Set<String> roles) {
 String? staffPortalUrl(Set<String> roles, AppConfig config, String serverUrl) {
   final path = staffPortalPath(roles);
   if (path == null) return null;
-  final isOperator = !path.startsWith(':5173');
+  final isOperator = path != ':5173';
   final hosted = isOperator ? config.operatorPortalUrl : config.adminPortalUrl;
-  if (hosted != null && hosted.startsWith('https://')) {
-    return isOperator ? hosted : '$hosted${path.substring(':5173'.length)}';
-  }
+  if (hosted != null && hosted.startsWith('https://')) return hosted;
   final server = Uri.tryParse(serverUrl);
   if (server == null || server.scheme != 'http' || server.host.isEmpty) return null;
   return 'http://${server.host}$path';

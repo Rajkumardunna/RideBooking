@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider } from '../lib/auth';
-import { Login, PORTALS } from '../Login';
+import { Login } from '../Login';
 import { CreateStaffDialog } from '../pages/UsersPages';
 import { SignInForm } from '../SignInForm';
 import { ToastProvider } from '../ui/components';
@@ -127,19 +127,31 @@ describe('staff sign-in form', () => {
 });
 
 describe('admin portal sign-in', () => {
-  it('each portal page names its role and offers no sign-up', () => {
+  it('one sign-in for every admin role: no per-role portal links and no sign-up', () => {
     const { api } = fakeApi({});
-    for (const p of PORTALS) {
-      const { unmount } = render(<AuthProvider api={api}><Login title={p.title} subtitle={p.subtitle} allowed={[p.role]} portal={p} /></AuthProvider>);
-      expect(screen.getByRole('heading', { name: `${p.name} sign in` })).toBeInTheDocument();
-      expect(screen.queryByText(/create account|sign up|register/i)).toBeNull();
+    render(<AuthProvider api={api}><Login /></AuthProvider>);
+    expect(screen.getByRole('heading', { name: 'Admin sign in' })).toBeInTheDocument();
+    expect(screen.queryByText(/create account|sign up|register/i)).toBeNull();
+    expect(screen.queryByText(/Super Admin Portal|City Admin Portal|Support Portal/)).toBeNull();
+    expect(document.querySelector('a[href="/super-admin"], a[href="/city-admin"], a[href="/support-admin"]')).toBeNull();
+  });
+
+  it('a City Admin and a Support Admin both stay signed in on the same page', async () => {
+    for (const role of ['CITY_ADMIN', 'SUPPORT_ADMIN']) {
+      const { api, calls } = fakeApi({ '/api/auth/login': () => [200, tokens(['CUSTOMER', role])] });
+      const { unmount } = render(<AuthProvider api={api}><Login /></AuthProvider>);
+      await userEvent.type(screen.getByLabelText('Mobile number'), '9000000002');
+      await userEvent.type(screen.getByLabelText('Password'), 'Staff12345');
+      await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      await waitFor(() => expect(api.user?.roles).toContain(role));
+      expect(calls.map((c) => c.url)).not.toContain('/api/auth/logout');
       unmount();
     }
   });
 
-  it('a customer is signed out again on the all-roles page', async () => {
+  it('a customer is signed out again on the admin sign-in', async () => {
     const { api, calls } = fakeApi({ '/api/auth/login': () => [200, tokens(['CUSTOMER'])] });
-    render(<AuthProvider api={api}><Login title="Admin" subtitle="" allowed={['SUPER_ADMIN', 'CITY_ADMIN', 'SUPPORT_ADMIN']} showPortals /></AuthProvider>);
+    render(<AuthProvider api={api}><Login /></AuthProvider>);
     await userEvent.type(screen.getByLabelText('Mobile number'), '9000000020');
     await userEvent.type(screen.getByLabelText('Password'), 'Customer123');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));

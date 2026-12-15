@@ -9,7 +9,7 @@ This handover gives no passwords or codes. Your test lead gives you sign-in deta
 | What | Address |
 |---|---|
 | Customer website | _to be filled in by the test lead (https)_ |
-| Admin portals | `<admin site>/super-admin`, `/city-admin`, `/support-admin` (each portal accepts only its own role) |
+| Admin portal | `<admin site>/` – one sign-in for Super, City and Support Admin; the role decides the dashboard and menu (old `/super-admin` etc. links lead there) |
 | Bus operator portal | _to be filled in (https)_ |
 | Android app | DEV APK – version **0.3.0**, build **6**, package **com.ridebokking.test**. The SHA-256 of the APK file is published with each build. |
 
@@ -23,7 +23,7 @@ The first request after a quiet period can take up to a minute (free hosting wak
 | Customer | Register in the app or on the customer website with your test mobile number. |
 | Driver | Register as a customer in the app, then "Drive with RideBokking": city, vehicle, documents. A City Admin or Super Admin approves the documents. |
 | Bus Operator (owner) | Register a customer account, sign in to the operator portal with it and register the company; Super Admin approves. The owner then adds staff (Manager, Booking staff, Boarding staff) in the operator portal. |
-| City Admin, Support Admin | Super Admin creates it (Roles & Permissions → Create staff account). You then use "Forgot password" on your portal to set your own password. |
+| City Admin, Support Admin | Super Admin creates it (Admin Users → Create admin account). You then use "Forgot password" on the admin portal to set your own password. |
 | Super Admin | Given by the project owner only. |
 
 **One-time codes (OTP):** DEV does not send SMS. A Super Admin or Support Admin opens **Verification Codes** (`/verification-codes`) in the admin

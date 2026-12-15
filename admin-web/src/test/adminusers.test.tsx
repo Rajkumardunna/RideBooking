@@ -1,0 +1,91 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { ApiClient, Storage } from '../lib/api';
+import { AuthProvider } from '../lib/auth';
+import { AdminUsersPage, adminRoleNames } from '../pages/AdminUsersPage';
+import { ToastProvider } from '../ui/components';
+
+function memStorage(): Storage {
+  const m = new Map<string, string>();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+}
+type Call = { url: string; search: string; method: string; body: Record<string, unknown> };
+
+const row = (id: number, name: string, phone: string, roles: string[], status = 'ACTIVE', cities: number[] = []) => ({
+  user: { id, phone, fullName: name, roles: ['CUSTOMER', ...roles] }, status, createdAt: '2026-12-14T10:00:00Z', adminCityIds: cities,
+});
+
+function setup() {
+  const calls: Call[] = [];
+  const answers: Record<string, (b: Record<string, unknown>) => unknown> = {
+    '/api/me': () => ({ id: 1, phone: '9000000001', fullName: 'Me Super', roles: ['CUSTOMER', 'SUPER_ADMIN'] }),
+    '/api/admin/cities': () => [{ id: 1, name: 'Hyderabad' }, { id: 2, name: 'Vijayawada' }],
+    '/api/admin/users/admins': () => ({ content: [
+      row(1, 'Me Super', '9000000001', ['SUPER_ADMIN']),
+      row(2, 'Hyd Lead', '9000000002', ['CITY_ADMIN'], 'ACTIVE', [1, 2]),
+      row(3, 'Desk', '9000000003', ['SUPPORT_ADMIN'], 'DEACTIVATED'),
+    ], number: 0, totalPages: 1, totalElements: 3 }),
+  };
+  const fetchFn = (async (url: string, init?: RequestInit) => {
+    const u = new URL(url);
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    calls.push({ url: u.pathname, search: u.search, method: init?.method ?? 'GET', body });
+    const a = answers[u.pathname];
+    return new Response(JSON.stringify(a ? a(body) : row(2, 'Hyd Lead', '9000000002', ['CITY_ADMIN'])), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }) as unknown as typeof fetch;
+  const storage = memStorage();
+  storage.setItem('t.access', 'a');
+  storage.setItem('t.user', JSON.stringify({ id: 1, phone: '9000000001', fullName: 'Me Super', roles: ['CUSTOMER', 'SUPER_ADMIN'] }));
+  const api = new ApiClient({ base: 'http://x', storageKey: 't', storage, fetchFn });
+  render(<MemoryRouter><ToastProvider><AuthProvider api={api}><AdminUsersPage /></AuthProvider></ToastProvider></MemoryRouter>);
+  return calls;
+}
+
+describe('Admin User Management', () => {
+  it('names admin roles only', () => {
+    expect(adminRoleNames(['CUSTOMER', 'CITY_ADMIN', 'DRIVER'])).toEqual(['City Admin']);
+    expect(adminRoleNames(['SUPPORT_ADMIN', 'SUPER_ADMIN'])).toEqual(['Super Admin', 'Support Admin']);
+  });
+
+  it('lists admin accounts with roles, city names and status; no actions on your own account', async () => {
+    const calls = setup();
+    const lead = (await screen.findByText('Hyd Lead')).closest('tr')!;
+    expect(within(lead).getByText('City Admin')).toBeInTheDocument();
+    expect(await within(lead).findByText('Hyderabad, Vijayawada')).toBeInTheDocument();
+    expect(within(lead).getByRole('button', { name: 'Deactivate' })).toBeInTheDocument();
+    expect(within(lead).getByRole('button', { name: 'Reset access' })).toBeInTheDocument();
+    const desk = screen.getByText('Desk').closest('tr')!;
+    expect(within(desk).getByRole('button', { name: 'Activate' })).toBeInTheDocument();
+    const me = screen.getByText('Me Super').closest('tr')!;
+    expect(within(me).queryByRole('button', { name: /Deactivate|Suspend|Reset access/ })).toBeNull();
+    expect(calls.some((c) => c.url === '/api/admin/users/admins')).toBe(true);
+  });
+
+  it('deactivate and reset access need a reason and never show a password', async () => {
+    const calls = setup();
+    const lead = (await screen.findByText('Hyd Lead')).closest('tr')!;
+    await userEvent.click(within(lead).getByRole('button', { name: 'Reset access' }));
+    expect(screen.queryByLabelText(/password/i)).toBeNull();
+    await userEvent.type(screen.getByLabelText('Reason (required)'), 'Lost phone');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reset access' }).pop()!);
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/admin/users/2/reset-access' && c.body.reason === 'Lost phone')).toBe(true));
+
+    await userEvent.click(within(screen.getByText('Hyd Lead').closest('tr')!).getByRole('button', { name: 'Deactivate' }));
+    await userEvent.type(screen.getByLabelText('Reason (required)'), 'Left the team');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Deactivate' }).pop()!);
+    await waitFor(() => expect(calls.some((c) => c.url === '/api/admin/users/2/deactivate' && c.body.reason === 'Left the team')).toBe(true));
+  });
+
+  it('edits name and email with a reason; the mobile number is read-only', async () => {
+    const calls = setup();
+    await userEvent.click(within((await screen.findByText('Hyd Lead')).closest('tr')!).getByRole('button', { name: 'Edit details' }));
+    expect(screen.getByLabelText(/Mobile number/)).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText('Full name'));
+    await userEvent.type(screen.getByLabelText('Full name'), 'Hyderabad Lead');
+    await userEvent.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Name spelling');
+    await userEvent.click(screen.getByRole('button', { name: 'Save details' }));
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/2/details')?.body)
+      .toEqual({ fullName: 'Hyderabad Lead', email: '', reason: 'Name spelling' }));
+  });
+});

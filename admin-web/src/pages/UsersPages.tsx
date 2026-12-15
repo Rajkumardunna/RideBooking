@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { query } from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
 import { SUPER, SUPPORT } from '../nav';
@@ -69,11 +70,10 @@ export function RolesPage() {
   const [search, setSearch] = useState('');
   const [tick, setTick] = useState(0);
   const [edit, setEdit] = useState<AdminUser | null>(null);
-  const [creating, setCreating] = useState(false);
   return (
     <>
-      <PageHeader title="Roles & Permissions" subtitle="Give or remove admin roles. City Admins only see their cities. Driver and Operator roles are given by their approval screens."
-        actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>Create staff account</button>} />
+      <PageHeader title="Roles & Permissions" subtitle="Give or remove admin roles on any account. New admin accounts are created in Admin User Management. City Admins only see their cities. Driver and Operator roles are given by their approval screens."
+        actions={<Link className="btn btn-primary" to="/admin-users">Admin User Management</Link>} />
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-pad small muted">
           <b>Super Admin</b>: everything. <b>City Admin</b>: only assigned cities (drivers, rides, service areas, local pricing).
@@ -98,12 +98,11 @@ export function RolesPage() {
         />
       </div>
       {edit && <RolesDialog row={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); setTick(tick + 1); }} />}
-      {creating && <CreateStaffDialog onClose={() => setCreating(false)} onSaved={() => { setCreating(false); setTick(tick + 1); }} />}
     </>
   );
 }
 
-function RolesDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () => void; onSaved: () => void }) {
+export function RolesDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () => void; onSaved: () => void }) {
   const { api } = useAuth();
   const toast = useToast();
   const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities'), []);
@@ -143,8 +142,7 @@ function RolesDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () =>
   );
 }
 
-const STAFF_ROLE_LABELS: Record<string, string> = { SUPER_ADMIN: 'Super Admin', CITY_ADMIN: 'City Admin', SUPPORT_ADMIN: 'Support Admin' };
-const STAFF_PORTAL: Record<string, string> = { SUPER_ADMIN: '/super-admin', CITY_ADMIN: '/city-admin', SUPPORT_ADMIN: '/support-admin' };
+export const STAFF_ROLE_LABELS: Record<string, string> = { SUPER_ADMIN: 'Super Admin', CITY_ADMIN: 'City Admin', SUPPORT_ADMIN: 'Support Admin' };
 
 /** Super Admin creates an account for new admin staff. No password is set here: the person sets their own with Forgot password. */
 export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
@@ -172,7 +170,7 @@ export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; o
     try {
       await api.post('/api/admin/users/staff', { phone, fullName: fullName.trim(), email: email.trim(), roles: [role],
         cityIds: role === 'CITY_ADMIN' ? cityIds : [], reason: reason.trim() });
-      toast(`${STAFF_ROLE_LABELS[role]} account created. They set their password with Forgot password at ${STAFF_PORTAL[role]}.`);
+      toast(`${STAFF_ROLE_LABELS[role]} account created. They set their own password with Forgot password on this admin portal.`);
       onSaved();
     } catch (err) {
       setErrors({ form: errorText(err) });
@@ -185,9 +183,9 @@ export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; o
       footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'Creating…' : 'Create account'}</button></>}>
       <div className="stack">
         {errors.form && <div className="alert alert-bad" role="alert">{errors.form}</div>}
-        <div className="small muted">For a new City Admin, Support Admin or Super Admin. No password is created or shown: the person opens their portal,
+        <div className="small muted">For a new City Admin, Support Admin or Super Admin. No password is created or shown: the person opens this admin portal,
           chooses <b>Forgot password</b> and sets their own with an OTP sent to this mobile number. Someone who already has a RideBokking
-          account gets the role with <b>Edit roles</b>.</div>
+          account gets the role with <b>Roles &amp; cities</b>.</div>
         <TextField label="Mobile number" value={phone} onChange={(v) => setPhone(v.replace(/[^0-9]/g, '').slice(0, 10))} inputMode="numeric" autoComplete="off" error={errors.phone} />
         <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="off" error={errors.fullName} />
         <TextField label="Email (optional)" type="email" value={email} onChange={setEmail} inputMode="email" autoComplete="off" error={errors.email} />

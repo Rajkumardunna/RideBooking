@@ -69,6 +69,10 @@ public class AdminUserController {
             @Pattern(regexp = "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", message = "Enter a valid email") String email,
             @NotNull Set<Role> roles, List<Long> cityIds, @NotBlank String reason) {}
     public record RolesRequest(@NotNull Set<Role> roles, List<Long> cityIds, @NotBlank String reason) {}
+    public record StaffDetailsRequest(
+            @NotBlank @Size(min = 2, max = 120) String fullName,
+            @Pattern(regexp = "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", message = "Enter a valid email") String email,
+            @NotBlank String reason) {}
 
     @GetMapping
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN','CITY_ADMIN')")
@@ -82,6 +86,17 @@ public class AdminUserController {
             return users.searchInCities(cities, query, st, role == null ? null : role.name(), PageRequest.of(page, 50)).map(this::view);
         }
         return users.search(query, st, role, PageRequest.of(page, 50)).map(this::view);
+    }
+
+    /** Admin User Management: Super Admin, City Admin and Support Admin accounts. Only Super Admin. */
+    @GetMapping("/admins")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Page<AdminUserView> admins(@RequestParam(required = false) String q, @RequestParam(required = false) String status,
+                                      @RequestParam(required = false) Role role, @RequestParam(defaultValue = "0") int page) {
+        if (role != null && !STAFF_ROLES.contains(role)) throw ApiException.badRequest("STAFF_ROLE_REQUIRED", "Choose Super Admin, City Admin or Support Admin");
+        String query = q == null || q.isBlank() ? null : q.trim();
+        String st = status == null || status.isBlank() ? null : status;
+        return users.searchStaff(query, st, role, PageRequest.of(page, 50)).map(this::view);
     }
 
     @GetMapping("/{id}")
@@ -126,6 +141,71 @@ public class AdminUserController {
         return view(users.save(u));
     }
 
+    /** Switches an admin account off (for example, the person left). Signs it out everywhere. Only Super Admin. */
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Transactional
+    public AdminUserView deactivate(@PathVariable Long id, @Valid @RequestBody ReasonRequest r) {
+        User u = staffAccount(id);
+        if (u.getId().equals(CurrentUser.id())) throw ApiException.badRequest("SELF_ACTION", "You cannot deactivate your own account");
+        if (User.DELETED.equals(u.getStatus())) throw ApiException.badRequest("USER_DELETED", "A deleted account cannot be changed");
+        String old = u.getStatus();
+        u.setStatus(User.DEACTIVATED);
+        u.setSuspensionReason(r.reason());
+        u.setUpdatedAt(Instant.now());
+        sessions.revokeAll(u.getId(), Instant.now());
+        audit.record(CurrentUser.id(), "STAFF_DEACTIVATED", "USER", id, old, User.DEACTIVATED, r.reason());
+        return view(users.save(u));
+    }
+
+    /** Name and email of an admin account (the mobile number is the sign-in identity and is not changed here). */
+    @PutMapping("/{id}/details")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Transactional
+    public AdminUserView updateStaffDetails(@PathVariable Long id, @Valid @RequestBody StaffDetailsRequest r) {
+        User u = staffAccount(id);
+        String email = r.email() == null || r.email().isBlank() ? null : r.email().trim().toLowerCase();
+        if (email != null) {
+            users.findByEmailIgnoreCase(email).filter(o -> !o.getId().equals(u.getId())).ifPresent(o -> {
+                throw ApiException.conflict("EMAIL_ALREADY_USED", "This email is already used by another account");
+            });
+        }
+        String old = "name=" + u.getFullName() + " email=" + (u.getEmail() == null ? "-" : u.getEmail());
+        u.setFullName(r.fullName().trim());
+        if (!java.util.Objects.equals(email, u.getEmail())) {
+            u.setEmail(email);
+            u.setEmailVerified(false);
+        }
+        u.setUpdatedAt(Instant.now());
+        audit.record(CurrentUser.id(), "STAFF_DETAILS_CHANGED", "USER", id, old,
+                "name=" + u.getFullName() + " email=" + (u.getEmail() == null ? "-" : u.getEmail()), r.reason());
+        return view(users.save(u));
+    }
+
+    /**
+     * Reset access for an admin account: the current password stops working at once, every session is signed out,
+     * and the person sets a new password with Forgot password (OTP to their own mobile). No password is set or shown.
+     */
+    @PostMapping("/{id}/reset-access")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Transactional
+    public AdminUserView resetAccess(@PathVariable Long id, @Valid @RequestBody ReasonRequest r) {
+        User u = staffAccount(id);
+        if (u.getId().equals(CurrentUser.id())) throw ApiException.badRequest("SELF_ACTION", "Use Forgot password to change your own password");
+        u.setPasswordHash(encoder.encode(Refs.token(32)));
+        u.setUpdatedAt(Instant.now());
+        sessions.revokeAll(u.getId(), Instant.now());
+        audit.record(CurrentUser.id(), "STAFF_ACCESS_RESET", "USER", id, null, null, r.reason());
+        notifications.sendSms(u, "Your RideBokking admin access was reset. Set a new password with Forgot password on the admin portal, using this mobile number.");
+        return view(users.save(u));
+    }
+
+    private User staffAccount(Long id) {
+        User u = users.findById(id).orElseThrow(() -> ApiException.notFound("User"));
+        if (!isStaff(u)) throw ApiException.badRequest("NOT_STAFF_ACCOUNT", "This is not an admin account");
+        return u;
+    }
+
     /** Super Admin, City Admin and Support Admin accounts: only Super Admin may suspend or reactivate them. */
     private static boolean isStaff(User u) {
         return u.hasRole(Role.SUPER_ADMIN) || u.hasRole(Role.CITY_ADMIN) || u.hasRole(Role.SUPPORT_ADMIN);
@@ -163,7 +243,7 @@ public class AdminUserController {
 
     /**
      * Super Admin creates an account for a new City Admin, Support Admin or Super Admin. No password is set or shown:
-     * the new staff member sets their own with "Forgot password" (OTP to their mobile), then signs in on their portal.
+     * the new staff member sets their own with "Forgot password" (OTP to their mobile), then signs in on the admin portal.
      * Someone who already has a RideBokking account gets the role through Edit roles instead.
      */
     @PostMapping("/staff")
@@ -199,7 +279,7 @@ public class AdminUserController {
         if (wanted.contains(Role.CITY_ADMIN)) r.cityIds().forEach(c -> scopes.add(u.getId(), c));
         audit.record(CurrentUser.id(), "STAFF_ACCOUNT_CREATED", "USER", u.getId(), null,
                 new TreeSet<>(u.getRoles()) + (wanted.contains(Role.CITY_ADMIN) ? " cities=" + r.cityIds() : ""), r.reason());
-        notifications.sendSms(u, "You have been added to RideBokking as staff. Set your password with Forgot password on your portal, using this mobile number.");
+        notifications.sendSms(u, "You have been added to RideBokking as staff. Set your password with Forgot password on the admin portal, using this mobile number.");
         return view(u);
     }
 

@@ -15,9 +15,9 @@ Who should have this role: the platform owner and one or two trusted deputies. D
 
 | Item | Value |
 |---|---|
-| Portal | Admin portal (React web app), Super Admin entry page |
-| Login URL on the PC | `http://localhost:5173/super-admin` |
-| Login URL from a phone on the same Wi-Fi | `http://<PC Wi-Fi address>:5173/super-admin` (the start script prints the address) |
+| Portal | The one Main Admin Portal (React web app); the same sign-in for every admin role |
+| Login URL on the PC | `http://localhost:5173` (old `/super-admin` links lead here) |
+| Login URL from a phone on the same Wi-Fi | `http://<PC Wi-Fi address>:5173` (the start script prints the address) |
 | Required role | `SUPER_ADMIN` |
 | Test account (testing database only) | mobile `9000000001`, password in `README.md`, testing OTP `123456` |
 | Backend APIs used | `/api/admin/**` (any admin), several are limited to `SUPER_ADMIN` with `@PreAuthorize` |
@@ -26,7 +26,7 @@ Who should have this role: the platform owner and one or two trusted deputies. D
 
 ![Super Admin sign-in page](images/admin-login-super-admin.jpg)
 
-1. Open `http://localhost:5173/super-admin`. The page says **Super Admin Portal** and **Super Admin sign in**.
+1. Open `http://localhost:5173`. The page says **Admin Portal** and **Admin sign in** (the same page for City and Support Admins).
 2. Enter the 10-digit mobile number (it must start with 6, 7, 8 or 9) and the password. **Show** reveals the password.
 3. Press **Sign in**. The button shows *Signing in…* and cannot be pressed twice.
 4. Instead of a password you can choose **Sign in with OTP**: press **Send code**, type the 6-digit code (number keyboard on phones) and press
@@ -206,15 +206,14 @@ server log only (provider `LOG_TEST`).
 ### Roles & Permissions (`/roles`)
 ![Roles and permissions](images/super-roles.jpg)
 
-Lists every admin with roles and City Admin cities. **Edit roles** changes the admin roles of an existing account (reason required).
-**Create staff account** makes a new Super, City or Support Admin:
-
-![Create staff account](images/super-roles-create-staff.jpg)
+Lists accounts with roles and City Admin cities. **Edit roles** changes the admin roles of an existing account (reason required).
+New admin accounts are made in **Admin User Management** (`/admin-users`), which also edits details and activates,
+deactivates, suspends or resets access (see doc 10). **Create admin account** there:
 
 1. Mobile number (10 digits), full name, optional email.
 2. Role. For **City Admin** tick at least one city.
 3. Reason (kept in the audit log). Press **Create account**.
-4. The person receives an SMS (log only in testing) and sets their own password with **Forgot password?** on their portal. Nobody else ever knows it.
+4. The person receives an SMS (log only in testing) and sets their own password with **Forgot password?** on the admin portal. Nobody else ever knows it.
 
 Driver and Operator roles cannot be given here (`ROLE_NEEDS_APPROVAL_FLOW`); they come only from the driver review and operator approval screens.
 
@@ -262,7 +261,7 @@ customer cancel fee, free cancel seconds, driver cancel penalty, service hours (
 1. Cities → Edit *Warangal* → tick **LocalRide** → reason "Launch LocalRide in Warangal".
 2. Service Areas → **Add area**: City Warangal, name *Warangal Central*, centre 17.9689, 79.5941, radius 15 km.
 3. Pricing → **Add / replace fare** for BIKE, AUTO and CAB with the rates and service hours.
-4. Create a City Admin for Warangal (Roles & Permissions → Create staff account → City Admin → tick Warangal).
+4. Create a City Admin for Warangal (Admin Users → Create admin account → City Admin → tick Warangal).
 5. Approve the first drivers of Warangal (Drivers → Open → review documents → Decide driver → APPROVE; Vehicles → Decide vehicle).
 6. Customers in Warangal now see prices on the LocalRide screen. Audit Logs shows every step.
 
@@ -308,7 +307,7 @@ Website and app read the same tables through the public APIs, so a change shows 
 | *This account cannot use the admin portal* | The account has no admin role | Use the website or app, or ask a Super Admin to give the role |
 | `LOGIN_LOCKED` | 5 wrong passwords in a row | Wait 15 minutes, use **Sign in with OTP**, or **Forgot password?** |
 | `OTP_RESEND_WAIT` | A code was sent less than 30 s ago | Wait for the countdown |
-| `PHONE_ALREADY_REGISTERED` (Create staff account) | The number already has an account | Use **Edit roles** on that account |
+| `PHONE_ALREADY_REGISTERED` (Create admin account) | The number already has an account | Use **Edit roles** on that account |
 | `CITY_REQUIRED` | City Admin without a city | Tick at least one city |
 | `ROLE_NEEDS_APPROVAL_FLOW` | Tried to give DRIVER or OPERATOR directly | Use driver review or operator approval |
 | `REASON_REQUIRED` | Reason left empty | Type why you made the change |

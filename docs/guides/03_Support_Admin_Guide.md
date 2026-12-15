@@ -12,8 +12,8 @@ SOS alerts have no city.
 
 | Item | Value |
 |---|---|
-| Login URL on the PC | `http://localhost:5173/support-admin` |
-| From a phone on the same Wi-Fi | `http://<PC Wi-Fi address>:5173/support-admin` |
+| Login URL on the PC | `http://localhost:5173` (the one Main Admin Portal; old `/support-admin` links lead here) |
+| From a phone on the same Wi-Fi | `http://<PC Wi-Fi address>:5173` |
 | Required role | `SUPPORT_ADMIN` |
 | Test account (testing database only) | `9000000003`, password in `README.md`, testing OTP `123456` |
 | Who creates the account | A Super Admin (Roles & Permissions → Create staff account → Support Admin) |

@@ -1,26 +1,23 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ApiClient } from './lib/api';
 import { AuthProvider, RequireRole, useAuth } from './lib/auth';
-import { Login, PORTALS, PortalMismatch, portalForPath } from './Login';
-import { ALL_ADMINS, ALL_NAV_ITEMS } from './nav';
+import { Login } from './Login';
+import { ALL_ADMINS, ALL_NAV_ITEMS, LEGACY_PORTAL_PATHS } from './nav';
 import { Shell } from './Shell';
 import { ToastProvider } from './ui/components';
 import { ROUTES } from './routes';
 
 export const adminApi = new ApiClient({ storageKey: 'rb.admin' });
 
+/** Old per-role addresses (/super-admin, /city-admin, /support-admin) lead to the one admin portal at /. */
+export const isLegacyPortalPath = (path: string) => LEGACY_PORTAL_PATHS.includes(path.replace(/\/+$/, '') || '/');
+
 function Gate() {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const portal = portalForPath(pathname);
-  if (user && portal && !user.roles.includes(portal.role)) return <PortalMismatch portal={portal} roles={user.roles} />;
-  if (!user || !ALL_ADMINS.some((r) => user.roles.includes(r))) {
-    // One admin app, three entry pages: /super-admin, /city-admin and /support-admin each accept only their
-    // own role; / accepts any admin role. The backend checks every request again, whatever page was used.
-    if (portal) return <Login key={portal.path} title={portal.title} subtitle={portal.subtitle} allowed={[portal.role]} portal={portal} />;
-    return <Login title="Run the whole platform from one place." subtitle="Buses, carpools and city rides – people, money, safety and settings, with a full audit trail." allowed={ALL_ADMINS} showPortals />;
-  }
-  if (PORTALS.some((p) => p.path === pathname)) return <Navigate to="/" replace />;
+  // One Main Admin Portal and one sign-in for every admin role. The backend checks every request again.
+  if (isLegacyPortalPath(pathname)) return <Navigate to="/" replace />;
+  if (!user || !ALL_ADMINS.some((r) => user.roles.includes(r))) return <Login />;
   return (
     <Routes>
       <Route element={<Shell />}>

@@ -18,6 +18,8 @@ public class User {
     public static final String ACTIVE = "ACTIVE";
     public static final String SUSPENDED = "SUSPENDED";
     public static final String DELETED = "DELETED";
+    /** Admin account switched off by a Super Admin (for example, the person left). Cannot sign in until activated. */
+    public static final String DEACTIVATED = "DEACTIVATED";
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

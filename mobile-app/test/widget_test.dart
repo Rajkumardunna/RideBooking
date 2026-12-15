@@ -116,9 +116,9 @@ void main() {
   });
 
   test('staff accounts are pointed to their own web portal; customers and drivers are not', () {
-    expect(staffPortalPath({'CUSTOMER', 'SUPER_ADMIN'}), ':5173/super-admin');
-    expect(staffPortalPath({'CUSTOMER', 'CITY_ADMIN'}), ':5173/city-admin');
-    expect(staffPortalPath({'CUSTOMER', 'SUPPORT_ADMIN'}), ':5173/support-admin');
+    expect(staffPortalPath({'CUSTOMER', 'SUPER_ADMIN'}), ':5173');
+    expect(staffPortalPath({'CUSTOMER', 'CITY_ADMIN'}), ':5173');
+    expect(staffPortalPath({'CUSTOMER', 'SUPPORT_ADMIN'}), ':5173');
     expect(staffPortalPath({'CUSTOMER', 'OPERATOR'}), ':5174');
     expect(staffPortalPath({'CUSTOMER', 'DRIVER'}), isNull);
     expect(staffPortalPath({'CUSTOMER'}), isNull);

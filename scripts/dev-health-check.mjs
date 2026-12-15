@@ -14,7 +14,7 @@ const urls = {
   operator: process.env.RB_DEV_OPERATOR_URL,
   customer: process.env.RB_DEV_CUSTOMER_URL,
 };
-const deepLinks = { admin: '/super-admin', operator: '/bookings', customer: '/ride' };
+const deepLinks = { admin: '/admin-users', operator: '/bookings', customer: '/ride' };
 const TIMEOUT = Number(process.env.RB_CHECK_TIMEOUT_MS || 60000); // free hosting can take ~50 s to wake up
 
 let failed = 0;

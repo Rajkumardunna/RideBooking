@@ -4,13 +4,12 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { ACCENTS, ThemeMode, useAuth, useTheme } from './lib/auth';
 import { BrandMark, Icon } from './ui/Icon';
 import { visibleNav } from './nav';
+import { adminRole, ROLE_NAMES } from './Login';
 
-/** Which admin portal this is, from the highest admin role. */
-export function portalName(roles: string[]): string {
-  if (roles.includes('SUPER_ADMIN')) return 'Super Admin Portal';
-  if (roles.includes('CITY_ADMIN')) return 'City Admin Portal';
-  if (roles.includes('SUPPORT_ADMIN')) return 'Support Portal';
-  return 'Admin Portal';
+/** Role line under the portal name: one Admin Portal, the role decides the dashboard and menu. */
+export function roleLabel(roles: string[]): string {
+  const role = adminRole(roles);
+  return role ? ROLE_NAMES[role] : 'Admin';
 }
 
 export function Shell() {
@@ -23,7 +22,7 @@ export function Shell() {
       <aside className={'sidebar' + (open ? ' open' : '')} aria-label="Main menu">
         <div className="brand">
           <BrandMark />
-          <div><div className="brand-name">RideBokking</div><div className="brand-sub">{portalName(user?.roles ?? [])}</div></div>
+          <div><div className="brand-name">RideBokking</div><div className="brand-sub">Admin Portal · {roleLabel(user?.roles ?? [])}</div></div>
         </div>
         <nav>
           {groups.map((g) => (
@@ -42,7 +41,7 @@ export function Shell() {
       <div className="main">
         <header className="topbar">
           <button className="btn btn-ghost menu-btn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button>
-          <span className="topbar-brand"><BrandMark size={26} /><b>{portalName(user?.roles ?? [])}</b></span>
+          <span className="topbar-brand"><BrandMark size={26} /><b>Admin Portal</b></span>
           <EnvBadge api={api} />
           <div className="spacer" />
           <label className="sr-only" htmlFor="theme">Theme</label>

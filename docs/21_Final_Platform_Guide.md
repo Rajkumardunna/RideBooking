@@ -13,7 +13,7 @@ nothing deployed to the internet.
 ```
  Android app (Flutter)        Customer website       Operator portal        Admin portal
  customers + drivers          (React, port 5175)     (React, port 5174)     (React, port 5173)
-        \                           |                       |              /super-admin /city-admin /support-admin
+        \                           |                       |              one sign-in for every admin role
          \__________________________|_______________________|_____________/
                                     |  HTTPS/HTTP JSON + JWT
                           Backend API (Spring Boot, port 8080)
@@ -50,9 +50,9 @@ The backend decides every permission. Hiding a button is never the only protecti
 | Customer | website, Android app | search and book all three services, pay (sandbox), My trips, cancel with refund rules, saved passengers and places, support, SOS | any portal or admin API |
 | Driver | Android app | register with documents, go online, take LocalRide offers, publish FriendlyRide trips, earnings, subscriptions | approve own documents, change fares |
 | Bus Operator (owner and staff) | operator portal | buses, seat layouts, routes and stops, trips and schedules, fares, publish or unpublish, bookings, passenger lists, boarding scan. Boarding staff only see trips and scan | other operators' data, platform settings |
-| Super Admin | admin portal `/super-admin` | everything: cities, operators, drivers, fares, payments, refunds, settings, app releases, audit log | – (every change needs a reason and is logged) |
-| City Admin | admin portal `/city-admin` | drivers, vehicles, rides, LocalRide fares and service hours, routes, only for their assigned cities | other cities, system settings, payments settings |
-| Support Admin | admin portal `/support-admin` | support tickets, SOS alerts, chatbot answers, customer and booking look-ups, view payments, audit log | pricing, refunds, settlements, settings, approvals |
+| Super Admin | Main Admin Portal `/` | everything: cities, operators, drivers, fares, payments, refunds, settings, app releases, audit log | – (every change needs a reason and is logged) |
+| City Admin | Main Admin Portal `/` | drivers, vehicles, rides, LocalRide fares and service hours, routes, only for their assigned cities | other cities, system settings, payments settings |
+| Support Admin | Main Admin Portal `/` | support tickets, SOS alerts, chatbot answers, customer and booking look-ups, view payments, audit log | pricing, refunds, settlements, settings, approvals |
 
 ### How each kind of account is created
 
@@ -61,7 +61,7 @@ The backend decides every permission. Hiding a button is never the only protecti
 | Customer | Sign up on the website (`/register`) or the app with mobile OTP. Sign-up never gives any other role, whatever is sent. | Active at once |
 | Driver | A signed-in customer taps **Drive with us** in the app, adds vehicle and documents | City or Super Admin approves the documents (admin portal → Drivers) |
 | Bus Operator | Customer account first, then operator portal → **Register my travels** | Super Admin approves (admin portal → Operators). The owner then adds boarding staff by mobile number |
-| Super / City / Support Admin | **No public sign-up.** Super Admin → Roles & Permissions → **Create staff account** (mobile, name, role, cities for City Admin, reason). An existing account can be given an admin role with **Edit roles** | Super Admin. Nobody else knows a password: the new person opens their portal, chooses **Forgot password?**, gets an OTP on their own phone and sets their password. The creation is in the audit log |
+| Super / City / Support Admin | **No public sign-up.** Super Admin → **Admin Users** → **Create admin account** (mobile, name, role, cities for City Admin, reason). An existing account can be given an admin role with **Edit roles** (Roles & Permissions) | Super Admin. Nobody else knows a password: the new person opens the admin portal, chooses **Forgot password?**, gets an OTP on their own phone and sets their password. The creation is in the audit log |
 
 City Admins see and act only on their assigned cities, including the people list (drivers and riders of their cities) and single
 person records. Only Super and Support Admin see platform-wide user numbers.
@@ -75,10 +75,7 @@ or pickup and drop are kept.
 |---|---|---|
 | Customer website | http://localhost:5175 | http://&lt;PC Wi-Fi address&gt;:5175 |
 | Operator portal | http://localhost:5174 | http://&lt;PC Wi-Fi address&gt;:5174 |
-| Super Admin portal | http://localhost:5173/super-admin | http://&lt;PC Wi-Fi address&gt;:5173/super-admin |
-| City Admin portal | http://localhost:5173/city-admin | http://&lt;PC Wi-Fi address&gt;:5173/city-admin |
-| Support Admin portal | http://localhost:5173/support-admin | http://&lt;PC Wi-Fi address&gt;:5173/support-admin |
-| All admin roles (one page) | http://localhost:5173 | http://&lt;PC Wi-Fi address&gt;:5173 |
+| Main Admin Portal (Super, City and Support Admin) | http://localhost:5173 | http://&lt;PC Wi-Fi address&gt;:5173 |
 | Backend health | http://localhost:8080/actuator/health | – |
 | Android app server setting | emulator: http://10.0.2.2:8080 | phone: http://&lt;PC Wi-Fi address&gt;:8080 |
 
