@@ -103,4 +103,27 @@ class OperatorCityApprovalIT extends BusItSupport {
         get("/api/admin/bus/corporate", ca).andExpect(status().isForbidden());
         get("/api/admin/bus/corporate", sa).andExpect(status().isOk());
     }
+
+    @Test
+    void superAdminCanTurnOffCityAdminApproval() throws Exception {
+        Long hyd = cities.findByCodeIgnoreCase("HYD").orElseThrow().getId();
+        long opId = register(newUser("9000009905"), "Switch Test Travels", hyd);
+        String ca = login(TestAccounts.CITY_ADMIN_HYD);
+        String sa = login(TestAccounts.SUPER_ADMIN);
+        String key = "/api/admin/settings/bus.operator_approval.city_admin";
+
+        get("/api/admin/bus/operators/approval-policy", ca).andExpect(status().isOk()).andExpect(jsonPath("$.cityAdminCanApprove").value(true));
+        // only Super Admin may flip it, with a reason
+        putJson(key, ca, Map.of("value", "false", "reason", "IT check")).andExpect(status().isForbidden());
+        putJson(key, sa, Map.of("value", "false", "reason", "IT check")).andExpect(status().isOk());
+        try {
+            get("/api/admin/bus/operators/approval-policy", ca).andExpect(jsonPath("$.cityAdminCanApprove").value(false));
+            postJson("/api/admin/bus/operators/" + opId + "/status", ca, st("APPROVED")).andExpect(status().isForbidden());
+            postJson("/api/admin/bus/operators/" + opId + "/status", ca, st("REJECTED")).andExpect(status().isForbidden());
+            get("/api/admin/bus/operators", ca).andExpect(status().isOk()); // the list stays visible
+            postJson("/api/admin/bus/operators/" + opId + "/status", sa, st("APPROVED")).andExpect(status().isOk());
+        } finally {
+            putJson(key, sa, Map.of("value", "true", "reason", "IT reset")).andExpect(status().isOk());
+        }
+    }
 }

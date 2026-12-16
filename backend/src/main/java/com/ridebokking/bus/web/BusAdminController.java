@@ -10,6 +10,7 @@ import com.ridebokking.bus.repo.BusRepositories.StopRepository;
 import com.ridebokking.geo.AdminScope;
 import com.ridebokking.bus.service.*;
 import com.ridebokking.common.ApiException;
+import com.ridebokking.common.settings.SettingsService;
 import com.ridebokking.security.CurrentUser;
 import java.time.LocalDate;
 import java.util.List;
@@ -39,11 +40,16 @@ public class BusAdminController {
     private final RouteRepository routes;
     private final StopRepository stops;
     private final AdminScope scope;
+    private final SettingsService settings;
+
+    /** Super Admin switch (System Configuration, BUS): may City Admins approve/reject operators of their cities? */
+    public static final String CITY_ADMIN_APPROVAL_KEY = "bus.operator_approval.city_admin";
 
     public BusAdminController(OperatorRepository operatorRepo, OperatorService operators, OfferService offers, PricingService pricing,
                               PricingRuleRepository rules, InventoryService inventory, BookingRepository bookingRepo, BookingService bookings,
                               CancellationService cancellations, BusBusinessService business, ResaleRepository resale,
-                              RouteRepository routes, StopRepository stops, AdminScope scope) {
+                              RouteRepository routes, StopRepository stops, AdminScope scope, SettingsService settings) {
+        this.settings = settings;
         this.routes = routes;
         this.stops = stops;
         this.scope = scope;
@@ -78,6 +84,12 @@ public class BusAdminController {
 
     public record StatusRequest(String status, String reason) {}
 
+    public record ApprovalPolicy(boolean cityAdminCanApprove) {}
+
+    /** Lets the admin portal show or hide Approve / Reject for City Admin. */
+    @GetMapping("/operators/approval-policy")
+    public ApprovalPolicy approvalPolicy() { return new ApprovalPolicy(settings.getBool(CITY_ADMIN_APPROVAL_KEY, true)); }
+
     /**
      * Super Admin: any status change. City Admin: approve or reject operators based in their own cities
      * (see OperatorService.cityAdminMayChange); suspend and reinstate stay with Super Admin.
@@ -86,6 +98,9 @@ public class BusAdminController {
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','CITY_ADMIN')")
     public BusOperator operatorStatus(@PathVariable Long id, @RequestBody StatusRequest r) {
         if (!CurrentUser.require().has(com.ridebokking.user.Role.SUPER_ADMIN)) {
+            if (!settings.getBool(CITY_ADMIN_APPROVAL_KEY, true)) {
+                throw ApiException.forbidden("Super Admin has turned off operator approval by City Admin");
+            }
             BusOperator op = operatorOrThrow(id);
             scope.checkCity(op.getBaseCityId());
             String next = r.status() == null ? null : r.status().trim().toUpperCase();

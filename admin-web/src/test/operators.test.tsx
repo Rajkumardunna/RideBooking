@@ -15,11 +15,12 @@ const op = (id: number, name: string, status: string, baseCityId: number | null)
   id, name, contactPhone: '9876543210', status, supportsTransfer: false, ratingAvg: 0, ratingCount: 0, ownerUserId: 9, createdAt: '2026-12-16T10:00:00Z', baseCityId,
 });
 
-function setup(roles: string[]) {
+function setup(roles: string[], cityAdminCanApprove = true) {
   const user = { id: 1, phone: '9000000002', fullName: 'Me', roles: ['CUSTOMER', ...roles] };
   const answers: Record<string, unknown> = {
     '/api/me': user,
     '/api/admin/cities': [{ id: 1, name: 'Hyderabad' }],
+    '/api/admin/bus/operators/approval-policy': { cityAdminCanApprove },
     '/api/admin/bus/operators': [op(1, 'New Travels', 'PENDING', 1), op(2, 'Live Travels', 'APPROVED', 1), op(3, 'Paused Travels', 'SUSPENDED', 1), op(4, 'Old Travels', 'APPROVED', null)],
   };
   const fetchFn = (async (url: string) => {
@@ -53,8 +54,16 @@ describe('Bus Operators page', () => {
     expect(screen.queryByRole('tab', { name: 'Corporate accounts' })).toBeNull();
   });
 
+  it('City Admin cannot approve when Super Admin turned it off', async () => {
+    setup(['CITY_ADMIN'], false);
+    expect(await screen.findByText(/approval by City Admin is turned off/)).toBeInTheDocument();
+    const pending = await rowOf('New Travels');
+    expect(within(pending).queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(within(pending).queryByRole('button', { name: 'Reject' })).toBeNull();
+  });
+
   it('Super Admin also suspends, reinstates and sets the base city', async () => {
-    setup(['SUPER_ADMIN']);
+    setup(['SUPER_ADMIN'], false);
     expect(within(await rowOf('New Travels')).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(within(await rowOf('Live Travels')).getByRole('button', { name: 'Suspend' })).toBeInTheDocument();
     expect(within(await rowOf('Paused Travels')).getByRole('button', { name: 'Reinstate' })).toBeInTheDocument();

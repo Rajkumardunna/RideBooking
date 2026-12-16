@@ -45,8 +45,11 @@ export function OperatorsPage() {
 function OperatorList() {
   const { api } = useAuth();
   // Approve / reject: Super Admin and City Admin (backend limits City Admin to its own cities). Suspend / reinstate: Super Admin.
-  const canApprove = useCan(SUPER, CITY);
+  // City Admin approval can be switched off by Super Admin (System Configuration > BUS > bus.operator_approval.city_admin).
+  const isCity = useCan(CITY);
   const isSuper = useCan(SUPER);
+  const { data: policy } = useAsync(() => api.get<{ cityAdminCanApprove: boolean }>('/api/admin/bus/operators/approval-policy').catch(() => ({ cityAdminCanApprove: false })), []);
+  const canApprove = isSuper || (isCity && !!policy?.cityAdminCanApprove);
   const [status, setStatus] = useState('');
   const { data, error, loading, reload } = useAsync(() => api.get<BusOperator[]>('/api/admin/bus/operators' + query({ status })), [status]);
   const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities').catch(() => [] as { id: number; name: string }[]), []);
@@ -62,6 +65,8 @@ function OperatorList() {
       <div className="card-head filters">
         <SelectField label="Status" value={status} onChange={setStatus} options={['', 'PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED'].map((s) => ({ value: s, label: s || 'Any' }))} />
       </div>
+      {isCity && !isSuper && policy && !policy.cityAdminCanApprove &&
+        <div className="alert alert-info" role="status">Operator approval by City Admin is turned off. Super Admin approves new operators.</div>}
       <DataTable<BusOperator> rows={data} loading={loading} error={error} onRetry={reload} rowKey={(o) => o.id} caption="Operators" emptyText="No operators"
         columns={[
           { key: 'name', header: 'Operator', render: (o) => <><b>{o.name}</b><div className="small muted">{o.legalName}</div></> },

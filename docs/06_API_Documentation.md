@@ -80,6 +80,7 @@ File: `backend/src/main/java/com/ridebokking/bus/web/BusAdminController.java`
 | GET | `/api/admin/bus/operators/{id}/staff` | logged-in / see path rule | operatorStaff |
 | POST | `/api/admin/bus/operators/{id}/status` | SUPER_ADMIN, CITY_ADMIN | operatorStatus. City Admin: approve/reject operators of their cities only; suspend/reinstate is Super Admin only. |
 | PUT | `/api/admin/bus/operators/{id}/city` | SUPER_ADMIN | Set an operator's base city (`cityId`, `reason`). |
+| GET | `/api/admin/bus/operators/approval-policy` | admins | `{cityAdminCanApprove}` from setting `bus.operator_approval.city_admin` (Super Admin, System Configuration > BUS; default on). Off: City Admin cannot approve/reject. |
 | GET | `/api/admin/bus/offers` | logged-in / see path rule | offers |
 | POST | `/api/admin/bus/offers` | SUPER_ADMIN | createOffer |
 | PUT | `/api/admin/bus/offers/{id}` | SUPER_ADMIN | updateOffer |
