@@ -1,5 +1,5 @@
 import type { UserView } from './lib/api';
-import { useAuth } from './lib/auth';
+import { sessionEndedText, useAuth } from './lib/auth';
 import { ALL_ADMINS } from './nav';
 import { BrandMark } from './ui/Icon';
 import { SignInForm } from './SignInForm';
@@ -20,7 +20,7 @@ export function adminRole(roles: string[]): string | undefined {
  * Other accounts are signed out again with a clear message. The server checks every request, whatever the page.
  */
 export function Login() {
-  const { logout } = useAuth();
+  const { logout, sessionEnded } = useAuth();
 
   const checkRole = async (u: UserView) => {
     if (!adminRole(u.roles)) {
@@ -46,7 +46,7 @@ export function Login() {
         <div className="small" style={{ color: '#7c8aa5' }}>@rajkumardunna</div>
       </section>
       <section className="login-pane">
-        <SignInForm heading="Admin sign in" onSignedIn={checkRole}>
+        <SignInForm heading="Admin sign in" notice={sessionEndedText(sessionEnded)} onSignedIn={checkRole}>
           <p className="small muted" style={{ margin: 0 }}>Admin accounts are created by a Super Admin; there is no public sign-up.
             New staff set their password with <b>Forgot password?</b>.</p>
         </SignInForm>

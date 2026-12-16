@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAuth } from './lib/auth';
+import { sessionEndedText, useAuth } from './lib/auth';
 import { SignInForm } from './SignInForm';
 import { SignUpForm } from './SignUpForm';
 import { BrandMark } from './ui/Icon';
@@ -10,7 +10,7 @@ import { BrandMark } from './ui/Icon';
  * `allowed` = roles that may use this dashboard (any signed-in person may register a travels).
  */
 export function Login({ title, subtitle, allowed }: { title: string; subtitle: string; allowed?: string[] }) {
-  const { logout } = useAuth();
+  const { logout, sessionEnded } = useAuth();
   const [view, setView] = useState<{ mode: 'signin' | 'signup'; phone?: string }>({ mode: 'signin' });
   return (
     <div className="login-wrap">
@@ -29,7 +29,7 @@ export function Login({ title, subtitle, allowed }: { title: string; subtitle: s
         {view.mode === 'signup' ? (
           <SignUpForm onSignIn={(phone) => setView({ mode: 'signin', phone })} />
         ) : (
-          <SignInForm key={view.phone ?? ''} heading="Bus Operator sign in" initialPhone={view.phone} onSignedIn={async (u) => {
+          <SignInForm key={view.phone ?? ''} heading="Bus Operator sign in" notice={sessionEndedText(sessionEnded)} initialPhone={view.phone} onSignedIn={async (u) => {
             if (allowed && !allowed.some((r) => u.roles.includes(r))) {
               await logout();
               throw new Error('This account cannot use this dashboard.');

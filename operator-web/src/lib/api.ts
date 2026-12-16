@@ -53,6 +53,15 @@ export interface Storage {
 
 type FetchFn = typeof fetch;
 
+/** Staff portals sign out after this long with no mouse, keyboard or touch use in the tab. */
+export const IDLE_LIMIT_MS = 30 * 60_000;
+/** While a tab is open it notes "still open" every HEARTBEAT_MS. A sign-in found older than this when the page
+ *  opens belongs to a closed tab or a closed browser (restored by "Continue where you left off"), so it is ended. */
+export const CLOSED_GRACE_MS = 3 * 60_000;
+export const HEARTBEAT_MS = 30_000;
+/** Why a staff sign-in was ended without the user pressing Sign out. */
+export type SessionEnd = 'idle' | 'closed';
+
 /**
  * Staff portals keep the sign-in per browser tab (sessionStorage), so two tabs can be signed in as different admins
  * (for example Super Admin in one tab and City Admin in another) without one tab signing the other out or overwriting
@@ -89,6 +98,7 @@ export class ApiClient {
   private fetchFn: FetchFn;
   private refreshing: Promise<RefreshOutcome> | null = null;
   private listeners = new Set<() => void>();
+  private openCheck: SessionEnd | null | undefined = undefined;
 
   constructor(opts: ApiClientOptions) {
     this.base = opts.base ?? API_BASE;
@@ -114,6 +124,67 @@ export class ApiClient {
     this.storage.removeItem(this.key + '.access');
     this.storage.removeItem(this.key + '.refresh');
     this.storage.removeItem(this.key + '.user');
+    this.storage.removeItem(this.key + '.seen');
+    this.storage.removeItem(this.key + '.active');
+  }
+
+  /** Notes that the page is still open (`seen`) and, when `active`, that the user just used it. */
+  touch(now = Date.now(), active = false) {
+    if (!this.accessToken) return;
+    this.storage.setItem(this.key + '.seen', String(now));
+    if (active) this.storage.setItem(this.key + '.active', String(now));
+  }
+
+  private startedNow() { this.touch(Date.now(), true); }
+
+  /**
+   * Whether the stored sign-in must end. `onOpen` = the page is just opening: a sign-in whose tab stopped noting
+   * "still open" more than CLOSED_GRACE_MS ago was left by a closed tab or browser. A reload stays signed in.
+   */
+  staleReason(now = Date.now(), idleMs = IDLE_LIMIT_MS, onOpen = false): SessionEnd | null {
+    if (!this.accessToken) return null;
+    const seen = Number(this.storage.getItem(this.key + '.seen')) || 0;
+    const active = Number(this.storage.getItem(this.key + '.active')) || 0;
+    if (onOpen && now - seen > CLOSED_GRACE_MS) return 'closed';
+    if (now - active > idleMs) return 'idle';
+    return null;
+  }
+
+  /** The check made once when the page opens; the answer is kept, so it is the same however often it is asked. */
+  checkOnOpen(idleMs = IDLE_LIMIT_MS, now = Date.now()): SessionEnd | null {
+    if (this.openCheck === undefined) {
+      this.openCheck = this.staleReason(now, idleMs, true);
+      if (this.openCheck) this.endSession();
+    }
+    return this.openCheck;
+  }
+
+  /**
+   * Ends the sign-in on this page at once and, in the background, on the server too (so the old refresh token
+   * cannot be used again). Signing in again straight away is safe: the new tokens are not touched.
+   */
+  endSession() {
+    const at = this.accessToken;
+    const rt = this.refreshToken;
+    this.clear();
+    this.emitLogout();
+    void this.revoke(at, rt);
+  }
+
+  private async revoke(at: string | null, rt: string | null) {
+    const post = (path: string, body: unknown, token?: string | null) => this.fetchFn(this.base + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+      body: JSON.stringify(body),
+    });
+    try {
+      if (at && (await post('/api/auth/logout', {}, at)).ok) return;
+      if (!rt) return;
+      const res = await post('/api/auth/refresh', { refreshToken: rt });
+      if (!res.ok) return;
+      const t = (await res.json()) as TokenResponse;
+      await post('/api/auth/logout', {}, t.accessToken);
+    } catch { /* offline: the server session runs out by itself */ }
   }
 
   onLogout(fn: () => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
@@ -125,6 +196,7 @@ export class ApiClient {
       phone, password, device: { deviceId: 'web-' + this.key, deviceName: 'Web dashboard', platform: 'WEB' },
     }, { auth: false });
     this.saveTokens(t);
+    this.startedNow();
     return t;
   }
 
@@ -134,6 +206,7 @@ export class ApiClient {
       phone, otp, device: { deviceId: 'web-' + this.key, deviceName: 'Web dashboard', platform: 'WEB' },
     }, { auth: false });
     this.saveTokens(t);
+    this.startedNow();
     return t;
   }
 
@@ -147,6 +220,7 @@ export class ApiClient {
       device: { deviceId: 'web-' + this.key, deviceName: 'Web dashboard', platform: 'WEB' },
     }, { auth: false });
     this.saveTokens(t);
+    this.startedNow();
     return t;
   }
 

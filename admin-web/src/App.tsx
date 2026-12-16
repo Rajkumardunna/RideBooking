@@ -35,7 +35,7 @@ export function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <AuthProvider api={adminApi}>
+        <AuthProvider api={adminApi} sessionGuard>
           <Gate />
         </AuthProvider>
       </ToastProvider>
