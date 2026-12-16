@@ -104,6 +104,25 @@ void main() {
     });
   });
 
+  group('SeatGeometry', () {
+    BusSeat b(String n, String deck, int row, int col, String type, double price, {String status = 'AVAILABLE'}) => BusSeat(
+        number: n, deck: deck, row: row, col: col, type: type, position: null, ladiesOnly: false, status: status, lockedByMe: false, price: price);
+    test('berths take two rows, walkway found, prices grouped, lower deck first', () {
+      final lower = [b('L1', 'LOWER', 0, 0, 'SLEEPER', 1149), b('L2', 'LOWER', 0, 2, 'SEATER', 690), b('L3', 'LOWER', 1, 2, 'SEATER', 690, status: 'BOOKED')];
+      final upper = [b('U1', 'UPPER', 0, 0, 'SLEEPER', 949)];
+      expect(SeatGeometry.rowSpan(lower[0], lower), 2);
+      expect(SeatGeometry.rowSpan(lower[1], lower), 1);
+      expect(SeatGeometry.rows(lower), 2);
+      expect(SeatGeometry.cols(lower), 3);
+      expect(SeatGeometry.walkways(lower), [1]);
+      expect(SeatGeometry.priceGroups([...lower, ...upper]).map((e) => '${e.key}:${e.value}').toList(), ['690:1', '949:1', '1149:1']);
+      expect(SeatGeometry.deckOrder([...upper, ...lower]), ['LOWER', 'UPPER']);
+      // Older layouts with berths on every row stay one row each.
+      final old = [b('1', 'LOWER', 0, 0, 'SLEEPER', 500), b('2', 'LOWER', 1, 0, 'SLEEPER', 500)];
+      expect(SeatGeometry.rowSpan(old[0], old), 1);
+    });
+  });
+
   group('SeatRules', () {
     test('select, unselect, limit and unavailable', () {
       final rules = SeatRules(maxSeats: 2);

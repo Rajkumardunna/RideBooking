@@ -655,5 +655,12 @@
   "splash_loading": "Getting your journey ready",
   "error_timeout": "The server is taking too long to answer. It may be starting up; please try again in a minute.",
   "startup_problem_title": "Cannot connect right now",
-  "startup_problem_body": "We could not reach RideBooking to open your account. You are still signed in. Check your internet; the server may also be starting up, which can take up to a minute."
+  "startup_problem_body": "We could not reach RideBooking to open your account. You are still signed in. Check your internet; the server may also be starting up, which can take up to a minute.",
+  "seat_sold_out": "Sold out",
+  "seat_all_prices": "All",
+  "seat_count": "{n} seats",
+  "seat_walkway": "WALKWAY",
+  "seat_booked_woman": "Booked by a woman",
+  "seat_for_women": "For women",
+  "seat_available": "Available"
 }

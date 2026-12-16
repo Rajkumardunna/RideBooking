@@ -4,7 +4,7 @@ import { MANAGE } from '../nav';
 import { useStaffCan } from '../op';
 import { BoolBadge, DataTable, EmptyState, Modal, PageHeader, SearchSelect, SelectField, TextField, errorText, useAsync, useToast } from '../ui/components';
 import { ActionButton, FormButton, FormField, toValues } from '../ui/resource';
-import { Deck, EditorSeat, SeatKind, SeatMap, generateLayout, toSeatSpec, validateLayout } from '../ui/SeatEditor';
+import { BUS_TYPES, BusPlan, DeckPlan, EditorSeat, SeatKind, SeatMap, buildBusLayout, toSeatSpec, validateLayout } from '../ui/SeatEditor';
 
 export const AMENITIES = ['WIFI', 'CHARGING', 'WATER', 'BLANKET', 'READING_LIGHT', 'AC', 'TOILET', 'ENTERTAINMENT', 'GPS'];
 const SEAT_TYPES = [{ value: 'SEATER', label: 'Seater' }, { value: 'SEMI_SLEEPER', label: 'Semi-sleeper' }, { value: 'SLEEPER', label: 'Sleeper' }];
@@ -109,23 +109,43 @@ export function LayoutsPage() {
   );
 }
 
+const copyPlan = (p: BusPlan): BusPlan => ({ ...p, decks: p.decks.map((d) => ({ ...d })) });
+const SIDE_COUNTS = [{ value: '1', label: '1 seat' }, { value: '2', label: '2 seats' }, { value: '3', label: '3 seats' }];
+
+/** Plain words for a deck plan, e.g. "Lower deck: 1 sleeper | walkway | 2 seaters". */
+export function describeDeck(d: DeckPlan): string {
+  const kind = (k: SeatKind, n: number) => n + ' ' + (k === 'SLEEPER' ? 'sleeper' : k === 'SEMI_SLEEPER' ? 'semi-sleeper' : 'seater') + (n > 1 ? 's' : '');
+  return `${kind(d.leftKind, d.left)} | walkway | ${kind(d.rightKind, d.right)}`;
+}
+
 function LayoutEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { api } = useAuth();
   const toast = useToast();
   const [name, setName] = useState('');
-  const [rows, setRows] = useState('10');
-  const [cols, setCols] = useState('5');
-  const [aisle, setAisle] = useState('2');
-  const [decks, setDecks] = useState('LOWER');
-  const [kind, setKind] = useState<SeatKind>('SEATER');
+  const [busType, setBusType] = useState(BUS_TYPES[0].id);
+  const [plan, setPlan] = useState<BusPlan>(copyPlan(BUS_TYPES[0].plan));
   const [seats, setSeats] = useState<EditorSeat[]>([]);
   const [errs, setErrs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const chooseType = (id: string) => {
+    setBusType(id);
+    const t = BUS_TYPES.find((x) => x.id === id);
+    if (t) setPlan(copyPlan(t.plan));
+  };
+  const setDeck = (i: number, patch: Partial<DeckPlan>) => { setBusType('CUSTOM'); setPlan({ ...plan, decks: plan.decks.map((d, j) => (j === i ? { ...d, ...patch } : d)) }); };
+  const setDecks = (v: string) => {
+    setBusType('CUSTOM');
+    const lower = { ...plan.decks[0], deck: 'LOWER' as const };
+    setPlan({ ...plan, decks: v === 'BOTH' ? [lower, { ...(plan.decks[1] ?? lower), deck: 'UPPER' }] : [lower] });
+  };
   const generate = () => {
-    const r = Number(rows), c = Number(cols), a = Number(aisle);
-    if (!(r >= 1 && r <= 20 && c >= 2 && c <= 6 && a >= 0 && a < c)) { setErrs(['Rows 1–20, columns 2–6, aisle column inside the columns']); return; }
+    const len = Number(plan.length);
+    if (!(len >= 2 && len <= 20)) { setErrs(['Bus length must be 2 to 20 seat rows']); return; }
+    const built = buildBusLayout({ ...plan, length: len });
+    if (built.length > 80) { setErrs([`This makes ${built.length} seats; a layout can have at most 80. Make the bus shorter.`]); return; }
     setErrs([]);
-    setSeats(generateLayout({ rows: r, cols: c, aisleCol: a, decks: (decks === 'BOTH' ? ['LOWER', 'UPPER'] : ['LOWER']) as Deck[], kind }));
+    setSeats(built);
+    if (!name.trim()) setName(BUS_TYPES.find((t) => t.id === busType)?.label.replace(/ \(.*\)$/, '') + ' ' + built.length);
   };
   const save = async () => {
     const e = validateLayout(seats);
@@ -141,16 +161,30 @@ function LayoutEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     <div className="card card-pad stack">
       <h2>New seat layout</h2>
       <div className="form-grid">
-        <TextField label="Layout name *" value={name} onChange={setName} placeholder="e.g. 2+1 Sleeper 30" />
-        <TextField label="Rows" type="number" value={rows} onChange={setRows} min={1} max={20} />
-        <TextField label="Columns (incl. aisle)" type="number" value={cols} onChange={setCols} min={2} max={6} />
-        <TextField label="Aisle column (0 = first)" type="number" value={aisle} onChange={setAisle} min={0} max={5} />
-        <SelectField label="Decks" value={decks} onChange={setDecks} options={[{ value: 'LOWER', label: 'Single deck' }, { value: 'BOTH', label: 'Lower + upper' }]} />
-        <SelectField label="Seat type" value={kind} onChange={(v) => setKind(v as SeatKind)} options={SEAT_TYPES} />
+        <SelectField label="Bus type" value={busType} onChange={chooseType}
+          options={[...BUS_TYPES.map((t) => ({ value: t.id, label: t.label })), { value: 'CUSTOM', label: 'Custom (choose below)' }]} />
+        <TextField label="Bus length (seat rows)" type="number" value={String(plan.length)} onChange={(v) => { setBusType('CUSTOM'); setPlan({ ...plan, length: Number(v) }); }} min={2} max={20} />
+        <SelectField label="Decks" value={plan.decks.length > 1 ? 'BOTH' : 'LOWER'} onChange={setDecks}
+          options={[{ value: 'LOWER', label: 'Single deck' }, { value: 'BOTH', label: 'Lower + upper' }]} />
+        <label className="check" style={{ alignSelf: 'end' }}><input type="checkbox" checked={plan.backRow}
+          onChange={(e) => { setBusType('CUSTOM'); setPlan({ ...plan, backRow: e.target.checked }); }} />Full back row (seat in the walkway)</label>
       </div>
-      <div className="row"><button className="btn" onClick={generate}>Generate seats</button><span className="small muted">Then click a seat to rename it, change type, mark ladies-only or remove it.</span></div>
+      {plan.decks.map((d, i) => (
+        <fieldset key={d.deck} className="card card-pad" style={{ border: '1px solid var(--border)' }}>
+          <legend className="small"><b>{d.deck === 'UPPER' ? 'Upper deck' : plan.decks.length > 1 ? 'Lower deck' : 'Seats'}</b> · {describeDeck(d)}</legend>
+          <div className="form-grid">
+            <SelectField label="Left of walkway" value={String(d.left)} onChange={(v) => setDeck(i, { left: Number(v) })} options={SIDE_COUNTS} />
+            <SelectField label="Left seat type" value={d.leftKind} onChange={(v) => setDeck(i, { leftKind: v as SeatKind })} options={SEAT_TYPES} />
+            <SelectField label="Right of walkway" value={String(d.right)} onChange={(v) => setDeck(i, { right: Number(v) })} options={SIDE_COUNTS} />
+            <SelectField label="Right seat type" value={d.rightKind} onChange={(v) => setDeck(i, { rightKind: v as SeatKind })} options={SEAT_TYPES} />
+          </div>
+        </fieldset>
+      ))}
+      <div className="row"><button className="btn" onClick={generate}>Generate seats</button>
+        <span className="small muted">A sleeper berth is two seat rows long. After generating, click a seat to rename it, change its type, mark it for ladies or remove it; click an empty place to add a seat.</span></div>
       {errs.length > 0 && <div className="alert alert-bad" role="alert">{errs.map((e) => <div key={e}>{e}</div>)}</div>}
-      {seats.length > 0 ? <SeatMap seats={seats} onChange={setSeats} /> : <EmptyState title="No seats yet" text="Choose the size and press Generate seats." />}
+      <TextField label="Layout name *" value={name} onChange={setName} placeholder="e.g. 2+1 Sleeper 36" />
+      {seats.length > 0 ? <SeatMap seats={seats} onChange={setSeats} /> : <EmptyState title="No seats yet" text="Choose the bus type and press Generate seats." />}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn" onClick={onClose} disabled={busy}>Cancel</button>
         <button className="btn btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : `Save layout (${seats.length} seats)`}</button>
@@ -163,6 +197,39 @@ function LayoutEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
 interface StopDraft { name: string; address: string; latitude: string; longitude: string; stopType: 'BOARDING' | 'DROPPING'; minutesFromStart: string }
 const emptyStop = (t: StopDraft['stopType'], m: string): StopDraft => ({ name: '', address: '', latitude: '', longitude: '', stopType: t, minutesFromStart: m });
+
+/** "17.385, 78.4867", or a Google Maps / OpenStreetMap link, to { lat, lng }. Null when no place is found. */
+export function parseLocation(text: string): { lat: string; lng: string } | null {
+  const t = decodeURIComponent(text.trim());
+  const pats = [/@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/, /[?&](?:q|query|ll|center|destination)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+    /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/, /#map=\d+\/(-?\d{1,2}\.\d+)\/(-?\d{1,3}\.\d+)/, /^(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)$/];
+  for (const p of pats) {
+    const m = t.match(p);
+    if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) return { lat: m[1], lng: m[2] };
+  }
+  return null;
+}
+
+/** Minutes after the start for a clock time, counting forward past midnight from the previous stop. */
+export function minutesAfterStart(start: string, time: string, notBefore = 0): number | null {
+  const toMin = (x: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(x); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const a = toMin(start), b = toMin(time);
+  if (a === null || b === null) return null;
+  let d = b - a;
+  while (d < notBefore) d += 24 * 60;
+  return d;
+}
+
+/** Clock time of a stop for a start time, e.g. start 22:00 + 150 minutes = "00:30 (next day)". */
+export function clockAfter(start: string, minutes: number): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(start);
+  if (!m) return '';
+  const total = Number(m[1]) * 60 + Number(m[2]) + minutes;
+  const day = Math.floor(total / 1440), mm = ((total % 1440) + 1440) % 1440;
+  return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}` + (day > 0 ? (day === 1 ? ' (next day)' : ` (day ${day + 1})`) : '');
+}
+
+export const hoursMinutes = (min: number) => `${Math.floor(min / 60)} h ${min % 60} min`;
 
 /** Checks a new route before it is sent. Returns a list of problems. */
 export function checkRoute(r: { fromCityId: string; toCityId: string; distanceKm: string; durationMinutes: string; stops: StopDraft[] }): string[] {
@@ -216,7 +283,7 @@ export function RoutesPage() {
             columns={[
               { key: 'stopType', header: 'Type', render: (s) => <span className={'badge ' + (s.stopType === 'BOARDING' ? 'badge-ok' : 'badge-info')}>{s.stopType}</span> },
               { key: 'name', header: 'Stop' }, { key: 'address', header: 'Address' },
-              { key: 'm', header: 'Minutes from start', render: (s) => s.minutesFromStart },
+              { key: 'm', header: 'Time after start', render: (s) => hoursMinutes(s.minutesFromStart) },
             ]} />
         </Modal>
       )}
@@ -228,20 +295,53 @@ export function RoutesPage() {
 function RouteForm({ cities, onClose, onSaved }: { cities: City[]; onClose: () => void; onSaved: () => void }) {
   const { api } = useAuth();
   const toast = useToast();
-  const [f, setF] = useState({ fromCityId: '', toCityId: '', distanceKm: '', durationMinutes: '' });
+  const [f, setF] = useState({ fromCityId: '', toCityId: '', distanceKm: '', hours: '', minutes: '' });
+  const [start, setStart] = useState('');
+  const [times, setTimes] = useState<string[]>(['', '']);
   const [stops, setStops] = useState<StopDraft[]>([emptyStop('BOARDING', '0'), emptyStop('DROPPING', '')]);
   const [errs, setErrs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState<number | null>(null);
   const cityOpts = [{ value: '', label: '— choose —' }, ...cities.map((c) => ({ value: String(c.id), label: c.name }))];
+  const cityName = (id: string) => cities.find((c) => String(c.id) === id)?.name ?? '';
+  const durationMinutes = (Number(f.hours) || 0) * 60 + (Number(f.minutes) || 0);
   const setStop = (i: number, patch: Partial<StopDraft>) => setStops(stops.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  const setTime = (i: number, t: string) => {
+    const nt = times.map((x, j) => (j === i ? t : x));
+    setTimes(nt);
+    const m = start ? minutesAfterStart(start, t) : null;
+    if (m !== null) setStop(i, { minutesFromStart: String(m) });
+  };
+  const changeStart = (v: string) => {
+    setStart(v);
+    // Keep the minutes; show each stop's clock time for the new start.
+    setTimes(stops.map((s) => (s.minutesFromStart === '' ? '' : clockAfter(v, Number(s.minutesFromStart)).slice(0, 5))));
+  };
+  const setLocationText = (i: number, which: 'latitude' | 'longitude', v: string) => {
+    const loc = parseLocation(v);
+    if (loc && (v.includes(',') || v.includes('/') || v.includes(' '))) setStop(i, { latitude: loc.lat, longitude: loc.lng });
+    else setStop(i, { [which]: v } as Partial<StopDraft>);
+  };
+  const mapSearch = (s: StopDraft) => {
+    const q = s.latitude && s.longitude ? `${s.latitude},${s.longitude}` : [s.name, s.address, cityName(s.stopType === 'BOARDING' ? f.fromCityId : f.toCityId)].filter(Boolean).join(', ');
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q || 'bus stand');
+  };
+  const locateMe = (i: number) => {
+    if (!navigator.geolocation) { setErrs(['This browser cannot share your location. Paste the location from Google Maps instead.']); return; }
+    setLocating(i);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setStop(i, { latitude: p.coords.latitude.toFixed(6), longitude: p.coords.longitude.toFixed(6) }); setLocating(null); },
+      () => { setErrs(['Location not shared. Allow location for this site, or paste the location from Google Maps.']); setLocating(null); },
+      { enableHighAccuracy: true, timeout: 15000 });
+  };
   const save = async () => {
-    const e = checkRoute({ ...f, stops });
+    const e = checkRoute({ ...f, durationMinutes: String(durationMinutes), stops });
     setErrs(e);
     if (e.length) return;
     setBusy(true);
     try {
       await api.post('/api/operator/routes', {
-        fromCityId: Number(f.fromCityId), toCityId: Number(f.toCityId), distanceKm: Math.round(Number(f.distanceKm)), durationMinutes: Math.round(Number(f.durationMinutes)),
+        fromCityId: Number(f.fromCityId), toCityId: Number(f.toCityId), distanceKm: Math.round(Number(f.distanceKm)), durationMinutes,
         stops: stops.map((s) => ({ name: s.name.trim(), address: s.address.trim() || null, stopType: s.stopType, minutesFromStart: Number(s.minutesFromStart),
           latitude: s.latitude ? Number(s.latitude) : null, longitude: s.longitude ? Number(s.longitude) : null })),
       });
@@ -249,6 +349,8 @@ function RouteForm({ cities, onClose, onSaved }: { cities: City[]; onClose: () =
       onSaved();
     } catch (x) { setErrs([errorText(x)]); } finally { setBusy(false); }
   };
+  const addStop = (t: StopDraft['stopType']) => { setStops([...stops, emptyStop(t, t === 'BOARDING' ? '0' : '')]); setTimes([...times, t === 'BOARDING' ? start : '']); };
+  const removeStop = (i: number) => { setStops(stops.filter((_, j) => j !== i)); setTimes(times.filter((_, j) => j !== i)); };
   return (
     <Modal title="New route" onClose={onClose} footer={<>
       <button className="btn" onClick={onClose} disabled={busy}>Cancel</button>
@@ -256,11 +358,15 @@ function RouteForm({ cities, onClose, onSaved }: { cities: City[]; onClose: () =
     </>}>
       <div className="stack">
         {errs.length > 0 && <div className="alert alert-bad" role="alert">{errs.map((e) => <div key={e}>{e}</div>)}</div>}
+        <div className="alert alert-info small" style={{ margin: 0 }}>A route is the road and its stops, used again and again. The <b>travel date</b> and the
+          <b> departure time</b> of each bus are set in <b>Trips &amp; Schedules</b>. Here, give the usual start time and the time at each stop.</div>
         <div className="form-grid">
           <SearchSelect label="From city *" value={f.fromCityId} onChange={(v) => setF({ ...f, fromCityId: v })} options={cityOpts} />
           <SearchSelect label="To city *" value={f.toCityId} onChange={(v) => setF({ ...f, toCityId: v })} options={cityOpts} />
           <TextField label="Distance (km) *" type="number" value={f.distanceKm} onChange={(v) => setF({ ...f, distanceKm: v })} min={1} />
-          <TextField label="Duration (minutes) *" type="number" value={f.durationMinutes} onChange={(v) => setF({ ...f, durationMinutes: v })} min={1} />
+          <TextField label="Journey time: hours *" type="number" value={f.hours} onChange={(v) => setF({ ...f, hours: v })} min={0} max={72} />
+          <TextField label="Journey time: minutes" type="number" value={f.minutes} onChange={(v) => setF({ ...f, minutes: v })} min={0} max={59} />
+          <TextField label="Usual start time" type="time" value={start} onChange={changeStart} />
         </div>
         <h3>Stops</h3>
         {stops.map((s, i) => (
@@ -269,17 +375,28 @@ function RouteForm({ cities, onClose, onSaved }: { cities: City[]; onClose: () =
               options={[{ value: 'BOARDING', label: 'Boarding point' }, { value: 'DROPPING', label: 'Dropping point' }]} />
             <TextField label="Name *" value={s.name} onChange={(v) => setStop(i, { name: v })} />
             <TextField label="Address" value={s.address} onChange={(v) => setStop(i, { address: v })} />
-            <TextField label="Minutes from start *" type="number" value={s.minutesFromStart} onChange={(v) => setStop(i, { minutesFromStart: v })} min={0} />
-            <TextField label="Latitude" value={s.latitude} onChange={(v) => setStop(i, { latitude: v })} />
-            <TextField label="Longitude" value={s.longitude} onChange={(v) => setStop(i, { longitude: v })} />
+            {start ? (
+              <TextField label={`Time at this stop *${s.minutesFromStart !== '' ? ' (' + hoursMinutes(Number(s.minutesFromStart)) + ' after start)' : ''}`}
+                type="time" value={times[i] ?? ''} onChange={(v) => setTime(i, v)} />
+            ) : (
+              <TextField label="Minutes after start *" type="number" value={s.minutesFromStart} onChange={(v) => setStop(i, { minutesFromStart: v })} min={0} />
+            )}
+            <TextField label="Latitude (or paste a Google Maps link)" value={s.latitude} onChange={(v) => setLocationText(i, 'latitude', v)} />
+            <TextField label="Longitude" value={s.longitude} onChange={(v) => setLocationText(i, 'longitude', v)} />
             <div className="field" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn btn-sm btn-danger" onClick={() => setStops(stops.filter((_, j) => j !== i))} disabled={stops.length <= 2}>Remove stop</button>
+              <div className="row" style={{ gap: 6 }}>
+                <a className="btn btn-sm" href={mapSearch(s)} target="_blank" rel="noopener noreferrer">Open map</a>
+                <button className="btn btn-sm" onClick={() => locateMe(i)} disabled={locating === i}>{locating === i ? 'Finding…' : 'Use my location'}</button>
+                <button className="btn btn-sm btn-danger" onClick={() => removeStop(i)} disabled={stops.length <= 2}>Remove stop</button>
+              </div>
             </div>
           </div>
         ))}
+        <div className="small muted">Location: press <b>Open map</b>, find the stop in Google Maps, copy the link (Share → Copy link) or the numbers it shows
+          (for example 17.3850, 78.4867) and paste them in Latitude. Both boxes fill in.</div>
         <div className="row">
-          <button className="btn btn-sm" onClick={() => setStops([...stops, emptyStop('BOARDING', '0')])}>+ Boarding point</button>
-          <button className="btn btn-sm" onClick={() => setStops([...stops, emptyStop('DROPPING', '')])}>+ Dropping point</button>
+          <button className="btn btn-sm" onClick={() => addStop('BOARDING')}>+ Boarding point</button>
+          <button className="btn btn-sm" onClick={() => addStop('DROPPING')}>+ Dropping point</button>
         </div>
       </div>
     </Modal>

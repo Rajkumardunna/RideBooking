@@ -74,3 +74,51 @@ class SeatRules {
           if ((ladiesBySeat[e.key] ?? false) && e.value != 'FEMALE') e.key,
       ];
 }
+
+/// How the seat map is drawn: a sleeper berth is two seat rows long when the place below it is free,
+/// walkway columns are inner columns with no seat except a back-row seat, and prices are grouped for the price buttons.
+class SeatGeometry {
+  static int rowSpan(BusSeat s, List<BusSeat> deck) {
+    if (s.type != 'SLEEPER') return 1;
+    return deck.any((o) => o.col == s.col && o.row == s.row + 1) ? 1 : 2;
+  }
+
+  static List<int> walkways(List<BusSeat> deck) {
+    if (deck.isEmpty) return const [];
+    final cols = deck.map((s) => s.col).reduce((a, b) => a > b ? a : b) + 1;
+    final lastRow = deck.map((s) => s.row).reduce((a, b) => a > b ? a : b);
+    // Empty inner column, or (on a longer bus) one whose only seat is the back-row seat.
+    return [
+      for (var c = 1; c < cols - 1; c++)
+        if (deck.where((s) => s.col == c).isEmpty ||
+            (lastRow >= 2 && deck.where((s) => s.col == c).length == 1 && deck.any((s) => s.col == c && s.row == lastRow)))
+          c,
+    ];
+  }
+
+  /// Rows of the deck on screen, counting the second row of a berth.
+  static int rows(List<BusSeat> deck) =>
+      deck.isEmpty ? 0 : deck.map((s) => s.row + rowSpan(s, deck)).reduce((a, b) => a > b ? a : b);
+
+  static int cols(List<BusSeat> deck) => deck.isEmpty ? 0 : deck.map((s) => s.col).reduce((a, b) => a > b ? a : b) + 1;
+
+  /// Every price (rounded) with the number of seats still free at that price, cheapest first.
+  static List<MapEntry<int, int>> priceGroups(List<BusSeat> seats) {
+    final m = <int, int>{};
+    for (final s in seats) {
+      final p = s.price.round();
+      m[p] = (m[p] ?? 0) + (s.selectable ? 1 : 0);
+    }
+    return m.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  }
+
+  /// Lower deck first, then upper, then any other.
+  static List<String> deckOrder(Iterable<BusSeat> seats) {
+    final d = seats.map((s) => s.deck).toSet();
+    return [
+      if (d.contains('LOWER')) 'LOWER',
+      if (d.contains('UPPER')) 'UPPER',
+      ...d.where((x) => x != 'LOWER' && x != 'UPPER'),
+    ];
+  }
+}

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
@@ -286,7 +288,7 @@ class _CustomerHomeState extends State<CustomerHome> {
           _PopularRoutes(key: ValueKey('pr$_refresh')),
 
           // ---------------- offers
-          _Offers(key: ValueKey('of$_refresh')),
+          OffersCarousel(key: ValueKey('of$_refresh')),
 
           // ---------------- safety and support
           const SizedBox(height: RbSpace.lg),
@@ -804,20 +806,58 @@ class _PopularRoutes extends StatelessWidget {
   }
 }
 
-class _Offers extends StatelessWidget {
-  const _Offers({super.key});
+/// Offers on the customer home: cards that slide by themselves every few seconds (left to right, then back to the
+/// first), and can be swiped by hand. Dots under the cards show which offer is shown.
+class OffersCarousel extends StatefulWidget {
+  const OffersCarousel({super.key});
+  @override
+  State<OffersCarousel> createState() => _OffersCarouselState();
+}
+
+class _OffersCarouselState extends State<OffersCarousel> {
+  static const slideEvery = Duration(seconds: 4);
+  final _pages = PageController(viewportFraction: 0.86);
+  late final Future<List<Map<String, dynamic>>> _load;
+  Timer? _timer;
+  int _page = 0;
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final api = context.read<AppState>().api;
+    _load = () async {
+      try {
+        return ((await api.get('/api/public/bus/offers', auth: false)) as List).cast<Map<String, dynamic>>();
+      } catch (_) {
+        return <Map<String, dynamic>>[];
+      }
+    }();
+    _load.then((l) {
+      if (!mounted) return;
+      _count = l.length;
+      if (_count > 1) _timer = Timer.periodic(slideEvery, (_) => _next());
+    });
+  }
+
+  void _next() {
+    if (!mounted || !_pages.hasClients || _count < 2) return;
+    final to = (_page + 1) % _count;
+    _pages.animateToPage(to, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final api = context.read<AppState>().api;
     final cs = Theme.of(context).colorScheme;
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: () async {
-        try {
-          return ((await api.get('/api/public/bus/offers', auth: false)) as List).cast<Map<String, dynamic>>();
-        } catch (_) {
-          return <Map<String, dynamic>>[];
-        }
-      }(),
+      future: _load,
       builder: (context, snap) {
         final list = snap.data ?? const [];
         if (list.isEmpty) return const SizedBox.shrink();
@@ -825,43 +865,61 @@ class _Offers extends StatelessWidget {
           _SectionHead(context.tr('offers')),
           SizedBox(
             height: 112,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
+            child: PageView.builder(
+              key: const Key('offers_carousel'),
+              controller: _pages,
+              padEnds: false,
               itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              onPageChanged: (i) => setState(() => _page = i),
               itemBuilder: (context, i) {
                 final o = list[i];
-                return Container(
-                  width: 250,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [cs.primary, Color.lerp(cs.primary, RbColors.ink, 0.5)!],
-                    ),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      const Icon(Icons.local_offer_rounded, color: Colors.white, size: 18),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
-                        child: Text('${o['code']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                return Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [cs.primary, Color.lerp(cs.primary, RbColors.ink, 0.5)!],
                       ),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        const Icon(Icons.local_offer_rounded, color: Colors.white, size: 18),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
+                          child: Text('${o['code']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                        ),
+                      ]),
+                      const Spacer(),
+                      Text('${o['title'] ?? ''}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text('${o['description'] ?? ''}',
+                          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE6ECF4), fontSize: 12.5)),
                     ]),
-                    const Spacer(),
-                    Text('${o['title'] ?? ''}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-                    Text('${o['description'] ?? ''}',
-                        maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE6ECF4), fontSize: 12.5)),
-                  ]),
+                  ),
                 );
               },
             ),
           ),
+          if (list.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (var i = 0; i < list.length; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: i == _page ? 18 : 7,
+                    height: 7,
+                    decoration: BoxDecoration(color: i == _page ? cs.primary : cs.outlineVariant, borderRadius: BorderRadius.circular(4)),
+                  ),
+              ]),
+            ),
         ]);
       },
     );

@@ -308,44 +308,110 @@ function DetailExtras({ d }: { d: TripDetail }) {
 
 function SeatLegend() {
   return (
-    <div className="legend small">
-      <span><i className="sw free" />Free</span><span><i className="sw sel" />Selected</span><span><i className="sw booked" />Booked</span>
-      <span><i className="sw ladies" />Women only</span><span><i className="sw held" />On hold</span>
+    <div className="legend small" aria-label="Seat legend">
+      <span><i className="sw free" />Available</span>
+      <span><i className="sw ladies" />For women</span>
+      <span><i className="sw sel" />Selected</span>
+      <span><i className="sw booked-f" />Booked by a woman</span>
+      <span><i className="sw booked" />Booked</span>
+      <span><i className="sw held" />On hold</span>
     </div>
   );
 }
 
-export function SeatMap({ seats, selected, onTap }: { seats: Seat[]; selected: string[]; onTap: (s: Seat) => void }) {
-  const decks = Array.from(new Set(seats.map((s) => s.deck))).sort();
+/** How many seat rows a seat covers on the map: a sleeper berth covers two when the place below it is free. */
+export function seatRows(s: Seat, deck: Seat[]): number {
+  if (s.seatType !== 'SLEEPER') return 1;
+  return deck.some((o) => o.col === s.col && o.row === s.row + 1) ? 1 : 2;
+}
+
+/** Walkway columns: inner columns with no seat except a back-row seat. */
+export function walkways(deck: Seat[]): number[] {
+  if (!deck.length) return [];
+  const cols = Math.max(...deck.map((s) => s.col)) + 1;
+  const out: number[] = [];
+  const lastRow = Math.max(...deck.map((s) => s.row));
+  // Empty inner column, or (on a longer bus) one whose only seat is the back-row seat.
+  for (let c = 1; c < cols - 1; c++) {
+    const inCol = deck.filter((s) => s.col === c);
+    if (inCol.length === 0 || (lastRow >= 2 && inCol.length === 1 && inCol[0].row === lastRow)) out.push(c);
+  }
+  return out;
+}
+
+/** Price buttons above the map: every price with the number of free seats at that price. */
+export function priceGroups(seats: Seat[]): { price: number; free: number }[] {
+  const m = new Map<number, number>();
+  seats.forEach((s) => { const p = Math.round(Number(s.price)); m.set(p, (m.get(p) ?? 0) + (seatSelectable(s) ? 1 : 0)); });
+  return Array.from(m.entries()).sort((a, b) => a[0] - b[0]).map(([price, free]) => ({ price, free }));
+}
+
+function Wheel() {
   return (
-    <div className="decks">
-      {decks.map((deck) => {
-        const ds = seats.filter((s) => s.deck === deck);
-        const maxRow = Math.max(...ds.map((s) => s.row));
-        const maxCol = Math.max(...ds.map((s) => s.col));
-        const at = new Map(ds.map((s) => [s.row + ':' + s.col, s]));
-        return (
-          <div key={deck} className="deck-wrap">
-            {decks.length > 1 && <div className="muted small">{label(deck)} deck</div>}
-            <div className="deck" style={{ gridTemplateColumns: `repeat(${maxCol + 1}, 44px)` }}>
-              {Array.from({ length: (maxRow + 1) * (maxCol + 1) }, (_, i) => {
-                const s = at.get(Math.floor(i / (maxCol + 1)) + ':' + (i % (maxCol + 1)));
-                if (!s) return <span key={i} />;
-                const isSel = selected.includes(s.seatNumber);
-                const booked = s.status === 'BOOKED' || s.status === 'BLOCKED';
-                const held = s.status === 'LOCKED' && !s.lockedByMe;
-                const cls = ['seat', s.seatType === 'SLEEPER' ? 'sleeper' : '', s.ladiesOnly ? 'ladies' : '', booked ? 'booked' : '', held ? 'locked' : '', isSel ? 'selected' : ''].join(' ');
-                const desc = `Seat ${s.seatNumber}${s.ladiesOnly ? ', women only' : ''}, ${booked ? 'booked' : held ? 'on hold' : isSel ? 'selected' : money(s.price)}`;
-                return (
-                  <button key={i} type="button" className={cls} aria-pressed={isSel} aria-label={desc} disabled={booked || held} onClick={() => onTap(s)}>
-                    <span>{s.seatNumber}</span>{!booked && <small>{Math.round(Number(s.price))}</small>}
-                  </button>
-                );
-              })}
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" role="img" aria-label="Driver">
+      <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /><path d="M3.5 10.5h6M14.5 10.5h6M12 14.5V21" />
+    </svg>
+  );
+}
+
+/**
+ * Seat map: Lower and Upper deck side by side, front (driver) at the top, walkway between the seats. Each seat shows
+ * its price, its number under it, "Sold out" when taken, a pink line for seats kept for women. The price buttons
+ * on top show which seats cost that much.
+ */
+export function SeatMap({ seats, selected, onTap }: { seats: Seat[]; selected: string[]; onTap: (s: Seat) => void }) {
+  const [price, setPrice] = useState<number | null>(null);
+  const decks = ['LOWER', 'UPPER'].filter((d) => seats.some((s) => s.deck === d))
+    .concat(Array.from(new Set(seats.map((s) => s.deck))).filter((d) => d !== 'LOWER' && d !== 'UPPER'));
+  const groups = priceGroups(seats);
+  return (
+    <div className="seatmap">
+      {groups.length > 1 && (
+        <div className="price-chips" role="group" aria-label="Filter seats by price">
+          <button type="button" className={'chip' + (price === null ? ' on' : '')} aria-pressed={price === null} onClick={() => setPrice(null)}>All</button>
+          {groups.map((g) => (
+            <button key={g.price} type="button" className={'chip' + (price === g.price ? ' on' : '')} aria-pressed={price === g.price}
+              onClick={() => setPrice(price === g.price ? null : g.price)}>
+              <small>{g.free} seat{g.free === 1 ? '' : 's'}</small>{money(g.price)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="decks">
+        {decks.map((deck) => {
+          const ds = seats.filter((s) => s.deck === deck);
+          const spans = new Map(ds.map((s) => [s.seatNumber, seatRows(s, ds)] as const));
+          const rows = Math.max(...ds.map((s) => s.row + (spans.get(s.seatNumber) ?? 1)));
+          const cols = Math.max(...ds.map((s) => s.col)) + 1;
+          const walk = walkways(ds);
+          return (
+            <div key={deck} className="deck-wrap">
+              <div className="deck-title"><b>{decks.length > 1 ? label(deck) : 'Seats'}</b>{deck === 'LOWER' && <span className="wheel"><Wheel /></span>}</div>
+              <div className="deck" style={{ gridTemplateColumns: `repeat(${cols}, var(--seat-col))`, gridTemplateRows: `repeat(${rows}, var(--seat-row))` }}>
+                {walk.map((c) => <div key={'w' + c} className="walkway" style={{ gridColumn: c + 1, gridRow: `1 / ${rows + 1}` }} aria-hidden="true"><span>WALKWAY</span></div>)}
+                {ds.map((s) => {
+                  const isSel = selected.includes(s.seatNumber);
+                  const booked = s.status === 'BOOKED' || s.status === 'BLOCKED';
+                  const held = s.status === 'LOCKED' && !s.lockedByMe;
+                  const span = spans.get(s.seatNumber) ?? 1;
+                  const dim = price !== null && Math.round(Number(s.price)) !== price;
+                  const cls = ['seat', span > 1 ? 'sleeper' : '', s.ladiesOnly ? 'ladies' : '', booked ? 'booked' : '', held ? 'locked' : '',
+                    isSel ? 'selected' : '', booked && s.bookedGender === 'FEMALE' ? 'by-woman' : '', dim ? 'dim' : ''].filter(Boolean).join(' ');
+                  const desc = `Seat ${s.seatNumber}${s.ladiesOnly ? ', women only' : ''}, ${booked ? (s.bookedGender === 'FEMALE' ? 'booked by a woman' : 'booked') : held ? 'on hold' : isSel ? 'selected' : money(s.price)}`;
+                  return (
+                    <div key={s.seatNumber} className="seat-cell" style={{ gridColumn: s.col + 1, gridRow: `${s.row + 1} / span ${span}` }}>
+                      <button type="button" className={cls} aria-pressed={isSel} aria-label={desc} disabled={booked || held} onClick={() => onTap(s)}>
+                        {booked || held ? <span className="x" aria-hidden="true">×</span> : <small>{money(s.price)}</small>}
+                      </button>
+                      <span className="seat-no">{booked ? 'Sold out' : held ? 'On hold' : s.seatNumber}</span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

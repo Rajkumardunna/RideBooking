@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, staffPortal } from '../lib/auth';
 import { recentSearches } from '../lib/data';
@@ -103,16 +103,7 @@ export function HomePage() {
         {(offers.data?.length ?? 0) > 0 && (
           <section>
             <h2 className="section-title">Offers on BookTheBus</h2>
-            <div className="offer-grid">
-              {offers.data!.slice(0, 6).map((o) => (
-                <div key={o.code} className="offer">
-                  <div className="offer-val">{o.discountType === 'PERCENT' ? `${Number(o.discountValue)}% off` : `${money(o.discountValue)} off`}</div>
-                  <div className="offer-title">{o.title}</div>
-                  {o.description && <div className="small">{o.description}</div>}
-                  <div className="offer-code">Code <b>{o.code}</b>{o.minAmount ? ` · min ${money(o.minAmount)}` : ''}</div>
-                </div>
-              ))}
-            </div>
+            <OffersCarousel offers={offers.data!} />
           </section>
         )}
 
@@ -145,5 +136,52 @@ function ServiceCard({ to, icon, tone, title, text }: { to: string; icon: string
       <span className="muted small">{text}</span>
       <span className="service-go">Open <Icon name="arrow" size={15} /></span>
     </Link>
+  );
+}
+
+/**
+ * Offers that slide by themselves every few seconds (and back to the first after the last). The visitor can also
+ * use the arrows or the dots, or scroll sideways; sliding pauses while the pointer is over the offers.
+ */
+export function OffersCarousel({ offers, every = 4000 }: { offers: Offer[]; every?: number }) {
+  const list = offers.slice(0, 10);
+  const track = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const go = (i: number) => {
+    const n = (i + list.length) % list.length;
+    setIndex(n);
+    const el = track.current?.children[n] as HTMLElement | undefined;
+    if (track.current && el) track.current.scrollTo?.({ left: el.offsetLeft - track.current.offsetLeft, behavior: 'smooth' });
+  };
+  useEffect(() => {
+    if (paused || list.length < 2) return;
+    const t = setInterval(() => go(index + 1), every);
+    return () => clearInterval(t);
+  }, [index, paused, list.length, every]);
+  return (
+    <div className="offer-carousel" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      aria-roledescription="carousel" aria-label="Offers">
+      <div className="offer-track" ref={track}>
+        {list.map((o, i) => (
+          <div key={o.code} className={'offer' + (i === index ? ' current' : '')} aria-roledescription="slide" aria-label={`Offer ${i + 1} of ${list.length}`}>
+            <div className="offer-val">{o.discountType === 'PERCENT' ? `${Number(o.discountValue)}% off` : `${money(o.discountValue)} off`}</div>
+            <div className="offer-title">{o.title}</div>
+            {o.description && <div className="small">{o.description}</div>}
+            <div className="offer-code">Code <b>{o.code}</b>{o.minAmount ? ` · min ${money(o.minAmount)}` : ''}</div>
+          </div>
+        ))}
+      </div>
+      {list.length > 1 && (
+        <div className="offer-nav">
+          <button type="button" className="btn btn-sm" aria-label="Previous offer" onClick={() => go(index - 1)}>‹</button>
+          {list.map((o, i) => (
+            <button key={o.code} type="button" className={'dot' + (i === index ? ' on' : '')} aria-label={`Show offer ${i + 1}`} aria-current={i === index}
+              onClick={() => go(i)} />
+          ))}
+          <button type="button" className="btn btn-sm" aria-label="Next offer" onClick={() => go(index + 1)}>›</button>
+        </div>
+      )}
+    </div>
   );
 }

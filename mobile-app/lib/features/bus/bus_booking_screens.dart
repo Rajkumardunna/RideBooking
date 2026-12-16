@@ -24,6 +24,7 @@ class SeatMapScreen extends StatefulWidget {
 class _SeatMapScreenState extends State<SeatMapScreen> {
   final _selected = <String>{};
   final _rules = SeatRules();
+  int? _price; // price button chosen above the map; null = all prices
   int _v = 0;
   bool _busy = false;
 
@@ -92,16 +93,37 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
         load: _load,
         isEmpty: (l) => l.isEmpty,
         builder: (context, seats, reload) {
-          final decks = seats.map((s) => s.deck).toSet().toList()..sort();
+          final decks = SeatGeometry.deckOrder(seats);
           final anyFree = seats.any((s) => s.selectable);
+          final groups = SeatGeometry.priceGroups(seats);
           return Column(children: [
-            const _Legend(),
+            if (groups.length > 1)
+              _PriceChips(groups: groups, chosen: _price, onChoose: (p) => setState(() => _price = p)),
             Expanded(
               child: ListView(padding: const EdgeInsets.all(RbSpace.md), children: [
-                for (final d in decks) ...[
-                  if (decks.length > 1) SectionTitle(context.tr('deck_$d')),
-                  _DeckGrid(seats: seats.where((s) => s.deck == d).toList(), selected: _selected, onTap: _tap),
-                ],
+                LayoutBuilder(builder: (context, box) {
+                  final totalCols = decks.fold<int>(0, (a, d) => a + SeatGeometry.cols(seats.where((s) => s.deck == d).toList()));
+                  // Seat width so that both decks fit side by side on a phone, never wider than 50.
+                  final unit = ((box.maxWidth - decks.length * 28 - (decks.length - 1) * 10) / (totalCols == 0 ? 1 : totalCols)).clamp(34.0, 50.0);
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      for (var i = 0; i < decks.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 10),
+                        _DeckGrid(
+                          deck: decks[i],
+                          title: decks.length > 1 ? context.tr('deck_${decks[i]}') : context.tr('choose_seats'),
+                          seats: seats.where((s) => s.deck == decks[i]).toList(),
+                          selected: _selected,
+                          price: _price,
+                          unit: unit,
+                          onTap: _tap,
+                        ),
+                      ],
+                    ]),
+                  );
+                }),
+                const _Legend(),
                 if (!anyFree)
                   Padding(
                     padding: const EdgeInsets.all(RbSpace.md),
@@ -118,7 +140,7 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Text(_selected.isEmpty ? context.tr('no_seat_selected') : _selected.join(', ')),
-                      Text(Fmt.money(SeatRules.total(seats, _selected)), style: Theme.of(context).textTheme.titleLarge),
+                      Text(Fmt.money(SeatRules.total(seats, _selected)), key: const Key('seat_total'), style: Theme.of(context).textTheme.titleLarge),
                     ]),
                   ),
                   FilledButton(
@@ -136,81 +158,252 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
   }
 }
 
-class _Legend extends StatelessWidget {
-  const _Legend();
+/// Price buttons above the map: "All" and every price with how many seats are still free at it.
+class _PriceChips extends StatelessWidget {
+  const _PriceChips({required this.groups, required this.chosen, required this.onChoose});
+  final List<MapEntry<int, int>> groups;
+  final int? chosen;
+  final void Function(int?) onChoose;
+
   @override
   Widget build(BuildContext context) {
-    Widget item(Color c, String k, {bool outline = false}) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-                color: outline ? null : c, border: Border.all(color: c, width: 2), borderRadius: BorderRadius.circular(4)),
+    final cs = Theme.of(context).colorScheme;
+    Widget chip({required bool on, required String text, String? top, required VoidCallback onTap, Key? key}) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Semantics(
+            button: true,
+            selected: on,
+            child: InkWell(
+              key: key,
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 64),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: on ? cs.onSurface : cs.surface,
+                  border: Border.all(color: on ? cs.onSurface : cs.outlineVariant, width: 1.5),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (top != null)
+                    Text(top, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: on ? cs.surface : Colors.green.shade700)),
+                  Text(text, style: TextStyle(fontWeight: FontWeight.w800, color: on ? cs.surface : cs.onSurface)),
+                ]),
+              ),
+            ),
           ),
-          const SizedBox(width: 4),
-          Text(context.tr(k), style: Theme.of(context).textTheme.bodySmall),
-        ]);
-    final p = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: Wrap(spacing: 12, runSpacing: 6, children: [
-        item(p, 'seat_free', outline: true),
-        item(p, 'seat_selected'),
-        item(Colors.grey, 'seat_booked'),
-        item(Colors.pink, 'seat_ladies', outline: true),
-        item(RbColors.warning, 'seat_held'),
+        );
+    return SizedBox(
+      height: 58,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(RbSpace.md, 6, RbSpace.md, 0), children: [
+        chip(on: chosen == null, text: context.tr('seat_all_prices'), onTap: () => onChoose(null), key: const Key('price_all')),
+        for (final g in groups)
+          chip(
+            key: Key('price_${g.key}'),
+            on: chosen == g.key,
+            top: context.tr('seat_count', {'n': g.value}),
+            text: Fmt.money(g.key.toDouble()),
+            onTap: () => onChoose(chosen == g.key ? null : g.key),
+          ),
       ]),
     );
   }
 }
 
+class _Legend extends StatelessWidget {
+  const _Legend();
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    Widget item(String k, {Color? fill, Color border = Colors.grey, Color bar = const Color(0xFFD5DBE3)}) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 18,
+            height: 20,
+            alignment: Alignment.bottomCenter,
+            padding: const EdgeInsets.fromLTRB(3, 0, 3, 3),
+            decoration: BoxDecoration(color: fill ?? cs.surface, border: Border.all(color: border, width: 1.5), borderRadius: BorderRadius.circular(4)),
+            child: Container(height: 3, decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(2))),
+          ),
+          const SizedBox(width: 6),
+          Text(context.tr(k), style: Theme.of(context).textTheme.bodySmall),
+        ]);
+    final booked = Colors.grey.shade300;
+    return Padding(
+      padding: const EdgeInsets.only(top: RbSpace.md),
+      child: Wrap(spacing: 14, runSpacing: 8, children: [
+        item('seat_available'),
+        item('seat_for_women', border: Colors.pink, bar: Colors.pink),
+        item('seat_selected', fill: cs.primary, border: cs.primary, bar: Colors.white70),
+        item('seat_booked_woman', fill: booked, border: booked, bar: Colors.pink),
+        item('seat_booked', fill: booked, border: booked),
+        item('seat_held', fill: RbColors.warning.withValues(alpha: 0.3), border: RbColors.warning),
+      ]),
+    );
+  }
+}
+
+/// One deck: title (and steering wheel on the lower deck), the walkway, seats placed on a grid where a sleeper
+/// berth is two rows long. Each seat shows its price inside and its number (or "Sold out") under it.
 class _DeckGrid extends StatelessWidget {
-  const _DeckGrid({required this.seats, required this.selected, required this.onTap});
+  const _DeckGrid({
+    required this.deck,
+    required this.title,
+    required this.seats,
+    required this.selected,
+    required this.price,
+    required this.unit,
+    required this.onTap,
+  });
+  final String deck;
+  final String title;
   final List<BusSeat> seats;
   final Set<String> selected;
+  final int? price;
+  final double unit;
   final void Function(BusSeat) onTap;
 
   @override
   Widget build(BuildContext context) {
     if (seats.isEmpty) return const SizedBox();
-    final maxRow = seats.map((s) => s.row).reduce((a, b) => a > b ? a : b);
-    final maxCol = seats.map((s) => s.col).reduce((a, b) => a > b ? a : b);
-    final byPos = {for (final s in seats) '${s.row}:${s.col}': s};
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(18),
+    final cs = Theme.of(context).colorScheme;
+    final rows = SeatGeometry.rows(seats);
+    final cols = SeatGeometry.cols(seats);
+    final rowH = unit + 18; // seat plus its number
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cs.surface,
+        border: Border.all(color: cs.outlineVariant),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: cols * unit,
+          height: 34,
+          child: Row(children: [
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16), overflow: TextOverflow.ellipsis)),
+            if (deck == 'LOWER') Semantics(label: 'Driver', child: CustomPaint(size: const Size(26, 26), painter: _WheelPainter(cs.outline))),
+          ]),
         ),
-        child: Column(children: [
-          for (var r = 0; r <= maxRow; r++)
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var c = 0; c <= maxCol; c++)
-                byPos['$r:$c'] == null
-                    ? const SizedBox(width: 50, height: 50)
-                    : _SeatBox(seat: byPos['$r:$c']!, selected: selected.contains(byPos['$r:$c']!.number), onTap: onTap),
-            ]),
-        ]),
+        const SizedBox(height: 6),
+        SizedBox(
+          width: cols * unit,
+          height: rows * rowH,
+          child: Stack(children: [
+            for (final c in SeatGeometry.walkways(seats))
+              Positioned(
+                left: c * unit + 4,
+                top: 0,
+                width: unit - 8,
+                height: rows * rowH,
+                child: _Walkway(label: context.tr('seat_walkway')),
+              ),
+            for (final s in seats)
+              Positioned(
+                left: s.col * unit,
+                top: s.row * rowH,
+                width: unit,
+                height: SeatGeometry.rowSpan(s, seats) * rowH,
+                child: _SeatBox(
+                  seat: s,
+                  selected: selected.contains(s.number),
+                  dim: price != null && s.price.round() != price,
+                  onTap: onTap,
+                ),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Walkway extends StatelessWidget {
+  const _Walkway({required this.label});
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme.outline;
+    return ExcludeSemantics(
+      child: CustomPaint(
+        painter: _HatchPainter(c.withValues(alpha: 0.25)),
+        child: Center(
+          child: RotatedBox(
+            quarterTurns: 3,
+            child: Text(label, style: TextStyle(fontSize: 10, letterSpacing: 3, color: c)),
+          ),
+        ),
       ),
     );
   }
 }
 
+/// Steering wheel at the front of the lower deck.
+class _WheelPainter extends CustomPainter {
+  _WheelPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2 - 1.5;
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2;
+    canvas.drawCircle(c, r, p);
+    canvas.drawCircle(c, r * 0.28, p);
+    canvas.drawLine(Offset(c.dx - r, c.dy - r * 0.1), Offset(c.dx - r * 0.28, c.dy - r * 0.1), p);
+    canvas.drawLine(Offset(c.dx + r * 0.28, c.dy - r * 0.1), Offset(c.dx + r, c.dy - r * 0.1), p);
+    canvas.drawLine(Offset(c.dx, c.dy + r * 0.28), Offset(c.dx, c.dy + r), p);
+  }
+
+  @override
+  bool shouldRepaint(_WheelPainter old) => old.color != color;
+}
+
+class _HatchPainter extends CustomPainter {
+  _HatchPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 1.5;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (double x = -size.height; x < size.width; x += 7) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HatchPainter old) => old.color != color;
+}
+
 class _SeatBox extends StatelessWidget {
-  const _SeatBox({required this.seat, required this.selected, required this.onTap});
+  const _SeatBox({required this.seat, required this.selected, required this.dim, required this.onTap});
   final BusSeat seat;
   final bool selected;
+  final bool dim;
   final void Function(BusSeat) onTap;
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).colorScheme.primary;
+    final cs = Theme.of(context).colorScheme;
+    final p = cs.primary;
     final booked = seat.status == 'BOOKED' || seat.status == 'BLOCKED';
     final heldByOther = seat.status == 'LOCKED' && !seat.lockedByMe;
-    final border = booked ? Colors.grey : heldByOther ? RbColors.warning : seat.ladiesOnly ? Colors.pink : p;
-    final fill = selected ? p : booked ? Colors.grey.withValues(alpha: 0.35) : heldByOther ? RbColors.warning.withValues(alpha: 0.3) : null;
-    final sleeper = seat.type == 'SLEEPER';
+    final taken = booked || heldByOther;
+    final grey = Colors.grey.shade300;
+    final border = selected ? p : booked ? grey : heldByOther ? RbColors.warning : seat.ladiesOnly ? Colors.pink : Colors.grey.shade500;
+    final fill = selected ? p : booked ? grey : heldByOther ? RbColors.warning.withValues(alpha: 0.3) : cs.surface;
+    final bar = selected
+        ? Colors.white70
+        : (seat.ladiesOnly && !booked) || (booked && seat.bookedGender == 'FEMALE')
+            ? Colors.pink
+            : const Color(0xFFD5DBE3);
     final label = [
       context.tr('seat'),
       seat.number,
@@ -224,26 +417,45 @@ class _SeatBox extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: InkWell(
-          key: Key('seat_${seat.number}'),
-          onTap: () => onTap(seat),
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 44,
-            height: sleeper ? 72 : 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: fill, border: Border.all(color: border, width: 2), borderRadius: BorderRadius.circular(8)),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text(seat.number,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Theme.of(context).colorScheme.onPrimary : null)),
-              if (booked && seat.bookedGender != null)
-                Icon(seat.bookedGender == 'FEMALE' ? Icons.female : Icons.male, size: 14)
-              else if (!booked)
-                Text('${seat.price.round()}', style: TextStyle(fontSize: 9, color: selected ? Theme.of(context).colorScheme.onPrimary : null)),
-            ]),
-          ),
+      child: Opacity(
+        opacity: dim ? 0.35 : 1,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Column(children: [
+            Expanded(
+              child: InkWell(
+                key: Key('seat_${seat.number}'),
+                onTap: () => onTap(seat),
+                borderRadius: BorderRadius.circular(9),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(2, 2, 2, 4),
+                  decoration: BoxDecoration(color: fill, border: Border.all(color: border, width: 1.5), borderRadius: BorderRadius.circular(9)),
+                  child: Column(children: [
+                    Expanded(
+                      child: Center(
+                        child: taken
+                            ? Icon(Icons.close, size: 20, color: Colors.grey.shade500)
+                            : FittedBox(
+                                child: Text(Fmt.money(seat.price),
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: selected ? cs.onPrimary : cs.onSurface)),
+                              ),
+                      ),
+                    ),
+                    Container(height: 3, decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(2))),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            SizedBox(
+              height: 12,
+              child: FittedBox(
+                child: Text(booked ? context.tr('seat_sold_out') : seat.number,
+                    style: TextStyle(fontSize: 9.5, color: cs.onSurfaceVariant)),
+              ),
+            ),
+          ]),
         ),
       ),
     );
