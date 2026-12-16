@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider, staffPortal } from '../lib/auth';
-import { addDays, ladiesViolations, MAX_SEATS, Seat, seatTotal, toggleSeat } from '../lib/format';
+import { addDays, ladiesViolations, MAX_SEATS, neighbourViolations, Seat, seatSelectable, seatTotal, ticketLink, toggleSeat, whatsappTicketUrl } from '../lib/format';
 import { safeNext } from '../pages/AuthPages';
 import { project, unproject } from '../ui/TileMap';
 
@@ -94,6 +94,9 @@ describe('customer website: rules', () => {
 
   it('women-only seats need a female passenger', () => {
     expect(ladiesViolations({ L1: 'MALE', L2: 'FEMALE', A3: 'MALE' }, { L1: true, L2: true, A3: false })).toEqual(['L1']);
+    // A lady sits next to a lady and a man next to a man when the next seat is another customer's
+    expect(neighbourViolations({ L4: 'MALE', L6: 'FEMALE', L7: 'MALE', L9: 'FEMALE' }, { L4: 'FEMALE', L6: 'FEMALE', L7: 'MALE', L9: null })).toEqual(['L4']);
+    expect(neighbourViolations({ L5: 'FEMALE' }, { L5: 'NONE' })).toEqual(['L5']);
   });
 
   it('sign-in only returns to pages on this site', () => {
@@ -126,5 +129,20 @@ describe('LocalRide vehicle notes', () => {
     expect(optionNote({ vehicleType: 'CAB', fare, availableDrivers: 0, open: false, serviceHours: '06:00-23:00' })).toBe('Not running now · 06:00 to 23:00');
     expect(optionNote({ vehicleType: 'BIKE', fare, availableDrivers: 2, pickupEtaMinutes: 4, open: true })).toBe('2 nearby · 4 min away');
     expect(optionNote({ vehicleType: 'AUTO', fare, availableDrivers: 0 })).toBe('No drivers nearby now');
+  });
+});
+
+describe('ticket links', () => {
+  it('uses the server QR link or this site, and builds a WhatsApp message', () => {
+    expect(ticketLink('https://rb.example/t/abc', 'abc', 'https://site')).toBe('https://rb.example/t/abc');
+    expect(ticketLink('RBT:abc', 'abc', 'https://site/')).toBe('https://site/t/abc');
+    const wa = whatsappTicketUrl({ from: 'Hyderabad', to: 'Vijayawada', when: 'Mon 9 PM', seat: 'L5', ticketNo: 'TKT1', link: 'https://site/t/abc', pdf: 'https://api/x.pdf' });
+    expect(wa.startsWith('https://wa.me/?text=')).toBe(true);
+    expect(decodeURIComponent(wa.split('text=')[1])).toContain('seat L5');
+  });
+  it('a seat between a lady and a man cannot be picked', () => {
+    const s = { seatNumber: 'L5', deck: 'LOWER', row: 1, col: 1, seatType: 'SLEEPER', ladiesOnly: false, status: 'AVAILABLE', lockedByMe: false, price: 500 } as Seat;
+    expect(seatSelectable(s)).toBe(true);
+    expect(seatSelectable({ ...s, genderOnly: 'NONE' })).toBe(false);
   });
 });

@@ -1,8 +1,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { normalizePage } from '../lib/api';
+import { API_BASE, normalizePage } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { dateTime, label } from '../lib/format';
+import { dateTime, label, money, whatsappTicketUrl } from '../lib/format';
 import { Async, Empty, errorText, Modal, StatusBadge, toast, useAsync } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { LatLng, Marker, TileMap } from '../ui/TileMap';
@@ -298,5 +298,54 @@ export function ChatbotPanel({ onTicket }: { onTicket: (category?: string) => vo
         <button className="btn btn-primary" disabled={busy}>Ask</button>
       </form>
     </section>
+  );
+}
+
+interface PublicTicket { bookingRef: string; ticketNo?: string; status: string; valid: boolean; boardedAt?: string; passengerName: string; age: number; gender: string;
+  seatNumber: string; fare: number; fromCity: string; toCity: string; departureAt: string; arrivalAt: string; operatorName: string; busName?: string;
+  busNumber?: string; ac: boolean; boardingPoint?: string; droppingPoint?: string; tripStatus: string; delayMinutes: number }
+
+/** Public ticket page: opened by scanning the ticket QR or from the WhatsApp message (no sign-in). */
+export function TicketPage() {
+  const { token = '' } = useParams();
+  const { api } = useAuth();
+  const s = useAsync(() => api.pub<PublicTicket>('GET', `/api/public/tickets/${encodeURIComponent(token)}`), [token]);
+  const base = `${API_BASE}/api/public/tickets/${encodeURIComponent(token)}`;
+  return (
+    <div className="container page narrow">
+      <h1>Bus ticket</h1>
+      <Async state={s}>
+        {(t) => {
+          const link = window.location.href;
+          const wa = whatsappTicketUrl({ from: t.fromCity, to: t.toCity, when: dateTime(t.departureAt), seat: t.seatNumber, ticketNo: t.ticketNo, link, pdf: base + '/ticket.pdf' });
+          return (
+            <div className="card card-pad stack">
+              <div className="row between"><b>{t.fromCity} → {t.toCity}</b><StatusBadge value={t.valid ? 'CONFIRMED' : t.status} /></div>
+              {t.boardedAt && <div className="alert alert-info">Boarded {dateTime(t.boardedAt)}</div>}
+              {!t.valid && !t.boardedAt && <div className="alert alert-warn">This ticket is not valid for boarding.</div>}
+              <dl className="kv">
+                <dt>Passenger</dt><dd>{t.passengerName} ({t.age}, {label(t.gender)})</dd>
+                <dt>Seat</dt><dd><b>{t.seatNumber}</b></dd>
+                <dt>Ticket no.</dt><dd className="mono">{t.ticketNo ?? '—'}</dd>
+                <dt>Booking ref.</dt><dd className="mono">{t.bookingRef}</dd>
+                <dt>Departure</dt><dd>{dateTime(t.departureAt)}{t.delayMinutes > 0 ? ` · ${t.delayMinutes} min late` : ''}</dd>
+                <dt>Arrival</dt><dd>{dateTime(t.arrivalAt)}</dd>
+                <dt>Boarding point</dt><dd>{t.boardingPoint ?? '—'}</dd>
+                <dt>Dropping point</dt><dd>{t.droppingPoint ?? '—'}</dd>
+                <dt>Operator</dt><dd>{t.operatorName}</dd>
+                <dt>Bus</dt><dd>{[t.busName, t.busNumber].filter(Boolean).join(' · ')}{t.ac ? ' (AC)' : ''}</dd>
+                <dt>Fare</dt><dd>{money(t.fare)}</dd>
+              </dl>
+              {t.valid && <img src={base + '/qr.png'} alt={`QR code for ticket ${t.ticketNo ?? ''}`} width={200} height={200} style={{ alignSelf: 'center' }} />}
+              {t.valid && <p className="muted small" style={{ textAlign: 'center' }}>Show this QR to the bus staff when you board.</p>}
+              <div className="row">
+                <a className="btn btn-primary" href={base + '/ticket.pdf'} target="_blank" rel="noreferrer">Download PDF</a>
+                <a className="btn" href={wa} target="_blank" rel="noreferrer">Share on WhatsApp</a>
+              </div>
+            </div>
+          );
+        }}
+      </Async>
+    </div>
   );
 }

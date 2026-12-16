@@ -75,6 +75,16 @@ class BusBookingIT extends BusItSupport {
 
         long pid = readLong(b, "$.passengers[0].id");
         get("/api/bus/tickets/" + pid + "/qr.png", t).andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_PNG));
+        b.andExpect(jsonPath("$.passengers[0].qrContent").value("RBT:" + qr));
+        // Scanning the QR (or opening the WhatsApp link) shows this ticket without sign-in, and nothing private
+        get("/api/public/tickets/" + qr, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticketNo").value(ticketNo)).andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.seatNumber").value("L5")).andExpect(jsonPath("$.passengerName").value("Arjun"))
+                .andExpect(jsonPath("$.operatorPhone").doesNotExist());
+        get("/api/public/tickets/" + qr + "/ticket.pdf", null).andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(result -> assertThat(new String(result.getResponse().getContentAsByteArray(), 0, 5)).isEqualTo("%PDF-"));
+        get("/api/public/tickets/not-a-real-ticket-token", null).andExpect(status().isNotFound());
         // Booked seat is no longer free for others
         lock(login(TestAccounts.CUSTOMER_MALE), trip.getId(), "L5").andExpect(status().isConflict());
     }
@@ -364,5 +374,26 @@ class BusBookingIT extends BusItSupport {
                 .andExpect(status().isOk());
         JSONArray found = read(s, "$[?(@.tripId==" + trip.getId() + ")]");
         assertThat(found).hasSize(1);
+    }
+
+    @Test
+    void strangerOfTheOtherGenderIsNeverSeatedNextToYou() throws Exception {
+        BusTrip trip = newTrip(171);
+        String woman = login(TestAccounts.CUSTOMER_FEMALE);
+        String man = login(TestAccounts.CUSTOMER_MALE);
+        // A woman books L5 (L5 and L6 are side by side; L4 is across the walkway).
+        bookAndPay(woman, trip.getId(), pax("L5", "Sita", 30, "FEMALE"));
+        ResultActions map = get("/api/public/bus/trips/" + trip.getId() + "/seats", null).andExpect(status().isOk());
+        assertThat((List<Object>) read(map, "$[?(@.seatNumber=='L6')].genderOnly")).containsExactly("FEMALE");
+        assertThat((List<?>) read(map, "$[?(@.seatNumber=='L4')].genderOnly")).allMatch(java.util.Objects::isNull);
+        // A man from another booking cannot take L6; a woman (even booked by a man's account) can.
+        lock(man, trip.getId(), "L6").andExpect(status().isOk());
+        postJson("/api/bus/bookings", man, Map.of("tripId", trip.getId(), "passengers", List.of(pax("L6", "Ravi", 35, "MALE"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SEAT_GENDER_RULE"));
+        postJson("/api/bus/bookings", man, Map.of("tripId", trip.getId(), "passengers", List.of(pax("L6", "Lakshmi", 60, "FEMALE"))))
+                .andExpect(status().isOk());
+        // People in one booking may sit together in any mix; the seat across the walkway is free for anyone.
+        bookAndPay(man, trip.getId(), pax("L8", "Ravi", 35, "MALE"), pax("L9", "Sita", 33, "FEMALE"));
+        book(man, trip.getId(), pax("L4", "Ravi", 35, "MALE"));
     }
 }

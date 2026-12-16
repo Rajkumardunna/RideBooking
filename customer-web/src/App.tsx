@@ -11,7 +11,7 @@ import { BusBookingPage, TripsPage } from './pages/TripsPages';
 import { AccountPage, SupportPage, VerifyEmailPage } from './pages/AccountPages';
 import { ForgotPage, LoginPage, RegisterPage } from './pages/AuthPages';
 import { SafetyPage } from './pages/SafetyPages';
-import { NotificationsPage, SharedTripPage } from './pages/MorePages';
+import { NotificationsPage, SharedTripPage, TicketPage } from './pages/MorePages';
 
 /** Pages that need a signed-in customer. Guests are sent to sign in and come back here afterwards. */
 export function Protected({ children }: { children: JSX.Element }) {
@@ -38,6 +38,7 @@ export function AppRoutes() {
         <Route path="/safety" element={<Protected><SafetyPage /></Protected>} />
         <Route path="/notifications" element={<Protected><NotificationsPage /></Protected>} />
         <Route path="/share/:token" element={<SharedTripPage />} />
+        <Route path="/t/:token" element={<TicketPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot" element={<ForgotPage />} />

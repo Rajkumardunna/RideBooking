@@ -4,6 +4,7 @@ import com.ridebokking.bus.domain.*;
 import com.ridebokking.bus.repo.BusRepositories.*;
 import com.ridebokking.common.ApiException;
 import com.ridebokking.common.GeoUtils;
+import com.ridebokking.common.settings.SettingsService;
 import com.ridebokking.geo.City;
 import com.ridebokking.geo.GeoRepositories.CityRepository;
 import java.math.BigDecimal;
@@ -31,10 +32,12 @@ public class SearchService {
     private final CityRepository cities;
     private final BusStatsRepository stats;
     private final InventoryService inventory;
+    private final SettingsService settings;
 
     public SearchService(TripRepository trips, TripSeatRepository seats, BusRepository buses, OperatorRepository operators,
                          StopRepository stops, RouteRepository routes, PricingRuleRepository rules, PricingService pricing,
-                         SearchHistoryRepository history, CityRepository cities, BusStatsRepository stats, InventoryService inventory) {
+                         SearchHistoryRepository history, CityRepository cities, BusStatsRepository stats, InventoryService inventory,
+                         SettingsService settings) {
         this.trips = trips;
         this.seats = seats;
         this.buses = buses;
@@ -47,6 +50,7 @@ public class SearchService {
         this.cities = cities;
         this.stats = stats;
         this.inventory = inventory;
+        this.settings = settings;
     }
 
     public record SearchRequest(Long fromCityId, Long toCityId, LocalDate date, Integer passengers, Boolean ac, String seatType,
@@ -237,14 +241,16 @@ public class SearchService {
 
     /** Seat status: AVAILABLE, LOCKED, BOOKED, BLOCKED. "SELECTED" is shown by the app for seats it holds (lockedByMe). */
     public record SeatView(String seatNumber, String deck, int row, int col, String seatType, String position, boolean ladiesOnly,
-                           String status, boolean lockedByMe, BigDecimal price, String bookedGender) {}
+                           String status, boolean lockedByMe, BigDecimal price, String bookedGender, String genderOnly) {}
 
     public List<SeatView> seatMap(Long tripId, Long userIdOrNull, java.util.function.Function<Long, String> bookedGender) {
         BusTrip t = trips.findById(tripId).orElseThrow(() -> ApiException.notFound("Trip"));
         Instant now = Instant.now();
         List<PricingRule> applicable = rules.applicable(t.getOperatorId(), t.getRouteId());
         Map<String, BigDecimal> priceByType = new HashMap<>();
-        return seats.findByTripIdOrderByDeckAscRowNoAscColNoAsc(tripId).stream().map(s -> {
+        List<TripSeat> all = seats.findByTripIdOrderByDeckAscRowNoAscColNoAsc(tripId);
+        boolean genderRule = settings.getBool(SeatGenderRule.SETTING, true);
+        return all.stream().map(s -> {
             String status = s.getStatus();
             boolean mine = false;
             if (TripSeat.LOCKED.equals(status)) {
@@ -256,8 +262,10 @@ public class SearchService {
                     : priceByType.computeIfAbsent(s.getSeatType(), st -> pricing.seatPrice(t, st, now, applicable));
             // Booked neighbour gender helps women choose seats next to women (shown only as M/F, no names).
             String g = TripSeat.BOOKED.equals(status) ? bookedGender.apply(s.getId()) : null;
+            // Free seat next to a booked stranger: only a traveller of the same gender may take it (FEMALE, MALE or NONE).
+            String only = genderRule && !TripSeat.BOOKED.equals(status) ? SeatGenderRule.requiredGender(s, all, bookedGender) : null;
             return new SeatView(s.getSeatNumber(), s.getDeck(), s.getRowNo(), s.getColNo(), s.getSeatType(), s.getPosition(),
-                    s.isLadiesOnly(), status, mine, price, g);
+                    s.isLadiesOnly(), status, mine, price, g, only);
         }).toList();
     }
 }

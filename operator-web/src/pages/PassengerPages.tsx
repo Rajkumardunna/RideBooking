@@ -74,6 +74,7 @@ interface ScanResult { result: 'BOARDED' | 'DUPLICATE' | 'WRONG_TRIP' | 'INVALID
 export function normaliseQr(raw: string): string {
   const t = raw.trim();
   if (!t) return '';
+  if (/^https?:\/\//i.test(t)) return t; // ticket link QR (…/t/<token>); the server reads the token from it
   return /^RBT:/i.test(t) ? 'RBT:' + t.slice(4).trim() : 'RBT:' + t;
 }
 

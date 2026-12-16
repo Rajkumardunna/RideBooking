@@ -6,6 +6,7 @@ import { useStaffCan } from '../op';
 import { Check, DataTable, Modal, PageHeader, StatusBadge, TextField, dateTime, money, useAsync, useToast, errorText } from '../ui/components';
 import { ActionButton, FormButton, FormField } from '../ui/resource';
 import { Bus, RouteView, routeLabel, useCities } from './FleetPages';
+import { LiveLocationButton } from './LiveLocation';
 
 export interface Trip {
   id: number; routeId: number; busId: number; departureAt: string; arrivalAt: string; baseFare: number; status: string;
@@ -69,7 +70,7 @@ export function TripsPage() {
   ];
   return (
     <>
-      <PageHeader title="Trips & Schedules" subtitle="Create single trips or a schedule, update status / delay / bus location, see passenger lists. Trips are never cancelled silently: every passenger is refunded 100%."
+      <PageHeader title="Trips & Schedules" subtitle="Create single trips or a schedule, update status / delay / bus location (Share live location sends this device's GPS while the page is open), see passenger lists. Trips are never cancelled silently: every passenger is refunded 100%."
         actions={canManage && <>
           <FormButton label="Add trip" primary title="Add one trip" fields={tripFields}
             onSubmit={(p) => api.post('/api/operator/trips', { ...p, routeId: Number(p.routeId), busId: Number(p.busId) })} onDone={reload} />
@@ -94,7 +95,8 @@ export function TripsPage() {
                 <FormButton label="Status" small title="Update trip status" fields={statusFields}
                   initial={{ status: t.status, delayMinutes: String(t.delayMinutes ?? 0), message: t.statusMessage ?? '' }}
                   onSubmit={(p) => api.post(`/api/operator/trips/${t.id}/status`, p)} onDone={reload} />
-                <FormButton label="Location" small title="Update bus location" fields={locFields}
+                {t.status !== 'ARRIVED' && <LiveLocationButton tripId={t.id} onSent={reload} />}
+                <FormButton label="Location" small title="Type the bus location by hand" fields={locFields}
                   initial={t.currentLat != null ? { lat: String(t.currentLat), lng: String(t.currentLng) } : {}}
                   onSubmit={(p) => api.post(`/api/operator/trips/${t.id}/location`, p)} onDone={reload} />
                 {canManage && t.status === 'SCHEDULED' && <FormButton label="Edit" small title="Edit trip"

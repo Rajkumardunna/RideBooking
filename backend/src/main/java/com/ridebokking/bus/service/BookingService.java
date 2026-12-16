@@ -63,6 +63,8 @@ public class BookingService implements PaymentHandler {
     private com.ridebokking.payment.PaymentRepositories.PaymentRepository paymentRepo;
     @org.springframework.beans.factory.annotation.Autowired
     private ResaleRepository resaleRepo;
+    @org.springframework.beans.factory.annotation.Value("${rb.public.customer-web-url:}")
+    private String customerWebUrl = "";
 
     public BookingService(BookingRepository bookings, PassengerRepository passengers, TripRepository trips, TripSeatRepository seats,
                           StopRepository stops, BusRepository buses, OperatorRepository operators, SavedPassengerRepository saved,
@@ -109,7 +111,8 @@ public class BookingService implements PaymentHandler {
 
     public record PassengerView(Long id, String seatNumber, String name, int age, String gender, String assistance,
                                 boolean lowerBerthPref, BigDecimal fare, BigDecimal paidAmount, String status, String ticketNo,
-                                String qrToken, boolean qrValid, Instant boardedAt, BigDecimal refundAmount, boolean listedForResale) {}
+                                String qrToken, boolean qrValid, Instant boardedAt, BigDecimal refundAmount, boolean listedForResale,
+                                String qrContent) {}
 
     public record TripSummary(Long tripId, String fromCity, String toCity, Instant departureAt, Instant arrivalAt, String operatorName,
                               String operatorPhone, String busName, String busNumber, boolean ac, String tripStatus, int delayMinutes,
@@ -164,6 +167,19 @@ public class BookingService implements PaymentHandler {
             if (p.assistance() != null && !ASSISTANCE.contains(p.assistance())) throw ApiException.badRequest("VALIDATION_FAILED", "Unknown assistance type");
             if (s.isLadiesOnly() && !"FEMALE".equals(p.gender())) {
                 throw ApiException.badRequest("LADIES_SEAT", "Seat " + s.getSeatNumber() + " is reserved for women");
+            }
+        }
+        // Neighbour rule: nobody is seated right next to a stranger of the other gender (same booking may mix).
+        if (settings.getBool(SeatGenderRule.SETTING, true)) {
+            List<TripSeat> all = seats.findByTripIdOrderByDeckAscRowNoAscColNoAsc(trip.getId());
+            Map<Long, String> genderBySeat = new HashMap<>();
+            for (BookingPassenger bp : passengers.findByTripIdAndStatusOrderBySeatNumberAsc(trip.getId(), BookingPassenger.CONFIRMED)) {
+                genderBySeat.put(bp.getTripSeatId(), bp.getGender());
+            }
+            for (TripSeat s : rows) {
+                String problem = SeatGenderRule.problem(s.getSeatNumber(), SeatGenderRule.requiredGender(s, all, genderBySeat::get),
+                        bySeat.get(s.getSeatNumber()).gender());
+                if (problem != null) throw ApiException.badRequest("SEAT_GENDER_RULE", problem);
             }
         }
 
@@ -498,10 +514,40 @@ public class BookingService implements PaymentHandler {
         boolean listed = BookingPassenger.CONFIRMED.equals(p.getStatus()) && resaleRepo.openForPassenger(p.getId()).isPresent();
         return new PassengerView(p.getId(), p.getSeatNumber(), p.getName(), p.getAge(), p.getGender(), p.getAssistance(), p.isLowerBerthPref(),
                 p.getFare(), p.getPaidAmount(), p.getStatus(), p.getTicketNo(), holder ? p.getQrToken() : null, p.isQrValid(), p.getBoardedAt(),
-                p.getRefundAmount(), listed);
+                p.getRefundAmount(), listed, holder ? TicketQr.content(p.getQrToken(), customerWebUrl) : null);
     }
 
     String cityName(Long id) { return cities.findById(id).map(City::getName).orElse("?"); }
+
+    // ------------------------------------------------------------------ public ticket (QR link / PDF)
+
+    /** What anyone holding the ticket link (or scanning its QR) sees. No phone numbers, no payment details. */
+    public record PublicTicket(String bookingRef, String ticketNo, String status, boolean valid, Instant boardedAt,
+                               String passengerName, int age, String gender, String seatNumber, BigDecimal fare,
+                               String fromCity, String toCity, Instant departureAt, Instant arrivalAt, String operatorName,
+                               String busName, String busNumber, boolean ac, String boardingPoint, String droppingPoint,
+                               String tripStatus, int delayMinutes, String qrContent) {}
+
+    public String qrContent(String token) { return TicketQr.content(token, customerWebUrl); }
+
+    @Transactional(readOnly = true)
+    public PublicTicket publicTicket(String scannedOrToken) {
+        String token = TicketQr.tokenFrom(scannedOrToken);
+        BookingPassenger p = token == null || token.isBlank() ? null : passengers.findByQrToken(token).orElse(null);
+        if (p == null || BookingPassenger.PENDING.equals(p.getStatus())) throw ApiException.notFound("Ticket");
+        BusBooking b = bookings.findById(p.getBookingId()).orElseThrow(() -> ApiException.notFound("Ticket"));
+        BusTrip t = trips.findById(b.getTripId()).orElseThrow();
+        Bus bus = buses.findById(t.getBusId()).orElseThrow();
+        BusOperator op = operators.findById(t.getOperatorId()).orElseThrow();
+        String bp = b.getBoardingStopId() == null ? null : stops.findById(b.getBoardingStopId()).map(RouteStop::getName).orElse(null);
+        String dp = b.getDroppingStopId() == null ? null : stops.findById(b.getDroppingStopId()).map(RouteStop::getName).orElse(null);
+        boolean valid = BookingPassenger.CONFIRMED.equals(p.getStatus()) && p.isQrValid();
+        return new PublicTicket(b.getBookingRef(), p.getTicketNo(), p.getStatus(), valid, p.getBoardedAt(), p.getName(), p.getAge(),
+                p.getGender(), p.getSeatNumber(), p.getPaidAmount() != null && p.getPaidAmount().signum() > 0 ? p.getPaidAmount() : p.getFare(),
+                cityName(t.getFromCityId()), cityName(t.getToCityId()), t.getDepartureAt(), t.getArrivalAt(), op.getName(),
+                bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, t.getStatus(), t.getDelayMinutes(),
+                TicketQr.content(p.getQrToken(), customerWebUrl));
+    }
 
     // ------------------------------------------------------------------ saved passengers
 

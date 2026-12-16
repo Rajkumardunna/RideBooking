@@ -41,11 +41,13 @@ export const label = (s: unknown) =>
 export interface Seat {
   seatNumber: string; deck: string; row: number; col: number; seatType: string; position?: string;
   ladiesOnly: boolean; status: string; lockedByMe: boolean; price: number; bookedGender?: string;
+  /** Set when the seat is next to a seat booked by someone else: FEMALE or MALE only, or NONE (a woman on one side, a man on the other). */
+  genderOnly?: string | null;
 }
 
 export const MAX_SEATS = 6;
 
-export const seatSelectable = (s: Seat) => s.status === 'AVAILABLE' || (s.status === 'LOCKED' && s.lockedByMe);
+export const seatSelectable = (s: Seat) => s.genderOnly !== 'NONE' && (s.status === 'AVAILABLE' || (s.status === 'LOCKED' && s.lockedByMe));
 
 export type SeatPick = 'added' | 'removed' | 'limit' | 'unavailable';
 
@@ -59,7 +61,28 @@ export function toggleSeat(selected: string[], s: Seat): { next: string[]; resul
 export const seatTotal = (seats: Seat[], selected: string[]) =>
   seats.filter((s) => selected.includes(s.seatNumber)).reduce((a, s) => a + Number(s.price), 0);
 
+/** Seats next to another customer's seat whose passenger gender does not match (a lady sits next to a lady, a man next to a man). */
+export function neighbourViolations(gender: Record<string, string | undefined>, only: Record<string, string | null | undefined>) {
+  return Object.keys(gender).filter((n) => {
+    const need = only[n];
+    if (!need || !gender[n]) return false;
+    return need === 'NONE' || gender[n] !== need;
+  });
+}
+
 /** Seats reserved for women that have a passenger who is not FEMALE. */
 export function ladiesViolations(gender: Record<string, string | undefined>, ladies: Record<string, boolean>) {
   return Object.keys(gender).filter((n) => ladies[n] && gender[n] && gender[n] !== 'FEMALE');
+}
+
+/** Link that the ticket QR and the WhatsApp message carry: the server's QR link, or this site's /t/<token> page. */
+export function ticketLink(qrContent: string | null | undefined, token: string, origin: string): string {
+  if (qrContent && /^https?:\/\//.test(qrContent)) return qrContent;
+  return `${origin.replace(/\/$/, '')}/t/${encodeURIComponent(token)}`;
+}
+
+/** WhatsApp "send to a chat" link with the ticket text, its page and its PDF. */
+export function whatsappTicketUrl(o: { from: string; to: string; when: string; seat: string; ticketNo?: string; link: string; pdf: string }): string {
+  const text = `RideBooking bus ticket ${o.ticketNo ?? ''}\n${o.from} to ${o.to}, ${o.when}, seat ${o.seat}\nTicket: ${o.link}\nPDF: ${o.pdf}`;
+  return 'https://wa.me/?text=' + encodeURIComponent(text);
 }

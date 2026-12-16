@@ -662,5 +662,17 @@
   "seat_walkway": "रास्ता",
   "seat_booked_woman": "महिला ने बुक की",
   "seat_for_women": "महिलाओं के लिए",
-  "seat_available": "खाली"
+  "seat_available": "खाली",
+  "seat_for_men": "पुरुषों के लिए",
+  "seat_booked_man": "पुरुष द्वारा बुक",
+  "booked_by_man": "पुरुष द्वारा बुक",
+  "seat_men": "पुरुष",
+  "neighbour_rule_female": "सीट {seats} के पास दूसरी बुकिंग की महिला हैं, इसलिए केवल महिला यात्री यह सीट ले सकती हैं। दूसरी सीट या यात्री चुनें।",
+  "neighbour_rule_male": "सीट {seats} के पास दूसरी बुकिंग के पुरुष हैं, इसलिए केवल पुरुष यात्री यह सीट ले सकते हैं। दूसरी सीट या यात्री चुनें।",
+  "neighbour_rule_none": "सीट {seats} उपलब्ध नहीं है। दूसरी सीट चुनें।",
+  "share_whatsapp": "WhatsApp पर भेजें",
+  "ticket_pdf": "टिकट PDF",
+  "could_not_open": "इस फ़ोन पर नहीं खुल सका।",
+  "bus_ticket": "बस टिकट",
+  "bus_location_updated": "बस की लोकेशन {time} पर अपडेट हुई। नक्शा अपने आप रीफ़्रेश होता है।"
 }

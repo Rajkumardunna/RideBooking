@@ -141,6 +141,17 @@ void main() {
       expect(SeatRules.total(seats, {'A1', 'A2'}), 1150.5);
       expect(SeatRules.ladiesViolations({'A1': 'MALE', 'A2': 'FEMALE', 'A3': null}, {'A1': true, 'A2': true, 'A3': true}), ['A1', 'A3']);
     });
+
+    test('next to another customer: lady next to lady, man next to man', () {
+      expect(SeatRules.neighbourViolations({'L4': 'MALE', 'L6': 'FEMALE', 'L7': 'MALE', 'L9': 'FEMALE'}, {'L4': 'FEMALE', 'L6': 'FEMALE', 'L7': 'MALE', 'L9': null}), ['L4']);
+      expect(SeatRules.neighbourViolations({'L5': 'FEMALE'}, {'L5': 'NONE'}), ['L5']);
+      final s = BusSeat.fromJson({'seatNumber': 'L5', 'row': 1, 'col': 1, 'status': 'AVAILABLE', 'price': 500, 'genderOnly': 'NONE'});
+      expect(s.selectable, isFalse);
+      final m = BusSeat.fromJson({'seatNumber': 'L6', 'row': 1, 'col': 3, 'status': 'AVAILABLE', 'price': 500, 'genderOnly': 'MALE'});
+      expect(m.selectable, isTrue);
+      expect(m.forMen, isTrue);
+      expect(m.forWomen, isFalse);
+    });
   });
 
   group('AppStrings', () {

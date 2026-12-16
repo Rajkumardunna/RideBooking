@@ -98,6 +98,12 @@
             <artifactId>core</artifactId>
             <version>${zxing.version}</version>
         </dependency>
+        <!-- PDF e-tickets (customers download or share their ticket). -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>2.0.3</version>
+        </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

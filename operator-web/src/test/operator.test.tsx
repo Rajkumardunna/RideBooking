@@ -66,6 +66,7 @@ describe('operator form checks', () => {
     expect(normaliseQr('  RBT:abc123 \n')).toBe('RBT:abc123');
     expect(normaliseQr('rbt: abc')).toBe('RBT:abc');
     expect(normaliseQr('abc')).toBe('RBT:abc');
+    expect(normaliseQr(' https://rb.example/t/abc ')).toBe('https://rb.example/t/abc');
     expect(normaliseQr('   ')).toBe('');
   });
 });
@@ -83,5 +84,14 @@ describe('trip publishing', () => {
     expect(isPublished({})).toBe(true);
     expect(isPublished({ published: true })).toBe(true);
     expect(isPublished({ published: false })).toBe(false);
+  });
+});
+
+describe('live location', () => {
+  it('sends the first position at once, then at most every 20 seconds', async () => {
+    const { shouldSend, SEND_EVERY_MS } = await import('../pages/LiveLocation');
+    expect(shouldSend(null, 1000)).toBe(true);
+    expect(shouldSend(1000, 1000 + SEND_EVERY_MS - 1)).toBe(false);
+    expect(shouldSend(1000, 1000 + SEND_EVERY_MS)).toBe(true);
   });
 });

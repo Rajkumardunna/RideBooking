@@ -219,6 +219,8 @@ legend { font-weight: 700; padding: 0; margin-bottom: 10px; }
 .sw.booked-f { background: var(--muted-soft); border-color: var(--muted-soft); } .sw.booked-f::after { background: #db2777; }
 .sw.ladies { border-color: #db2777; } .sw.ladies::after { background: #db2777; }
 .sw.held { background: var(--warn-soft); border-color: var(--warn); }
+.sw.gents { border-color: #2563eb; } .sw.gents::after { background: #2563eb; }
+.sw.booked-m { background: var(--muted-soft); border-color: var(--muted-soft); } .sw.booked-m::after { background: #2563eb; }
 .seatmap { display: flex; flex-direction: column; gap: 14px; --seat-col: 50px; --seat-row: 62px; --seat-w: 44px; }
 @media (max-width: 560px) {
   .seatmap { --seat-col: 38px; --seat-row: 54px; --seat-w: 34px; }
@@ -248,6 +250,8 @@ legend { font-weight: 700; padding: 0; margin-bottom: 10px; }
 .seat.ladies { border-color: #db2777; } .seat.ladies::after { background: #db2777; }
 .seat.booked { background: var(--muted-soft); border-color: var(--muted-soft); color: var(--text-3); cursor: not-allowed; }
 .seat.booked.by-woman::after { background: #db2777; }
+.seat.gents { border-color: #2563eb; } .seat.gents::after { background: #2563eb; }
+.seat.booked.by-man::after { background: #2563eb; }
 .seat.locked { background: var(--warn-soft); border-color: var(--warn); cursor: not-allowed; }
 .seat.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
 .seat.selected small { color: #fff; } .seat.selected::after { background: rgba(255, 255, 255, .6); }

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { newIdempotencyKey } from '../lib/api';
+import { API_BASE, newIdempotencyKey } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { dateTime, label, money, time } from '../lib/format';
+import { date, dateTime, label, money, ticketLink, time, whatsappTicketUrl } from '../lib/format';
 import { Async, Empty, errorText, Modal, PaymentDialog, PaymentView, StatusBadge, toast, useAsync } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { Row } from './BusPages';
 
 interface TripSummary { tripId: number; fromCity: string; toCity: string; departureAt: string; arrivalAt: string; operatorName: string; operatorPhone?: string; busName?: string; busNumber?: string; tripStatus: string; delayMinutes: number; boardingPoint?: string; droppingPoint?: string }
-interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo?: string; qrValid: boolean; refundAmount?: number }
+interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo?: string; qrValid: boolean; refundAmount?: number; qrToken?: string | null; qrContent?: string | null }
 export interface BookingView {
   id: number; bookingRef: string; status: string; trip: TripSummary; passengers: PassengerView[]; baseAmount: number; offerCode?: string;
   offerDiscount: number; totalAmount: number; refundedAmount?: number; createdAt: string; expiresAt?: string; paymentStatus?: string;
@@ -187,7 +187,7 @@ export function BusBookingPage() {
                     <tbody>
                       {b.passengers.map((p) => (
                         <tr key={p.id}><td>{p.seatNumber}</td><td>{p.name}<div className="muted small">{p.age} · {label(p.gender)}</div></td>
-                          <td className="mono">{p.ticketNo ?? '—'}</td><td><StatusBadge value={p.status} /></td><td className="num">{money(p.fare)}</td></tr>
+                          <td><span className="mono">{p.ticketNo ?? '—'}</span>{p.qrToken && p.status === 'CONFIRMED' && <TicketLinks p={p} b={b} />}</td><td><StatusBadge value={p.status} /></td><td className="num">{money(p.fare)}</td></tr>
                       ))}
                     </tbody>
                   </table>
@@ -199,7 +199,7 @@ export function BusBookingPage() {
                   {Number(b.refundedAmount ?? 0) > 0 && <Row k="Refunded" v={money(b.refundedAmount)} />}
                   {b.trip.operatorPhone && <Row k="Operator phone" v={<a href={'tel:' + b.trip.operatorPhone}>{b.trip.operatorPhone}</a>} />}
                 </dl>
-                {active.length > 0 && <p className="muted small">At boarding, show the ticket QR in the RideBooking mobile app or tell the staff your ticket number.</p>}
+                {active.length > 0 && <p className="muted small">At boarding, show the ticket QR (in the app, the ticket page or the PDF) or tell the staff your ticket number.</p>}
               </div>
               <div className="row">
                 {b.status === 'PENDING_PAYMENT' && <button className="btn btn-primary" onClick={() => pay(b)}>Pay {money(b.totalAmount)}</button>}
@@ -219,6 +219,21 @@ export function BusBookingPage() {
           );
         }}
       </Async>
+    </div>
+  );
+}
+
+/** Open the ticket page, download the PDF or send the ticket on WhatsApp. */
+function TicketLinks({ p, b }: { p: PassengerView; b: { trip: { fromCity: string; toCity: string; departureAt: string } } }) {
+  const token = p.qrToken as string;
+  const link = ticketLink(p.qrContent, token, window.location.origin);
+  const pdf = `${API_BASE}/api/public/tickets/${encodeURIComponent(token)}/ticket.pdf`;
+  const wa = whatsappTicketUrl({ from: b.trip.fromCity, to: b.trip.toCity, when: `${date(b.trip.departureAt)} ${time(b.trip.departureAt)}`, seat: p.seatNumber, ticketNo: p.ticketNo, link, pdf });
+  return (
+    <div className="row small" style={{ gap: 8, marginTop: 4 }}>
+      <a href={link} target="_blank" rel="noreferrer">View ticket</a>
+      <a href={pdf} target="_blank" rel="noreferrer">PDF</a>
+      <a href={wa} target="_blank" rel="noreferrer" aria-label={`Share seat ${p.seatNumber} ticket on WhatsApp`}>WhatsApp</a>
     </div>
   );
 }

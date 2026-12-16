@@ -121,7 +121,7 @@ public class BusCustomerController {
                 .orElseThrow(() -> ApiException.notFound("Ticket"));
         if (!p.isQrValid() || !BookingPassenger.CONFIRMED.equals(p.getStatus())) throw ApiException.conflict("TICKET_NOT_VALID", "This ticket is no longer valid");
         return ResponseEntity.ok().header("Cache-Control", "no-store").contentType(MediaType.IMAGE_PNG)
-                .body(TicketQr.png(TicketQr.content(p.getQrToken()), 360));
+                .body(TicketQr.png(bookings.qrContent(p.getQrToken()), 360));
     }
 
     @GetMapping("/bookings/{id}/tracking")

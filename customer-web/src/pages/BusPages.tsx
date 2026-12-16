@@ -4,7 +4,7 @@ import { newIdempotencyKey } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCities } from '../lib/data';
 import {
-  date as fmtDate, duration, label, ladiesViolations, MAX_SEATS, money, Seat, seatSelectable, seatTotal, time, toggleSeat, validPhone,
+  date as fmtDate, duration, label, ladiesViolations, MAX_SEATS, neighbourViolations, money, Seat, seatSelectable, seatTotal, time, toggleSeat, validPhone,
 } from '../lib/format';
 import { Async, Empty, errorText, Modal, PaymentDialog, PaymentView, toast, useAsync, useRequireLogin } from '../ui/components';
 import { Icon } from '../ui/Icon';
@@ -311,8 +311,10 @@ function SeatLegend() {
     <div className="legend small" aria-label="Seat legend">
       <span><i className="sw free" />Available</span>
       <span><i className="sw ladies" />For women</span>
+      <span><i className="sw gents" />For men</span>
       <span><i className="sw sel" />Selected</span>
       <span><i className="sw booked-f" />Booked by a woman</span>
+      <span><i className="sw booked-m" />Booked by a man</span>
       <span><i className="sw booked" />Booked</span>
       <span><i className="sw held" />On hold</span>
     </div>
@@ -391,13 +393,15 @@ export function SeatMap({ seats, selected, onTap }: { seats: Seat[]; selected: s
                 {walk.map((c) => <div key={'w' + c} className="walkway" style={{ gridColumn: c + 1, gridRow: `1 / ${rows + 1}` }} aria-hidden="true"><span>WALKWAY</span></div>)}
                 {ds.map((s) => {
                   const isSel = selected.includes(s.seatNumber);
-                  const booked = s.status === 'BOOKED' || s.status === 'BLOCKED';
+                  const booked = s.status === 'BOOKED' || s.status === 'BLOCKED' || (s.genderOnly === 'NONE' && !selected.includes(s.seatNumber));
                   const held = s.status === 'LOCKED' && !s.lockedByMe;
+                  const forWomen = !booked && (s.ladiesOnly || s.genderOnly === 'FEMALE');
+                  const forMen = !booked && !forWomen && s.genderOnly === 'MALE';
                   const span = spans.get(s.seatNumber) ?? 1;
                   const dim = price !== null && Math.round(Number(s.price)) !== price;
-                  const cls = ['seat', span > 1 ? 'sleeper' : '', s.ladiesOnly ? 'ladies' : '', booked ? 'booked' : '', held ? 'locked' : '',
-                    isSel ? 'selected' : '', booked && s.bookedGender === 'FEMALE' ? 'by-woman' : '', dim ? 'dim' : ''].filter(Boolean).join(' ');
-                  const desc = `Seat ${s.seatNumber}${s.ladiesOnly ? ', women only' : ''}, ${booked ? (s.bookedGender === 'FEMALE' ? 'booked by a woman' : 'booked') : held ? 'on hold' : isSel ? 'selected' : money(s.price)}`;
+                  const cls = ['seat', span > 1 ? 'sleeper' : '', forWomen || (booked && s.ladiesOnly) ? 'ladies' : '', forMen ? 'gents' : '', booked ? 'booked' : '', held ? 'locked' : '',
+                    isSel ? 'selected' : '', booked && s.bookedGender === 'FEMALE' ? 'by-woman' : '', booked && s.bookedGender === 'MALE' ? 'by-man' : '', dim ? 'dim' : ''].filter(Boolean).join(' ');
+                  const desc = `Seat ${s.seatNumber}${forWomen ? ', women only' : forMen ? ', men only' : ''}, ${booked ? (s.bookedGender === 'FEMALE' ? 'booked by a woman' : s.bookedGender === 'MALE' ? 'booked by a man' : 'not available') : held ? 'on hold' : isSel ? 'selected' : money(s.price)}`;
                   return (
                     <div key={s.seatNumber} className="seat-cell" style={{ gridColumn: s.col + 1, gridRow: `${s.row + 1} / span ${span}` }}>
                       <button type="button" className={cls} aria-pressed={isSel} aria-label={desc} disabled={booked || held} onClick={() => onTap(s)}>
@@ -458,6 +462,15 @@ function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: 
     if (!dropping) e.dropping = 'Choose a dropping point';
     const bad = ladiesViolations(Object.fromEntries(seats.map((s) => [s.seatNumber, pax[s.seatNumber].gender])), Object.fromEntries(seats.map((s) => [s.seatNumber, s.ladiesOnly])));
     if (bad.length) e.form = `Seats ${bad.join(', ')} are for women only. Choose another seat or passenger.`;
+    const near = neighbourViolations(Object.fromEntries(seats.map((s) => [s.seatNumber, pax[s.seatNumber].gender])), Object.fromEntries(seats.map((s) => [s.seatNumber, s.genderOnly])));
+    if (!bad.length && near.length) {
+      const s0 = seats.find((s) => s.seatNumber === near[0]);
+      e.form = s0?.genderOnly === 'MALE'
+        ? `Seat ${near.join(', ')} is next to a man, so only a male passenger can take it. Choose another seat or passenger.`
+        : s0?.genderOnly === 'FEMALE'
+          ? `Seat ${near.join(', ')} is next to a lady, so only a female passenger can take it. Choose another seat or passenger.`
+          : `Seat ${near.join(', ')} is not available. Choose another seat.`;
+    }
     setErrors(e);
     return !Object.keys(e).length;
   };
@@ -493,7 +506,7 @@ function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: 
           const p = pax[s.seatNumber];
           return (
             <fieldset key={s.seatNumber} className="card card-pad pax">
-              <legend>Passenger {i + 1} · Seat {s.seatNumber}{s.ladiesOnly ? ' · women only' : ''} · {money(s.price)}</legend>
+              <legend>Passenger {i + 1} · Seat {s.seatNumber}{s.ladiesOnly || s.genderOnly === 'FEMALE' ? ' · women only' : s.genderOnly === 'MALE' ? ' · men only' : ''} · {money(s.price)}</legend>
               {(saved.data?.length ?? 0) > 0 && (
                 <div className="chips small">{saved.data!.map((sp) => (
                   <button type="button" key={sp.id} className="chip" onClick={() => upd(s.seatNumber, { name: sp.name, age: String(sp.age), gender: sp.gender })}>{sp.name}</button>

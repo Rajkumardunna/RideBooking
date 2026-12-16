@@ -20,10 +20,30 @@ public final class TicketQr {
 
     public static String content(String token) { return PREFIX + token; }
 
+    /** QR text for a ticket: a link to the public ticket page when the customer site URL is set, otherwise "RBT:" + token. */
+    public static String content(String token, String customerWebUrl) {
+        if (token == null) return null;
+        if (customerWebUrl == null || customerWebUrl.isBlank()) return content(token);
+        String base = customerWebUrl.trim();
+        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+        return base + "/t/" + token;
+    }
+
     public static String tokenFrom(String scanned) {
         if (scanned == null) return null;
         String s = scanned.trim();
-        return s.startsWith(PREFIX) ? s.substring(PREFIX.length()) : s;
+        if (s.startsWith(PREFIX)) s = s.substring(PREFIX.length()).trim();
+        // A ticket link such as https://site/t/<token> or .../api/public/tickets/<token>/ticket.pdf
+        for (String marker : new String[] {"/t/", "/api/public/tickets/"}) {
+            int i = s.lastIndexOf(marker);
+            if (i >= 0) {
+                String rest = s.substring(i + marker.length());
+                int end = rest.length();
+                for (char c : new char[] {'/', '?', '#'}) { int j = rest.indexOf(c); if (j >= 0 && j < end) end = j; }
+                return rest.substring(0, end);
+            }
+        }
+        return s;
     }
 
     public static byte[] png(String text, int size) {

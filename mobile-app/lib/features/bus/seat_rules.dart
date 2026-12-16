@@ -14,6 +14,7 @@ class BusSeat {
     required this.lockedByMe,
     required this.price,
     this.bookedGender,
+    this.genderOnly,
   });
 
   final String number;
@@ -28,6 +29,9 @@ class BusSeat {
   final double price;
   final String? bookedGender;
 
+  /// Set when the seat is next to another customer's booked seat: FEMALE or MALE only, or NONE (a woman on one side, a man on the other).
+  final String? genderOnly;
+
   factory BusSeat.fromJson(Map<String, dynamic> j) => BusSeat(
         number: '${j['seatNumber']}',
         deck: '${j['deck'] ?? 'LOWER'}',
@@ -40,10 +44,17 @@ class BusSeat {
         lockedByMe: j['lockedByMe'] == true,
         price: toDouble(j['price']),
         bookedGender: str(j['bookedGender']),
+        genderOnly: str(j['genderOnly']),
       );
 
   /// A seat can be chosen if it is free, or already held by this user.
-  bool get selectable => status == 'AVAILABLE' || (status == 'LOCKED' && lockedByMe);
+  bool get selectable => genderOnly != 'NONE' && (status == 'AVAILABLE' || (status == 'LOCKED' && lockedByMe));
+
+  /// Free seat that only a lady may take (ladies seat, or next to a lady from another booking).
+  bool get forWomen => ladiesOnly || genderOnly == 'FEMALE';
+
+  /// Free seat that only a man may take (next to a man from another booking).
+  bool get forMen => !ladiesOnly && genderOnly == 'MALE';
 }
 
 enum SeatPick { added, removed, notAvailable, limitReached }
@@ -67,6 +78,12 @@ class SeatRules {
   /// Sum of seat prices shown before the server quote.
   static double total(Iterable<BusSeat> seats, Set<String> selected) =>
       seats.where((s) => selected.contains(s.number)).fold(0.0, (a, s) => a + s.price);
+
+  /// Next to another customer's seat a lady sits next to a lady and a man next to a man. Returns the seat numbers that break the rule.
+  static List<String> neighbourViolations(Map<String, String?> genderBySeat, Map<String, String?> onlyBySeat) => [
+        for (final e in genderBySeat.entries)
+          if (onlyBySeat[e.key] != null && e.value != null && (onlyBySeat[e.key] == 'NONE' || onlyBySeat[e.key] != e.value)) e.key,
+      ];
 
   /// A ladies-only seat needs a female passenger. Returns the seat numbers that break the rule.
   static List<String> ladiesViolations(Map<String, String?> genderBySeat, Map<String, bool> ladiesBySeat) => [

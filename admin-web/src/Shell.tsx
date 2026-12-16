@@ -16,9 +16,17 @@ export function Shell() {
   const { api, user, logout } = useAuth();
   const { mode, setMode, accent, setAccent } = useTheme('rb.admin');
   const [open, setOpen] = useState(false);
+  // Wide screens: the menu button hides or shows the side menu (remembered). Phones: it opens the menu as a drawer.
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('rb.admin.menuHidden') === '1');
+  const toggleMenu = () => {
+    if (window.matchMedia?.('(max-width: 900px)').matches) { setOpen(!open); return; }
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem('rb.admin.menuHidden', next ? '1' : '0');
+  };
   const groups = visibleNav(user?.roles ?? []);
   return (
-    <div className="shell">
+    <div className={'shell' + (collapsed ? ' collapsed' : '')}>
       <aside className={'sidebar' + (open ? ' open' : '')} aria-label="Main menu">
         <div className="brand">
           <BrandMark />
@@ -40,7 +48,7 @@ export function Shell() {
       </aside>
       <div className="main">
         <header className="topbar">
-          <button className="btn btn-ghost menu-btn" aria-label="Open menu" onClick={() => setOpen(!open)}><Icon name="menu" /></button>
+          <button className="btn btn-ghost menu-btn" aria-label={collapsed || !open ? 'Show menu' : 'Hide menu'} aria-expanded={!collapsed} onClick={toggleMenu}><Icon name="menu" /></button>
           <span className="topbar-brand"><BrandMark size={26} /><b>Admin Portal</b></span>
           <EnvBadge api={api} />
           <div className="spacer" />

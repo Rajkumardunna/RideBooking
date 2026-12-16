@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_state.dart';
 import '../../core/format.dart';
@@ -8,6 +13,7 @@ import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../local/local_ride_screen.dart' show osmTiles, pin;
 import '../payment/payment_screens.dart';
 
 /// Customer's bus bookings (GET /api/bus/bookings).
@@ -231,7 +237,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   if (departed) OutlinedButton.icon(onPressed: () => _rate(b), icon: const Icon(Icons.star_outline), label: Text(context.tr('rate'))),
                 ]),
               SectionTitle(context.tr('e_tickets')),
-              for (final p in pax) _ticket(context, p, !departed && st != 'PENDING_PAYMENT'),
+              for (final p in pax) _ticket(context, p, !departed && st != 'PENDING_PAYMENT', t),
             ]),
           );
         },
@@ -239,7 +245,31 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
   }
 
-  Widget _ticket(BuildContext context, Map<String, dynamic> p, bool canResell) {
+  /// Ticket links: the QR link (customer site) or the PDF on the server; both open without sign-in.
+  ({String link, String pdf}) _links(Map<String, dynamic> p) {
+    final token = Uri.encodeComponent('${p['qrToken']}');
+    final pdf = '${context.read<AppState>().api.baseUrl()}/api/public/tickets/$token/ticket.pdf';
+    final qr = p['qrContent'] as String?;
+    return (link: qr != null && qr.startsWith('http') ? qr : pdf, pdf: pdf);
+  }
+
+  Future<void> _open(String url) async {
+    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (!ok && mounted) showInfo(context, context.tr('could_not_open'));
+  }
+
+  Future<void> _shareWhatsApp(Map<String, dynamic> p, Map<String, dynamic> t) async {
+    final l = _links(p);
+    final text = [
+      'RideBooking ${context.tr('bus_ticket')} ${p['ticketNo'] ?? ''}',
+      '${t['fromCity'] ?? ''} → ${t['toCity'] ?? ''}, ${Fmt.dateTime(toDate(t['departureAt']))}, ${context.tr('seat')} ${p['seatNumber']}',
+      if (l.link != l.pdf) l.link,
+      'PDF: ${l.pdf}',
+    ].join('\n');
+    await _open('https://wa.me/?text=${Uri.encodeComponent(text)}');
+  }
+
+  Widget _ticket(BuildContext context, Map<String, dynamic> p, bool canResell, Map<String, dynamic> trip) {
     final valid = p['status'] == 'CONFIRMED' && p['qrValid'] == true && p['qrToken'] != null;
     return Card(
       child: Padding(
@@ -263,10 +293,25 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               child: Container(
                 color: Colors.white,
                 padding: const EdgeInsets.all(8),
-                child: QrImageView(data: 'RBT:${p['qrToken']}', size: 180, backgroundColor: Colors.white),
+                child: QrImageView(data: (p['qrContent'] as String?) ?? 'RBT:${p['qrToken']}', size: 180, backgroundColor: Colors.white),
               ),
             ),
             Text(context.tr('show_qr_at_boarding'), style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.center, children: [
+              FilledButton.tonalIcon(
+                key: Key('wa_${p['id']}'),
+                onPressed: () => _shareWhatsApp(p, trip),
+                icon: const Icon(Icons.share_rounded),
+                label: Text(context.tr('share_whatsapp')),
+              ),
+              OutlinedButton.icon(
+                key: Key('pdf_${p['id']}'),
+                onPressed: () => _open(_links(p).pdf),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(context.tr('ticket_pdf')),
+              ),
+            ]),
           ],
           if (p['listedForResale'] == true) Text(context.tr('listed_for_resale'), style: const TextStyle(color: RbColors.warning)),
           if (valid && canResell && p['listedForResale'] != true && p['boardedAt'] == null)
@@ -277,37 +322,97 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   }
 }
 
-class BusTrackingScreen extends StatelessWidget {
-  const BusTrackingScreen({super.key, required this.bookingId});
+/// Where the bus is: map with the bus (from the operator's phone or GPS), refreshed every 20 seconds.
+class BusTrackingScreen extends StatefulWidget {
+  const BusTrackingScreen({super.key, required this.bookingId, this.refreshEvery = const Duration(seconds: 20)});
   final int bookingId;
+  final Duration refreshEvery;
+  @override
+  State<BusTrackingScreen> createState() => _BusTrackingScreenState();
+}
+
+class _BusTrackingScreenState extends State<BusTrackingScreen> {
+  Map<String, dynamic>? _t;
+  Object? _error;
+  Timer? _timer;
+  final _map = MapController();
+  bool _mapReady = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _timer = Timer.periodic(widget.refreshEvery, (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final t = await context.read<AppState>().api.get('/api/bus/bookings/${widget.bookingId}/tracking') as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _t = t;
+        _error = null;
+      });
+      if (_mapReady && t['gpsAvailable'] == true) _map.move(LatLng(toDouble(t['lat']), toDouble(t['lng'])), _map.camera.zoom);
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final api = context.read<AppState>().api;
+    final t = _t;
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('track_bus'))),
-      body: AsyncView<Map<String, dynamic>>(
-        load: () async => await api.get('/api/bus/bookings/$bookingId/tracking') as Map<String, dynamic>,
-        builder: (context, t, reload) => RefreshIndicator(
-          onRefresh: reload,
-          child: ListView(padding: const EdgeInsets.all(RbSpace.md), children: [
-            InfoCard(
-              child: Column(children: [
-                KeyValueRow(context.tr('trip_status'), '${t['status']}'),
-                if (toInt(t['delayMinutes']) > 0) KeyValueRow(context.tr('delay'), '${t['delayMinutes']} min'),
-                if (t['statusMessage'] != null) Text('${t['statusMessage']}'),
-                KeyValueRow(context.tr('departure'), Fmt.dateTime(toDate(t['departureAt']))),
-                KeyValueRow(context.tr('expected_arrival'), Fmt.dateTime(toDate(t['expectedArrival']))),
-                const Divider(),
+      body: t == null
+          ? (_error == null ? const LoadingView() : ErrorView(message: errorText(context, _error!), onRetry: _load))
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(padding: EdgeInsets.zero, children: [
                 if (t['gpsAvailable'] == true)
-                  Text(context.tr('bus_location',
-                      {'lat': toDouble(t['lat']).toStringAsFixed(4), 'lng': toDouble(t['lng']).toStringAsFixed(4), 'time': Fmt.time(toDate(t['locationUpdatedAt']))}))
-                else
-                  Text(context.tr('gps_not_available')),
+                  SizedBox(
+                    height: 280,
+                    child: FlutterMap(
+                      mapController: _map,
+                      options: MapOptions(
+                        initialCenter: LatLng(toDouble(t['lat']), toDouble(t['lng'])),
+                        initialZoom: 14,
+                        onMapReady: () => _mapReady = true,
+                      ),
+                      children: [
+                        osmTiles(),
+                        MarkerLayer(markers: [
+                          pin(LatLng(toDouble(t['lat']), toDouble(t['lng'])), Theme.of(context).colorScheme.primary, Icons.directions_bus_rounded,
+                              context.tr('bus')),
+                        ]),
+                      ],
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(RbSpace.md),
+                  child: InfoCard(
+                    child: Column(children: [
+                      KeyValueRow(context.tr('trip_status'), '${t['status']}'),
+                      if (toInt(t['delayMinutes']) > 0) KeyValueRow(context.tr('delay'), '${t['delayMinutes']} min'),
+                      if (t['statusMessage'] != null) Text('${t['statusMessage']}'),
+                      KeyValueRow(context.tr('departure'), Fmt.dateTime(toDate(t['departureAt']))),
+                      KeyValueRow(context.tr('expected_arrival'), Fmt.dateTime(toDate(t['expectedArrival']))),
+                      const Divider(),
+                      if (t['gpsAvailable'] == true)
+                        Text(context.tr('bus_location_updated', {'time': Fmt.time(toDate(t['locationUpdatedAt']))}))
+                      else
+                        Text(context.tr('gps_not_available')),
+                    ]),
+                  ),
+                ),
               ]),
             ),
-          ]),
-        ),
-      ),
     );
   }
 }

@@ -234,8 +234,10 @@ class _Legend extends StatelessWidget {
       child: Wrap(spacing: 14, runSpacing: 8, children: [
         item('seat_available'),
         item('seat_for_women', border: Colors.pink, bar: Colors.pink),
+        item('seat_for_men', border: Colors.blue, bar: Colors.blue),
         item('seat_selected', fill: cs.primary, border: cs.primary, bar: Colors.white70),
         item('seat_booked_woman', fill: booked, border: booked, bar: Colors.pink),
+        item('seat_booked_man', fill: booked, border: booked, bar: Colors.blue),
         item('seat_booked', fill: booked, border: booked),
         item('seat_held', fill: RbColors.warning.withValues(alpha: 0.3), border: RbColors.warning),
       ]),
@@ -393,24 +395,28 @@ class _SeatBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final p = cs.primary;
-    final booked = seat.status == 'BOOKED' || seat.status == 'BLOCKED';
+    final booked = seat.status == 'BOOKED' || seat.status == 'BLOCKED' || (seat.genderOnly == 'NONE' && !selected);
     final heldByOther = seat.status == 'LOCKED' && !seat.lockedByMe;
     final taken = booked || heldByOther;
     final grey = Colors.grey.shade300;
-    final border = selected ? p : booked ? grey : heldByOther ? RbColors.warning : seat.ladiesOnly ? Colors.pink : Colors.grey.shade500;
+    final border = selected ? p : booked ? grey : heldByOther ? RbColors.warning : seat.forWomen ? Colors.pink : seat.forMen ? Colors.blue : Colors.grey.shade500;
     final fill = selected ? p : booked ? grey : heldByOther ? RbColors.warning.withValues(alpha: 0.3) : cs.surface;
     final bar = selected
         ? Colors.white70
-        : (seat.ladiesOnly && !booked) || (booked && seat.bookedGender == 'FEMALE')
+        : (seat.forWomen && !booked) || (booked && seat.bookedGender == 'FEMALE')
             ? Colors.pink
-            : const Color(0xFFD5DBE3);
+            : (seat.forMen && !booked) || (booked && seat.bookedGender == 'MALE')
+                ? Colors.blue
+                : const Color(0xFFD5DBE3);
     final label = [
       context.tr('seat'),
       seat.number,
-      if (seat.ladiesOnly) context.tr('seat_ladies'),
+      if (seat.forWomen) context.tr('seat_ladies'),
+      if (seat.forMen) context.tr('seat_men'),
       if (seat.position != null) seat.position!,
       booked ? context.tr('seat_booked') : selected ? context.tr('seat_selected') : Fmt.money(seat.price),
       if (seat.bookedGender == 'FEMALE') context.tr('booked_by_woman'),
+      if (seat.bookedGender == 'MALE') context.tr('booked_by_man'),
     ].join(', ');
     return Semantics(
       button: true,
@@ -541,6 +547,14 @@ class _PassengersScreenState extends State<PassengersScreen> {
         {for (final p in _pax) p.seat.number: p.gender}, {for (final p in _pax) p.seat.number: p.seat.ladiesOnly});
     if (bad.isNotEmpty) {
       showInfo(context, context.tr('ladies_seat_rule', {'seats': bad.join(', ')}));
+      return false;
+    }
+    final near = SeatRules.neighbourViolations(
+        {for (final p in _pax) p.seat.number: p.gender}, {for (final p in _pax) p.seat.number: p.seat.genderOnly});
+    if (near.isNotEmpty) {
+      final only = _pax.firstWhere((p) => p.seat.number == near.first).seat.genderOnly;
+      final key = only == 'FEMALE' ? 'neighbour_rule_female' : only == 'MALE' ? 'neighbour_rule_male' : 'neighbour_rule_none';
+      showInfo(context, context.tr(key, {'seats': near.join(', ')}));
       return false;
     }
     return true;
@@ -677,7 +691,8 @@ class _PassengersScreenState extends State<PassengersScreen> {
           child: Column(children: [
             Row(children: [
               Text('${context.tr('seat')} ${p.seat.number}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              if (p.seat.ladiesOnly) ...[const SizedBox(width: 8), StatusChip(context.tr('seat_ladies'))],
+              if (p.seat.forWomen) ...[const SizedBox(width: 8), StatusChip(context.tr('seat_ladies'))],
+              if (p.seat.forMen) ...[const SizedBox(width: 8), StatusChip(context.tr('seat_men'))],
               const Spacer(),
               Text(Fmt.money(p.seat.price)),
             ]),

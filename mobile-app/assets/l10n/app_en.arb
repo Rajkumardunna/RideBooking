@@ -662,5 +662,17 @@
   "seat_walkway": "WALKWAY",
   "seat_booked_woman": "Booked by a woman",
   "seat_for_women": "For women",
-  "seat_available": "Available"
+  "seat_available": "Available",
+  "seat_for_men": "For men",
+  "seat_booked_man": "Booked by a man",
+  "booked_by_man": "booked by a man",
+  "seat_men": "Men",
+  "neighbour_rule_female": "Seat {seats} is next to a lady from another booking, so only a female passenger can take it. Choose another seat or passenger.",
+  "neighbour_rule_male": "Seat {seats} is next to a man from another booking, so only a male passenger can take it. Choose another seat or passenger.",
+  "neighbour_rule_none": "Seat {seats} is not available. Choose another seat.",
+  "share_whatsapp": "Share on WhatsApp",
+  "ticket_pdf": "Ticket PDF",
+  "could_not_open": "Could not open it on this phone.",
+  "bus_ticket": "bus ticket",
+  "bus_location_updated": "Bus location updated at {time}. The map refreshes by itself."
 }
