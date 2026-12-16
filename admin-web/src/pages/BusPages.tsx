@@ -10,6 +10,8 @@ import { ActionButton, ApiTable, FormButton, FormField, toValues } from '../ui/r
 export interface BusOperator {
   id: number; name: string; legalName?: string; contactPhone: string; email?: string; gstNumber?: string; status: string; statusReason?: string;
   supportsTransfer: boolean; ratingAvg: number; ratingCount: number; ownerUserId: number; createdAt: string; approvedAt?: string;
+  /** City the operator is based in; a City Admin of this city may approve or reject it. */
+  baseCityId?: number | null;
 }
 interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo: string; boardedAt?: string; refundAmount?: number; listedForResale: boolean }
 export interface BookingView {
@@ -30,20 +32,26 @@ export function useOperators() {
 
 export function OperatorsPage() {
   const [tab, setTab] = useState<'ops' | 'corp'>('ops');
+  const seesCorporate = useCan(SUPER, SUPPORT);
   return (
     <>
-      <PageHeader title="Bus Operators" subtitle="Approve new operators, suspend or reinstate them. A suspended operator takes no new bookings; confirmed trips are not cancelled silently." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'ops', label: 'Operators' }, { id: 'corp', label: 'Corporate accounts' }]} />
-      {tab === 'ops' ? <OperatorList /> : <Corporate />}
+      <PageHeader title="Bus Operators" subtitle="Approve or reject new operators. City Admin sees the operators based in their cities. Only Super Admin suspends or reinstates; a suspended operator takes no new bookings and confirmed trips are not cancelled silently." />
+      {seesCorporate && <Tabs value={tab} onChange={setTab} tabs={[{ id: 'ops', label: 'Operators' }, { id: 'corp', label: 'Corporate accounts' }]} />}
+      {tab === 'ops' || !seesCorporate ? <OperatorList /> : <Corporate />}
     </>
   );
 }
 
 function OperatorList() {
   const { api } = useAuth();
-  const canChange = useCan(SUPER, CITY);
+  // Approve / reject: Super Admin and City Admin (backend limits City Admin to its own cities). Suspend / reinstate: Super Admin.
+  const canApprove = useCan(SUPER, CITY);
+  const isSuper = useCan(SUPER);
   const [status, setStatus] = useState('');
   const { data, error, loading, reload } = useAsync(() => api.get<BusOperator[]>('/api/admin/bus/operators' + query({ status })), [status]);
+  const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities').catch(() => [] as { id: number; name: string }[]), []);
+  const cityName = (id?: number | null) => (id ? cities?.find((c) => c.id === id)?.name ?? '#' + id : null);
+  const cityFields: FormField[] = [{ name: 'cityId', label: 'Base city', type: 'select', required: true, options: (cities ?? []).map((c) => ({ value: String(c.id), label: c.name })) }];
   const [staffOf, setStaffOf] = useState<BusOperator | null>(null);
   const action = (o: BusOperator, label: string, st: string, danger?: boolean, desc?: string) => (
     <ActionButton key={st} label={label} danger={danger} title={`${label}: ${o.name}`} description={desc}
@@ -58,6 +66,7 @@ function OperatorList() {
         columns={[
           { key: 'name', header: 'Operator', render: (o) => <><b>{o.name}</b><div className="small muted">{o.legalName}</div></> },
           { key: 'contact', header: 'Contact', render: (o) => <><span className="mono">{o.contactPhone}</span><div className="small muted">{o.email}</div></> },
+          { key: 'city', header: 'Base city', render: (o) => cityName(o.baseCityId) ?? <span className="small muted">Not set</span> },
           { key: 'gst', header: 'GST', render: (o) => <span className="mono small">{o.gstNumber ?? '—'}</span> },
           { key: 'status', header: 'Status', render: (o) => <><StatusBadge value={o.status} />{o.statusReason && <div className="small muted">{o.statusReason}</div>}</> },
           { key: 'resale', header: 'Resale', render: (o) => <BoolBadge value={o.supportsTransfer} yes="Allowed" no="No" /> },
@@ -65,9 +74,13 @@ function OperatorList() {
           { key: 'created', header: 'Registered', render: (o) => dateTime(o.createdAt) },
           { key: 'act', header: '', render: (o) => <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
             <button className="btn btn-sm" onClick={() => setStaffOf(o)}>Staff</button>
-            {canChange && o.status === 'PENDING' && [action(o, 'Approve', 'APPROVED'), action(o, 'Reject', 'REJECTED', true)]}
-            {canChange && o.status === 'APPROVED' && action(o, 'Suspend', 'SUSPENDED', true, 'No new bookings or trips. Existing confirmed tickets stay valid.')}
-            {canChange && (o.status === 'SUSPENDED' || o.status === 'REJECTED') && action(o, 'Approve', 'APPROVED')}
+            {canApprove && o.status === 'PENDING' && [action(o, 'Approve', 'APPROVED'), action(o, 'Reject', 'REJECTED', true)]}
+            {canApprove && o.status === 'REJECTED' && action(o, 'Approve', 'APPROVED')}
+            {isSuper && o.status === 'APPROVED' && action(o, 'Suspend', 'SUSPENDED', true, 'No new bookings or trips. Existing confirmed tickets stay valid.')}
+            {isSuper && o.status === 'SUSPENDED' && action(o, 'Reinstate', 'APPROVED')}
+            {isSuper && <FormButton label={o.baseCityId ? 'Change city' : 'Set city'} small title={'Base city of ' + o.name} fields={cityFields} reason
+              initial={o.baseCityId ? { cityId: String(o.baseCityId) } : {}}
+              onSubmit={(p, reason) => api.put(`/api/admin/bus/operators/${o.id}/city`, { cityId: Number(p.cityId), reason })} onDone={reload} />}
           </div> },
         ]} />
       {staffOf && <OperatorStaff op={staffOf} onClose={() => setStaffOf(null)} />}

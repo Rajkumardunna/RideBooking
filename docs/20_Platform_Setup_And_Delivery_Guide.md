@@ -59,7 +59,7 @@ Staff who open the customer website are pointed to their own portal; drivers are
 6. **Publish / Unpublish** (Trips & Schedules): a new trip is published, so customers can find it at once. *Unpublish* hides it from search and stops new bookings; seats already booked stay booked. *Publish* shows it again. *Cancel trip* is different: it cancels every booking with a 100% refund.
 7. **Bookings** and each trip's **Passengers** list show who booked which seat. **Boarding Scan** checks tickets at the bus.
 
-Admin portal (Super Admin or City Admin): **Bus Operators** approves operators; **Routes**, **Bookings & Rides**, **Offers** and **Pricing** give the overview across operators.
+Admin portal: **Bus Operators** approves operators (Super Admin: all; City Admin: operators based in their cities; only Super Admin suspends or reinstates); **Routes**, **Bookings & Rides**, **Offers** and **Pricing** give the overview across operators.
 
 ## 4. LocalRide and FriendlyRide setup
 

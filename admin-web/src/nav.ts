@@ -22,7 +22,7 @@ export const NAV: NavGroup[] = [
     { path: '/customers', label: 'Customers', icon: 'users', roles: ALL_ADMINS },
     { path: '/drivers', label: 'Drivers', icon: 'driver', roles: ALL_ADMINS },
     { path: '/vehicles', label: 'Vehicles', icon: 'car', roles: ALL_ADMINS },
-    { path: '/operators', label: 'Bus Operators', icon: 'building', roles: [SUPER, SUPPORT] },
+    { path: '/operators', label: 'Bus Operators', icon: 'building', roles: [SUPER, CITY, SUPPORT] },
   ] },
   { title: 'Network', items: [
     { path: '/cities', label: 'Cities', icon: 'pin', roles: [SUPER, CITY] },

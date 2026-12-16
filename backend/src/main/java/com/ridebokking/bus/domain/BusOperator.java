@@ -26,6 +26,8 @@ public class BusOperator {
     private BigDecimal ratingAvg = BigDecimal.ZERO;
     private int ratingCount;
     private Long ownerUserId;
+    /** City the operator is based in. A City Admin of this city may approve or reject the operator. */
+    private Long baseCityId;
     private Instant createdAt = Instant.now();
     private Instant approvedAt;
 }

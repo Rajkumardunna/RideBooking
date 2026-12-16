@@ -76,9 +76,10 @@ File: `backend/src/main/java/com/ridebokking/bus/web/BusAdminController.java`
 
 | Method | Path | Access | Note |
 |---|---|---|---|
-| GET | `/api/admin/bus/operators` | logged-in / see path rule | operators |
+| GET | `/api/admin/bus/operators` | logged-in / see path rule | operators. City-limited admins see only operators whose base city is theirs. |
 | GET | `/api/admin/bus/operators/{id}/staff` | logged-in / see path rule | operatorStaff |
-| POST | `/api/admin/bus/operators/{id}/status` | SUPER_ADMIN, CITY_ADMIN | operatorStatus |
+| POST | `/api/admin/bus/operators/{id}/status` | SUPER_ADMIN, CITY_ADMIN | operatorStatus. City Admin: approve/reject operators of their cities only; suspend/reinstate is Super Admin only. |
+| PUT | `/api/admin/bus/operators/{id}/city` | SUPER_ADMIN | Set an operator's base city (`cityId`, `reason`). |
 | GET | `/api/admin/bus/offers` | logged-in / see path rule | offers |
 | POST | `/api/admin/bus/offers` | SUPER_ADMIN | createOffer |
 | PUT | `/api/admin/bus/offers/{id}` | SUPER_ADMIN | updateOffer |
@@ -110,7 +111,7 @@ File: `backend/src/main/java/com/ridebokking/bus/web/BusCustomerController.java`
 
 | Method | Path | Access | Note |
 |---|---|---|---|
-| POST | `/api/bus/operators/register` | logged-in / see path rule | registerOperator |
+| POST | `/api/bus/operators/register` | logged-in / see path rule | registerOperator. `baseCityId` (active city) is required. |
 | POST | `/api/bus/search` | logged-in / see path rule | search |
 | GET | `/api/bus/searches/recent` | logged-in / see path rule | recent |
 | GET | `/api/bus/trips/{tripId}/seats` | logged-in / see path rule | seats |

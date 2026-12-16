@@ -61,20 +61,52 @@ public class BusAdminController {
     }
 
     // ---- operators ----
+    /** City-limited admins (City Admin, Support Admin with cities) see only operators based in their cities. */
     @GetMapping("/operators")
     public List<BusOperator> operators(@RequestParam(required = false) String status) {
-        return status == null ? operatorRepo.findAllByOrderByCreatedAtDesc() : operatorRepo.findByStatusOrderByCreatedAtDesc(status);
+        List<Long> cities = scope.cityFilter();
+        List<BusOperator> all = status == null || status.isBlank() ? operatorRepo.findAllByOrderByCreatedAtDesc()
+                : operatorRepo.findByStatusOrderByCreatedAtDesc(status.trim().toUpperCase());
+        return cities == null ? all : all.stream().filter(o -> o.getBaseCityId() != null && cities.contains(o.getBaseCityId())).toList();
     }
 
     @GetMapping("/operators/{id}/staff")
-    public List<OperatorService.StaffView> operatorStaff(@PathVariable Long id) { return operators.listStaff(id); }
+    public List<OperatorService.StaffView> operatorStaff(@PathVariable Long id) {
+        scope.checkCity(operatorOrThrow(id).getBaseCityId());
+        return operators.listStaff(id);
+    }
 
     public record StatusRequest(String status, String reason) {}
 
+    /**
+     * Super Admin: any status change. City Admin: approve or reject operators based in their own cities
+     * (see OperatorService.cityAdminMayChange); suspend and reinstate stay with Super Admin.
+     */
     @PostMapping("/operators/{id}/status")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','CITY_ADMIN')")
     public BusOperator operatorStatus(@PathVariable Long id, @RequestBody StatusRequest r) {
-        return operators.setStatus(id, r.status(), r.reason(), CurrentUser.id());
+        if (!CurrentUser.require().has(com.ridebokking.user.Role.SUPER_ADMIN)) {
+            BusOperator op = operatorOrThrow(id);
+            scope.checkCity(op.getBaseCityId());
+            String next = r.status() == null ? null : r.status().trim().toUpperCase();
+            if (!op.getStatus().equals(next) && !OperatorService.cityAdminMayChange(op.getStatus(), next)) {
+                throw ApiException.forbidden("Only Super Admin can suspend or reinstate a bus operator");
+            }
+        }
+        return operators.setStatus(id, r.status() == null ? null : r.status().trim().toUpperCase(), r.reason(), CurrentUser.id());
+    }
+
+    public record CityRequest(Long cityId, String reason) {}
+
+    /** Super Admin sets the operator's base city (needed for older operators that have none). */
+    @PutMapping("/operators/{id}/city")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public BusOperator operatorCity(@PathVariable Long id, @RequestBody CityRequest r) {
+        return operators.setBaseCity(id, r.cityId(), r.reason(), CurrentUser.id());
+    }
+
+    private BusOperator operatorOrThrow(Long id) {
+        return operatorRepo.findById(id).orElseThrow(() -> ApiException.notFound("Operator"));
     }
 
     // ---- offers ----
@@ -197,6 +229,7 @@ public class BusAdminController {
 
     // ---- corporate ----
     @GetMapping("/corporate")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public List<CorporateAccount> corporates() { return business.corporates(); }
 
     @PostMapping("/corporate")

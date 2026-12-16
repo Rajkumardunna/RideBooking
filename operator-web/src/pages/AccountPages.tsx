@@ -2,11 +2,14 @@ import { EnvBadge } from '../ui/EnvBadge';
 import { useAuth } from '../lib/auth';
 import { OWNER } from '../nav';
 import { useOperator, useStaffCan } from '../op';
+import { useCities } from './FleetPages';
 import { KeyValues, PageHeader, StatTile, StatusBadge, dateTime } from '../ui/components';
 import { FormButton, FormField, toValues } from '../ui/resource';
 
-const registerFields: FormField[] = [
+const registerFields = (cities: { id: number; name: string }[]): FormField[] => [
   { name: 'name', label: 'Travels name (shown to customers)', required: true },
+  { name: 'baseCityId', label: 'City your travels is based in', type: 'select', required: true,
+    options: cities.map((c) => ({ value: String(c.id), label: c.name })), hint: 'The City Admin of this city checks and approves your registration.' },
   { name: 'legalName', label: 'Legal / company name' },
   { name: 'contactPhone', label: 'Contact phone', required: true, pattern: /^[6-9][0-9]{9}$/, patternMessage: 'Enter a 10-digit mobile number' },
   { name: 'email', label: 'Email', pattern: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, patternMessage: 'Enter a valid email' },
@@ -19,6 +22,7 @@ export function RegistrationPage({ denied, onChanged }: { denied: string; onChan
   const { api, user, logout } = useAuth();
   const notStaff = /not staff/i.test(denied);
   const pending = /pending/i.test(denied);
+  const { data: cities } = useCities();
   return (
     <div className="content" style={{ maxWidth: 760, margin: '40px auto' }}>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 16 }}>
@@ -32,8 +36,8 @@ export function RegistrationPage({ denied, onChanged }: { denied: string; onChan
           <>
             <p>To sell bus tickets on RideBooking, register your travels. RideBooking Admin checks the details and approves the account.
               Until then you cannot add buses or trips.</p>
-            <div><FormButton label="Register my travels" primary title="Register bus operator" fields={registerFields}
-              initial={{ supportsTransfer: false }} onSubmit={(p) => api.post('/api/bus/operators/register', p)} onDone={onChanged} /></div>
+            <div><FormButton label="Register my travels" primary title="Register bus operator" fields={registerFields(cities ?? [])}
+              initial={{ supportsTransfer: false }} onSubmit={(p) => api.post('/api/bus/operators/register', { ...p, baseCityId: Number(p.baseCityId) })} onDone={onChanged} /></div>
             <p className="small muted">If you are staff of an operator, ask the owner or manager to add your mobile number in Staff.</p>
           </>
         ) : pending ? (

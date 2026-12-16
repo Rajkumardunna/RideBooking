@@ -6,6 +6,7 @@ import com.ridebokking.bus.repo.BusRepositories.OperatorRepository;
 import com.ridebokking.bus.repo.BusRepositories.StaffRepository;
 import com.ridebokking.common.ApiException;
 import com.ridebokking.common.audit.AuditService;
+import com.ridebokking.geo.GeoRepositories.CityRepository;
 import com.ridebokking.user.Role;
 import com.ridebokking.user.User;
 import com.ridebokking.user.UserRepository;
@@ -25,21 +26,24 @@ public class OperatorService {
     private final StaffRepository staff;
     private final UserRepository users;
     private final AuditService audit;
+    private final CityRepository cities;
 
-    public OperatorService(OperatorRepository operators, StaffRepository staff, UserRepository users, AuditService audit) {
+    public OperatorService(OperatorRepository operators, StaffRepository staff, UserRepository users, AuditService audit, CityRepository cities) {
+        this.cities = cities;
         this.operators = operators;
         this.staff = staff;
         this.users = users;
         this.audit = audit;
     }
 
-    public record RegisterRequest(String name, String legalName, String contactPhone, String email, String gstNumber, boolean supportsTransfer) {}
+    public record RegisterRequest(String name, String legalName, String contactPhone, String email, String gstNumber, boolean supportsTransfer, Long baseCityId) {}
 
     @Transactional
     public BusOperator register(Long userId, RegisterRequest r) {
         if (r.name() == null || r.name().isBlank() || r.contactPhone() == null || r.contactPhone().isBlank()) {
             throw ApiException.badRequest("VALIDATION_FAILED", "Operator name and contact phone are required");
         }
+        requireActiveCity(r.baseCityId());
         if (!staff.findByUserIdAndActiveTrue(userId).isEmpty()) {
             throw ApiException.conflict("ALREADY_OPERATOR_STAFF", "You are already staff of a bus operator");
         }
@@ -51,6 +55,7 @@ public class OperatorService {
         op.setGstNumber(r.gstNumber());
         op.setSupportsTransfer(r.supportsTransfer());
         op.setOwnerUserId(userId);
+        op.setBaseCityId(r.baseCityId());
         operators.save(op);
         OperatorStaff s = new OperatorStaff();
         s.setOperatorId(op.getId());
@@ -61,10 +66,43 @@ public class OperatorService {
         return op;
     }
 
+    private static final Set<String> STATUSES = Set.of(BusOperator.PENDING, BusOperator.APPROVED, BusOperator.REJECTED, BusOperator.SUSPENDED);
+
+    private void requireActiveCity(Long cityId) {
+        if (cityId == null) throw ApiException.badRequest("CITY_REQUIRED", "Please choose the city your travels is based in");
+        if (!cities.findById(cityId).map(c -> c.isActive()).orElse(false)) {
+            throw ApiException.badRequest("CITY_NOT_AVAILABLE", "This city is not available. Please choose another city.");
+        }
+    }
+
+    /**
+     * Which status changes an admin may make. Super Admin: all. City Admin (operators of their cities only, checked
+     * by the caller): approve or reject a new (PENDING) operator, and approve a rejected one again. Suspending and
+     * reinstating a suspended operator stay with Super Admin.
+     */
+    public static boolean cityAdminMayChange(String oldStatus, String newStatus) {
+        return (BusOperator.PENDING.equals(oldStatus) && (BusOperator.APPROVED.equals(newStatus) || BusOperator.REJECTED.equals(newStatus)))
+                || (BusOperator.REJECTED.equals(oldStatus) && BusOperator.APPROVED.equals(newStatus));
+    }
+
+    /** Super Admin sets or corrects an operator's base city. Reason is required. */
+    @Transactional
+    public BusOperator setBaseCity(Long operatorId, Long cityId, String reason, Long actorId) {
+        if (reason == null || reason.isBlank()) throw ApiException.badRequest("REASON_REQUIRED", "Please give a reason");
+        requireActiveCity(cityId);
+        BusOperator op = operators.findById(operatorId).orElseThrow(() -> ApiException.notFound("Operator"));
+        Long old = op.getBaseCityId();
+        op.setBaseCityId(cityId);
+        operators.save(op);
+        audit.record(actorId, "OPERATOR_CITY_CHANGED", "BUS_OPERATOR", operatorId, old == null ? null : String.valueOf(old), String.valueOf(cityId), reason);
+        return op;
+    }
+
     /** Admin verification: APPROVED / REJECTED / SUSPENDED / back to APPROVED. Reason is required. */
     @Transactional
     public BusOperator setStatus(Long operatorId, String newStatus, String reason, Long actorId) {
         if (reason == null || reason.isBlank()) throw ApiException.badRequest("REASON_REQUIRED", "Please give a reason");
+        if (newStatus == null || !STATUSES.contains(newStatus)) throw ApiException.badRequest("INVALID_STATUS", "Unknown operator status");
         BusOperator op = operators.findById(operatorId).orElseThrow(() -> ApiException.notFound("Operator"));
         String old = op.getStatus();
         if (old.equals(newStatus)) return op;

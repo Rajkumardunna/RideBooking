@@ -60,7 +60,7 @@ The backend decides every permission. Hiding a button is never the only protecti
 |---|---|---|
 | Customer | Sign up on the website (`/register`) or the app with mobile OTP. Sign-up never gives any other role, whatever is sent. | Active at once |
 | Driver | A signed-in customer taps **Drive with us** in the app, adds vehicle and documents | City or Super Admin approves the documents (admin portal → Drivers) |
-| Bus Operator | Customer account first, then operator portal → **Register my travels** | Super Admin approves (admin portal → Operators). The owner then adds boarding staff by mobile number |
+| Bus Operator | Customer account first, then operator portal → **Register my travels** | Super Admin, or the City Admin of the operator's base city, approves (admin portal → Bus Operators). The owner then adds boarding staff by mobile number |
 | Super / City / Support Admin | **No public sign-up.** Super Admin → **Admin Users** → **Create admin account** (mobile, name, role, cities for City Admin, reason). An existing account can be given an admin role with **Edit roles** (Roles & Permissions) | Super Admin. Nobody else knows a password: the new person opens the admin portal, chooses **Forgot password?**, gets an OTP on their own phone and sets their password. The creation is in the audit log |
 
 City Admins see and act only on their assigned cities, including the people list (drivers and riders of their cities) and single

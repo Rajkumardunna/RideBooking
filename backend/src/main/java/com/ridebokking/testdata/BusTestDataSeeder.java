@@ -83,11 +83,13 @@ public class BusTestDataSeeder implements ApplicationRunner {
         }
         if (!staff.findByUserIdAndActiveTrue(owner1.getId()).isEmpty()) return; // already seeded
         Long a = admin.getId();
+        Long hyd = cities.findByCodeIgnoreCase("HYD").map(City::getId).orElse(null);
+        Long vja = cities.findByCodeIgnoreCase("VJA").map(City::getId).orElse(hyd);
 
         BusOperator op1 = operators.register(owner1.getId(), new OperatorService.RegisterRequest("Sri Krishna Travels (TEST)",
-                "Sri Krishna Travels Test Pvt Ltd", "9000000010", null, "36TESTG0001Z1", true));
+                "Sri Krishna Travels Test Pvt Ltd", "9000000010", null, "36TESTG0001Z1", true, hyd));
         BusOperator op2 = operators.register(owner2.getId(), new OperatorService.RegisterRequest("Coastal Express (TEST)",
-                "Coastal Express Test LLP", "9000000012", null, "37TESTG0002Z2", false));
+                "Coastal Express Test LLP", "9000000012", null, "37TESTG0002Z2", false, vja));
         OperatorStaff bs = new OperatorStaff();
         bs.setOperatorId(op1.getId());
         bs.setUserId(boarding.getId());
