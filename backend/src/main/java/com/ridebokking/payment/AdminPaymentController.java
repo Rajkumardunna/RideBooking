@@ -1,6 +1,7 @@
 package com.ridebokking.payment;
 
 import com.ridebokking.common.ApiException;
+import com.ridebokking.geo.AdminScope;
 import com.ridebokking.payment.PaymentRepositories.PaymentRepository;
 import com.ridebokking.payment.PaymentRepositories.RefundRepository;
 import com.ridebokking.security.CurrentUser;
@@ -33,11 +34,13 @@ public class AdminPaymentController {
     private final PaymentService service;
     private final PaymentRepository payments;
     private final RefundRepository refunds;
+    private final AdminScope scope;
 
-    public AdminPaymentController(PaymentService service, PaymentRepository payments, RefundRepository refunds) {
+    public AdminPaymentController(PaymentService service, PaymentRepository payments, RefundRepository refunds, AdminScope scope) {
         this.service = service;
         this.payments = payments;
         this.refunds = refunds;
+        this.scope = scope;
     }
 
     public record RefundRequest(@NotNull @DecimalMin("0.01") BigDecimal amount, @NotBlank String reason) {}
@@ -46,12 +49,13 @@ public class AdminPaymentController {
     @GetMapping
     public Page<Payment> list(@RequestParam(required = false) String status, @RequestParam(required = false) String purpose,
                               @RequestParam(defaultValue = "0") int page) {
-        return payments.search(blankToNull(status), blankToNull(purpose), PageRequest.of(page, 50));
+        return payments.search(blankToNull(status), blankToNull(purpose), !scope.isCityLimited(), scope.queryCities(), PageRequest.of(page, 50));
     }
 
     @GetMapping("/{id}")
     public Map<String, Object> get(@PathVariable Long id) {
         Payment p = payments.findById(id).orElseThrow(() -> ApiException.notFound("Payment"));
+        scope.checkUser(p.getUserId());
         return Map.of("payment", p, "refunds", refunds.findByPaymentIdOrderByCreatedAtDesc(id));
     }
 
@@ -64,6 +68,9 @@ public class AdminPaymentController {
 
     @GetMapping("/refunds")
     public Page<Refund> refunds(@RequestParam(required = false) String status, @RequestParam(defaultValue = "0") int page) {
+        if (scope.isCityLimited()) {
+            return refunds.searchInCities(blankToNull(status), false, scope.queryCities(), PageRequest.of(page, 50));
+        }
         return status == null || status.isBlank()
                 ? refunds.findAllByOrderByCreatedAtDesc(PageRequest.of(page, 50))
                 : refunds.findByStatusOrderByCreatedAtDesc(status, PageRequest.of(page, 50));
@@ -81,6 +88,7 @@ public class AdminPaymentController {
      */
     @GetMapping("/reconciliation")
     public Map<String, Object> reconciliation(@RequestParam(required = false) LocalDate date) {
+        scope.requireAllCities(); // platform money totals: not for a city-limited Support Admin
         LocalDate d = date == null ? LocalDate.now(IST) : date;
         Instant from = d.atStartOfDay(IST).toInstant();
         Instant to = d.plusDays(1).atStartOfDay(IST).toInstant();

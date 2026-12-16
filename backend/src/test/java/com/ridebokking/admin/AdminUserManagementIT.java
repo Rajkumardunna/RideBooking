@@ -84,7 +84,16 @@ class AdminUserManagementIT extends IntegrationTestBase {
                 "staffRoles", List.of("DRIVER"))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("STAFF_ROLE_REQUIRED"));
         putJson("/api/admin/users/" + supportId + "/details", superAdmin, Map.of("fullName", "Support Desk Lead", "reason", "IT: back",
                 "staffRoles", List.of("SUPPORT_ADMIN"), "cityIds", List.of(1)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adminCityIds.length()").value(1));
+        // Support Admin cities are optional: none means all cities.
+        putJson("/api/admin/users/" + supportId + "/details", superAdmin, Map.of("fullName", "Support Desk Lead", "reason", "IT: all cities",
+                "staffRoles", List.of("SUPPORT_ADMIN"), "cityIds", List.of()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.adminCityIds.length()").value(0));
+        // A Super Admin works on all cities: no city list is kept.
+        putJson("/api/admin/users/" + supportId + "/roles", superAdmin, Map.of("roles", List.of("SUPER_ADMIN", "SUPPORT_ADMIN"), "cityIds", List.of(1), "reason", "IT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adminCityIds.length()").value(0));
+        putJson("/api/admin/users/" + supportId + "/roles", superAdmin, Map.of("roles", List.of("SUPPORT_ADMIN"), "reason", "IT: back"))
+                .andExpect(status().isOk());
 
         // A Super Admin cannot switch off their own account.
         long selfId = readLong(get("/api/me", superAdmin), "$.id");
@@ -107,6 +116,48 @@ class AdminUserManagementIT extends IntegrationTestBase {
         postJson("/api/admin/users/staff", city, Map.of("phone", "9822200019", "fullName", "Nope", "roles", List.of("SUPPORT_ADMIN"), "reason", "IT"))
                 .andExpect(status().isForbidden());
         putJson("/api/admin/settings/app.default_theme", city, Map.of("value", "SYSTEM", "reason", "IT")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void supportAdminWithCitiesSeesOnlyThoseCities() throws Exception {
+        String superAdmin = login(TestAccounts.SUPER_ADMIN);
+        long vjaId = create(superAdmin, "9822200061", "VJA Support", "SUPPORT_ADMIN", List.of(2));
+        create(superAdmin, "9822200062", "HYD Support", "SUPPORT_ADMIN", List.of(1));
+        get("/api/admin/users/" + vjaId, superAdmin).andExpect(jsonPath("$.adminCityIds[0]").value(2));
+        String vja = setPasswordAndSignIn("9822200061", "VjaSupport@2026");
+        String hyd = setPasswordAndSignIn("9822200062", "HydSupport@2026");
+        String allCities = login(TestAccounts.SUPPORT_ADMIN);
+
+        // A Hyderabad driver raises a ticket.
+        String driver = login(TestAccounts.DRIVER_BIKE);
+        long ticket = readLong(postJson("/api/support/tickets", driver, Map.of("category", "OTHER", "subject", "City scope check",
+                "description", "Ticket from a Hyderabad driver")).andExpect(status().isOk()), "$.id");
+        long hydDriver = readLong(get("/api/admin/users?q=" + TestAccounts.DRIVER_BIKE, superAdmin), "$.content[0].user.id");
+
+        // Vijayawada Support Admin: not listed, cannot open or act on it, cannot see the driver or platform totals.
+        List<Number> vjaTickets = read(get("/api/admin/support/tickets", vja).andExpect(status().isOk()), "$.content[*].id");
+        assertThat(vjaTickets.stream().map(Number::longValue).toList()).doesNotContain(ticket);
+        get("/api/admin/support/tickets/" + ticket, vja).andExpect(status().isForbidden());
+        postJson("/api/admin/support/tickets/" + ticket + "/reply", vja, Map.of("message", "Hi")).andExpect(status().isForbidden());
+        get("/api/admin/users?q=" + TestAccounts.DRIVER_BIKE, vja).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        get("/api/admin/users/" + hydDriver, vja).andExpect(status().isForbidden());
+        postJson("/api/admin/users/" + hydDriver + "/suspend", vja, Map.of("reason", "IT")).andExpect(status().isForbidden());
+        get("/api/admin/users/stats", vja).andExpect(status().isForbidden());
+        get("/api/admin/payments/reconciliation", vja).andExpect(status().isForbidden());
+        get("/api/admin/sos", vja).andExpect(status().isOk());
+        get("/api/admin/payments", vja).andExpect(status().isOk());
+        get("/api/admin/payments/refunds", vja).andExpect(status().isOk());
+        get("/api/admin/safety/reports", vja).andExpect(status().isOk());
+
+        // Hyderabad Support Admin and an all-cities Support Admin both see and open it.
+        for (String token : List.of(hyd, allCities)) {
+            List<Number> ids = read(get("/api/admin/support/tickets", token).andExpect(status().isOk()), "$.content[*].id");
+            assertThat(ids.stream().map(Number::longValue).toList()).contains(ticket);
+            get("/api/admin/support/tickets/" + ticket, token).andExpect(status().isOk());
+            get("/api/admin/users/" + hydDriver, token).andExpect(status().isOk());
+        }
+        get("/api/admin/users/stats", allCities).andExpect(status().isOk());
+        get("/api/admin/payments/reconciliation", allCities).andExpect(status().isOk());
     }
 
     @Test

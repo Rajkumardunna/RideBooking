@@ -110,7 +110,7 @@ describe('Admin User Management', () => {
   it('edit can turn a Support Admin into a City Admin with cities', async () => {
     const calls = setup();
     await userEvent.click(within((await screen.findByText('Desk')).closest('tr')!).getByRole('button', { name: 'Edit' }));
-    expect(screen.queryByLabelText('Hyderabad')).toBeNull();
+    expect(screen.getByText('No city ticked: this Support Admin works on all cities.')).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText('Support Admin'));
     await userEvent.click(screen.getByLabelText('City Admin'));
     await userEvent.click(await screen.findByLabelText('Vijayawada'));
@@ -118,5 +118,31 @@ describe('Admin User Management', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/3/details')?.body)
       .toMatchObject({ staffRoles: ['CITY_ADMIN'], cityIds: [2] }));
+  });
+
+  it('Support Admin shows All cities and can be limited to chosen cities in Edit', async () => {
+    const calls = setup();
+    const desk = (await screen.findByText('Desk')).closest('tr')!;
+    expect(within(desk).getByText('All cities')).toBeInTheDocument();
+    await userEvent.click(within(desk).getByRole('button', { name: 'Edit' }));
+    expect(screen.getByText('Cities this Support Admin works on')).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Hyderabad'));
+    expect(screen.getByText(/sees tickets, SOS, reports, payments and people of these cities only/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Hyderabad desk');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/3/details')?.body)
+      .toMatchObject({ staffRoles: ['SUPPORT_ADMIN'], cityIds: [1] }));
+  });
+
+  it('Super Admin never sends a city list', async () => {
+    const calls = setup();
+    await userEvent.click(within((await screen.findByText('Desk')).closest('tr')!).getByRole('button', { name: 'Edit' }));
+    await userEvent.click(screen.getByLabelText('Hyderabad'));
+    await userEvent.click(screen.getByLabelText('Super Admin'));
+    expect(screen.queryByLabelText('Hyderabad')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'Promote');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/3/details')?.body)
+      .toMatchObject({ staffRoles: ['SUPER_ADMIN', 'SUPPORT_ADMIN'], cityIds: [] }));
   });
 });

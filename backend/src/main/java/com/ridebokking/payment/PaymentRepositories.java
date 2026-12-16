@@ -39,9 +39,12 @@ public final class PaymentRepositories {
         @Query("""
             select p from Payment p
             where (:status is null or p.status = :status) and (:purpose is null or p.purpose = :purpose)
+              and (:allCities = true or p.userId in (select dp.userId from DriverProfile dp where dp.cityId in :cities)
+                   or p.userId in (select lr.customerUserId from LocalRide lr where lr.cityId in :cities)
+                   or p.userId in (select lr2.driverUserId from LocalRide lr2 where lr2.cityId in :cities))
             order by p.createdAt desc
             """)
-        Page<Payment> search(String status, String purpose, Pageable p);
+        Page<Payment> search(String status, String purpose, boolean allCities, List<Long> cities, Pageable p);
 
         List<Payment> findByStatusAndCreatedAtBefore(String status, Instant before);
 
@@ -54,6 +57,16 @@ public final class PaymentRepositories {
         Optional<Refund> findByProviderRefundId(String providerRefundId);
         Page<Refund> findAllByOrderByCreatedAtDesc(Pageable p);
         Page<Refund> findByStatusOrderByCreatedAtDesc(String status, Pageable p);
+
+        /** Refunds of payments made by people of the given cities (city-limited Support Admin). */
+        @Query("""
+            select r from Refund r where (:status is null or r.status = :status)
+              and r.paymentId in (select p.id from Payment p where (:allCities = true or p.userId in (select dp.userId from DriverProfile dp where dp.cityId in :cities)
+                   or p.userId in (select lr.customerUserId from LocalRide lr where lr.cityId in :cities)
+                   or p.userId in (select lr2.driverUserId from LocalRide lr2 where lr2.cityId in :cities)))
+            order by r.createdAt desc
+            """)
+        Page<Refund> searchInCities(String status, boolean allCities, List<Long> cities, Pageable p);
 
         @Query("select coalesce(sum(r.amount),0) from Refund r where r.status = 'COMPLETED' and r.processedAt >= :from and r.processedAt < :to")
         BigDecimal completedBetween(Instant from, Instant to);

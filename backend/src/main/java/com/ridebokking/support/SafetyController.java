@@ -2,6 +2,7 @@ package com.ridebokking.support;
 
 import com.ridebokking.auth.AuthDtos;
 import com.ridebokking.common.ApiException;
+import com.ridebokking.geo.AdminScope;
 import com.ridebokking.security.CurrentUser;
 import com.ridebokking.support.SafetyService.SosResult;
 import com.ridebokking.support.SupportEntities.*;
@@ -24,11 +25,13 @@ public class SafetyController {
     private final SafetyService service;
     private final SosIncidentRepository incidents;
     private final UserReportRepository reports;
+    private final AdminScope scope;
 
-    public SafetyController(SafetyService service, SosIncidentRepository incidents, UserReportRepository reports) {
+    public SafetyController(SafetyService service, SosIncidentRepository incidents, UserReportRepository reports, AdminScope scope) {
         this.service = service;
         this.incidents = incidents;
         this.reports = reports;
+        this.scope = scope;
     }
 
     public record ContactRequest(@NotBlank @Size(max = 80) String name,
@@ -107,25 +110,29 @@ public class SafetyController {
     @GetMapping("/api/admin/sos")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public Page<SosIncident> sosList(@RequestParam(required = false) String status, @RequestParam(defaultValue = "0") int page) {
-        return incidents.search(status == null || status.isBlank() ? null : status.toUpperCase(), PageRequest.of(page, 50));
+        return incidents.search(status == null || status.isBlank() ? null : status.toUpperCase(),
+                !scope.isCityLimited(), scope.queryCities(), PageRequest.of(page, 50));
     }
 
     @GetMapping("/api/admin/sos/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public Map<String, Object> sosGet(@PathVariable Long id) {
         SosIncident s = incidents.findById(id).orElseThrow(() -> ApiException.notFound("SOS incident"));
+        scope.checkUser(s.getUserId());
         return Map.of("incident", s, "contactAlerts", service.alertsFor(id));
     }
 
     @PostMapping("/api/admin/sos/{id}/acknowledge")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public SosIncident acknowledge(@PathVariable Long id, @Valid @RequestBody NoteRequest r) {
+        checkSos(id);
         return service.acknowledge(id, CurrentUser.id(), r.note());
     }
 
     @PostMapping("/api/admin/sos/{id}/resolve")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public SosIncident resolve(@PathVariable Long id, @Valid @RequestBody NoteRequest r) {
+        checkSos(id);
         return service.resolve(id, CurrentUser.id(), r.note());
     }
 
@@ -134,12 +141,23 @@ public class SafetyController {
     @GetMapping("/api/admin/safety/reports")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public Page<UserReport> reportList(@RequestParam(required = false) String status, @RequestParam(defaultValue = "0") int page) {
-        return reports.search(status == null || status.isBlank() ? null : status.toUpperCase(), PageRequest.of(page, 50));
+        return reports.search(status == null || status.isBlank() ? null : status.toUpperCase(),
+                !scope.isCityLimited(), scope.queryCities(), PageRequest.of(page, 50));
     }
 
     @PostMapping("/api/admin/safety/reports/{id}/review")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public UserReport review(@PathVariable Long id, @Valid @RequestBody ReviewRequest r) {
+        if (scope.isCityLimited()) {
+            UserReport rep = reports.findById(id).orElseThrow(() -> ApiException.notFound("Report"));
+            scope.checkAnyUser(rep.getReporterId(), rep.getReportedId());
+        }
         return service.review(id, r.status(), r.note(), CurrentUser.id());
+    }
+
+    /** City-limited Support Admin: only SOS of people in their cities. */
+    private void checkSos(Long id) {
+        if (!scope.isCityLimited()) return;
+        scope.checkUser(incidents.findById(id).orElseThrow(() -> ApiException.notFound("SOS incident")).getUserId());
     }
 }

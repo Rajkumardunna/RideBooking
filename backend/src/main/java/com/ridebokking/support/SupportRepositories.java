@@ -18,9 +18,12 @@ public final class SupportRepositories {
             select t from SupportTicket t
             where (:status is null or t.status = :status) and (:category is null or t.category = :category)
               and (:assignedTo is null or t.assignedTo = :assignedTo)
+              and (:allCities = true or t.userId in (select dp.userId from DriverProfile dp where dp.cityId in :cities)
+                   or t.userId in (select lr.customerUserId from LocalRide lr where lr.cityId in :cities)
+                   or t.userId in (select lr2.driverUserId from LocalRide lr2 where lr2.cityId in :cities))
             order by case t.priority when 'URGENT' then 0 when 'HIGH' then 1 when 'NORMAL' then 2 else 3 end, t.createdAt desc
             """)
-        Page<SupportTicket> search(String status, String category, Long assignedTo, Pageable p);
+        Page<SupportTicket> search(String status, String category, Long assignedTo, boolean allCities, List<Long> cities, Pageable p);
     }
 
     public interface TicketMessageRepository extends JpaRepository<TicketMessage, Long> {
@@ -36,8 +39,14 @@ public final class SupportRepositories {
     public interface SosIncidentRepository extends JpaRepository<SosIncident, Long> {
         List<SosIncident> findByUserIdOrderByCreatedAtDesc(Long userId);
 
-        @Query("select s from SosIncident s where (:status is null or s.status = :status) order by case s.status when 'OPEN' then 0 when 'ACKNOWLEDGED' then 1 else 2 end, s.createdAt desc")
-        Page<SosIncident> search(String status, Pageable p);
+        @Query("""
+            select s from SosIncident s where (:status is null or s.status = :status)
+              and (:allCities = true or s.userId in (select dp.userId from DriverProfile dp where dp.cityId in :cities)
+                   or s.userId in (select lr.customerUserId from LocalRide lr where lr.cityId in :cities)
+                   or s.userId in (select lr2.driverUserId from LocalRide lr2 where lr2.cityId in :cities))
+            order by case s.status when 'OPEN' then 0 when 'ACKNOWLEDGED' then 1 else 2 end, s.createdAt desc
+            """)
+        Page<SosIncident> search(String status, boolean allCities, List<Long> cities, Pageable p);
     }
 
     public interface SosContactAlertRepository extends JpaRepository<SosContactAlert, Long> {
@@ -55,8 +64,16 @@ public final class SupportRepositories {
     public interface UserReportRepository extends JpaRepository<UserReport, Long> {
         List<UserReport> findByReporterIdOrderByCreatedAtDesc(Long reporterId);
 
-        @Query("select r from UserReport r where (:status is null or r.status = :status) order by r.createdAt desc")
-        Page<UserReport> search(String status, Pageable p);
+        @Query("""
+            select r from UserReport r where (:status is null or r.status = :status)
+              and ((:allCities = true or r.reporterId in (select dp.userId from DriverProfile dp where dp.cityId in :cities)
+                   or r.reporterId in (select lr.customerUserId from LocalRide lr where lr.cityId in :cities)
+                   or r.reporterId in (select lr2.driverUserId from LocalRide lr2 where lr2.cityId in :cities)) or (:allCities = true or r.reportedId in (select dp.userId from DriverProfile dp where dp.cityId in :cities)
+                   or r.reportedId in (select lr.customerUserId from LocalRide lr where lr.cityId in :cities)
+                   or r.reportedId in (select lr2.driverUserId from LocalRide lr2 where lr2.cityId in :cities)))
+            order by r.createdAt desc
+            """)
+        Page<UserReport> search(String status, boolean allCities, List<Long> cities, Pageable p);
 
         long countByReportedIdAndStatusNot(Long reportedId, String status);
     }

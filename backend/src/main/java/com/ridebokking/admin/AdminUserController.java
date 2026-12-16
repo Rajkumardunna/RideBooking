@@ -86,7 +86,7 @@ public class AdminUserController {
         String st = status == null || status.isBlank() ? null : status;
         List<Long> cities = adminScope.cityFilter();
         if (cities != null) {
-            // City Admin: only drivers and riders of their own cities.
+            // City Admin or city-limited Support Admin: only drivers and riders of their own cities.
             return users.searchInCities(cities, query, st, role == null ? null : role.name(), PageRequest.of(page, 50)).map(this::view);
         }
         // Only a Super Admin sees Super Admin accounts. City Admin and Support Admin never see them.
@@ -109,9 +109,14 @@ public class AdminUserController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN','CITY_ADMIN')")
     public AdminUserView get(@PathVariable Long id) {
+        checkInMyCities(id);
+        return view(visibleUser(id));
+    }
+
+    /** City Admin and a Support Admin with assigned cities only reach people of their own cities. */
+    private void checkInMyCities(Long id) {
         List<Long> cities = adminScope.cityFilter();
         if (cities != null && !users.isInCities(id, cities)) throw ApiException.forbidden("This person is not in your cities");
-        return view(visibleUser(id));
     }
 
     /**
@@ -129,6 +134,7 @@ public class AdminUserController {
     @Transactional
     public AdminUserView suspend(@PathVariable Long id, @Valid @RequestBody ReasonRequest r) {
         User u = visibleUser(id);
+        checkInMyCities(id);
         if (u.getId().equals(CurrentUser.id())) throw ApiException.badRequest("SELF_ACTION", "You cannot suspend your own account");
         if (isStaff(u) && !CurrentUser.require().isSuperAdmin()) throw ApiException.forbidden("Only Super Admin can suspend an admin account");
         String old = u.getStatus();
@@ -145,6 +151,7 @@ public class AdminUserController {
     @Transactional
     public AdminUserView reactivate(@PathVariable Long id, @Valid @RequestBody ReasonRequest r) {
         User u = visibleUser(id);
+        checkInMyCities(id);
         if (User.DELETED.equals(u.getStatus())) throw ApiException.badRequest("USER_DELETED", "A deleted account cannot be reactivated");
         if (u.getId().equals(CurrentUser.id())) throw ApiException.badRequest("SELF_ACTION", "You cannot reactivate your own account");
         if (isStaff(u) && !CurrentUser.require().isSuperAdmin()) {
@@ -201,7 +208,10 @@ public class AdminUserController {
         return view(u);
     }
 
-    /** Admin roles and City Admin cities of an admin account, from the Edit dialog. Customer, Driver and Operator roles stay. */
+    /**
+     * Admin roles and cities of an admin account, from the Edit dialog. Customer, Driver and Operator roles stay.
+     * City Admin needs at least one city. Support Admin cities are optional: none means all cities.
+     */
     private void changeStaffRoles(User u, Set<Role> staffRoles, List<Long> cityIds, String reason) {
         Set<Role> staff = EnumSet.noneOf(Role.class);
         staff.addAll(staffRoles);
@@ -218,18 +228,29 @@ public class AdminUserController {
         wanted.removeAll(STAFF_ROLES);
         wanted.add(Role.CUSTOMER);
         wanted.addAll(staff);
+        List<Long> newCities = citiesFor(staff, cities);
         List<Long> oldCities = scopes.cityIdsFor(u.getId());
-        boolean citiesChanged = staff.contains(Role.CITY_ADMIN)
-                ? !new TreeSet<>(oldCities).equals(new TreeSet<>(cities)) : !oldCities.isEmpty();
+        boolean citiesChanged = !new TreeSet<>(oldCities).equals(new TreeSet<>(newCities));
         if (wanted.equals(u.getRoles()) && !citiesChanged) return;
         String old = new TreeSet<>(u.getRoles()) + " cities=" + oldCities;
         u.getRoles().clear();
         u.getRoles().addAll(wanted);
         users.save(u);
         scopes.clear(u.getId());
-        if (staff.contains(Role.CITY_ADMIN)) cities.forEach(c -> scopes.add(u.getId(), c));
+        newCities.forEach(c -> scopes.add(u.getId(), c));
         audit.record(CurrentUser.id(), "USER_ROLES_CHANGED", "USER", u.getId(), old,
-                new TreeSet<>(wanted) + " cities=" + (staff.contains(Role.CITY_ADMIN) ? cities : List.of()), reason);
+                new TreeSet<>(wanted) + " cities=" + newCities, reason);
+    }
+
+    /** Admin roles that keep a city list: City Admin (required) and Support Admin (optional, none = all cities). */
+    private static boolean hasCityScope(Set<Role> roles) {
+        return roles.contains(Role.CITY_ADMIN) || roles.contains(Role.SUPPORT_ADMIN);
+    }
+
+    /** The cities to store for these roles. A Super Admin always works on all cities, so no list is kept. */
+    private static List<Long> citiesFor(Set<Role> roles, List<Long> cityIds) {
+        if (roles.contains(Role.SUPER_ADMIN) || !hasCityScope(roles) || cityIds == null) return List.of();
+        return cityIds.stream().distinct().toList();
     }
 
     /**
@@ -282,12 +303,13 @@ public class AdminUserController {
         u.getRoles().clear();
         u.getRoles().addAll(wanted);
         users.save(u);
-        scopes.clear(u.getId());
-        if (wanted.contains(Role.CITY_ADMIN)) {
-            if (r.cityIds() == null || r.cityIds().isEmpty()) throw ApiException.badRequest("CITY_REQUIRED", "City Admin needs at least one city");
-            r.cityIds().forEach(c -> scopes.add(u.getId(), c));
+        if (wanted.contains(Role.CITY_ADMIN) && (r.cityIds() == null || r.cityIds().isEmpty())) {
+            throw ApiException.badRequest("CITY_REQUIRED", "City Admin needs at least one city");
         }
-        audit.record(CurrentUser.id(), "USER_ROLES_CHANGED", "USER", id, old, new TreeSet<>(wanted) + " cities=" + r.cityIds(), r.reason());
+        List<Long> newCities = citiesFor(wanted, r.cityIds());
+        scopes.clear(u.getId());
+        newCities.forEach(c -> scopes.add(u.getId(), c));
+        audit.record(CurrentUser.id(), "USER_ROLES_CHANGED", "USER", id, old, new TreeSet<>(wanted) + " cities=" + newCities, r.reason());
         return view(u);
     }
 
@@ -326,9 +348,10 @@ public class AdminUserController {
         u.getRoles().add(Role.CUSTOMER);
         u.getRoles().addAll(wanted);
         users.save(u);
-        if (wanted.contains(Role.CITY_ADMIN)) r.cityIds().forEach(c -> scopes.add(u.getId(), c));
+        List<Long> newCities = citiesFor(wanted, r.cityIds());
+        newCities.forEach(c -> scopes.add(u.getId(), c));
         audit.record(CurrentUser.id(), "STAFF_ACCOUNT_CREATED", "USER", u.getId(), null,
-                new TreeSet<>(u.getRoles()) + (wanted.contains(Role.CITY_ADMIN) ? " cities=" + r.cityIds() : ""), r.reason());
+                new TreeSet<>(u.getRoles()) + (newCities.isEmpty() ? "" : " cities=" + newCities), r.reason());
         notifications.sendSms(u, "You have been added to RideBooking as staff. Set your password with Forgot password on the admin portal, using this mobile number.");
         return view(u);
     }
@@ -336,12 +359,13 @@ public class AdminUserController {
     @GetMapping("/stats")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public Map<String, Long> stats() {
+        adminScope.requireAllCities(); // platform totals: not for a city-limited Support Admin
         return Map.of("total", users.count(), "active", users.countByStatus(User.ACTIVE),
                 "suspended", users.countByStatus(User.SUSPENDED), "deleted", users.countByStatus(User.DELETED));
     }
 
     private AdminUserView view(User u) {
         return new AdminUserView(AuthService.view(u), u.getStatus(), u.getSuspensionReason(), u.getCreatedAt(),
-                u.hasRole(Role.CITY_ADMIN) ? scopes.cityIdsFor(u.getId()) : List.of());
+                hasCityScope(u.getRoles()) && !u.hasRole(Role.SUPER_ADMIN) ? scopes.cityIdsFor(u.getId()) : List.of());
     }
 }

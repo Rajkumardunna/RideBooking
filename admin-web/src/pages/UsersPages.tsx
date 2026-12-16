@@ -66,6 +66,9 @@ const ADMIN_ROLES = ['SUPER_ADMIN', 'CITY_ADMIN', 'SUPPORT_ADMIN'];
 
 /** Roles & permissions: give admin roles and City Admin cities. DRIVER/OPERATOR come from approval flows. */
 export function RolesPage() {
+  const { api } = useAuth();
+  const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities'), []);
+  const cityName = (id: number) => cities?.find((c) => c.id === id)?.name ?? `City ${id}`;
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
   const [tick, setTick] = useState(0);
@@ -77,7 +80,7 @@ export function RolesPage() {
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-pad small muted">
           <b>Super Admin</b>: everything. <b>City Admin</b>: only assigned cities (drivers, rides, service areas, local pricing).
-          <b> Support Admin</b>: customers, bookings, payments (read), refunds list, SOS, support tickets.
+          <b> Support Admin</b>: customers, bookings, payments (read), refunds list, SOS, support tickets; only in the cities ticked for them, or all cities when none is ticked.
         </div>
       </div>
       <div className="card">
@@ -92,7 +95,7 @@ export function RolesPage() {
             { key: 'name', header: 'Name', render: (r) => r.user.fullName },
             { key: 'phone', header: 'Mobile', render: (r) => r.user.phone },
             { key: 'roles', header: 'Roles', render: (r) => <div className="row">{r.user.roles.map((x) => <span key={x} className={'badge' + (ADMIN_ROLES.includes(x) ? ' badge-accent' : '')}>{x.replace('_', ' ')}</span>)}</div> },
-            { key: 'cities', header: 'Cities (City Admin)', render: (r) => r.adminCityIds.length ? r.adminCityIds.join(', ') : '—' },
+            { key: 'cities', header: 'Admin cities', render: (r) => ADMIN_ROLES.some((x) => r.user.roles.includes(x)) ? staffCitiesText(r.user.roles, r.adminCityIds, cityName) : '—' },
             { key: 'act', header: '', render: (r) => <button className="btn btn-sm" onClick={() => setEdit(r)}>Edit roles</button> },
           ]}
         />
@@ -115,7 +118,7 @@ export function RolesDialog({ row, onClose, onSaved }: { row: AdminUser; onClose
     if (reason.trim().length < 3) { setErr('Please write a reason'); return; }
     if (roles.includes('CITY_ADMIN') && cityIds.length === 0) { setErr('City Admin needs at least one city'); return; }
     try {
-      await api.put(`/api/admin/users/${row.user.id}/roles`, { roles, cityIds, reason: reason.trim() });
+      await api.put(`/api/admin/users/${row.user.id}/roles`, { roles, cityIds: staffCityIds(roles, cityIds), reason: reason.trim() });
       toast('Roles updated');
       onSaved();
     } catch (e) { setErr(errorText(e)); }
@@ -128,14 +131,7 @@ export function RolesDialog({ row, onClose, onSaved }: { row: AdminUser; onClose
           {ADMIN_ROLES.map((r) => <Check key={r} label={r.replace('_', ' ')} checked={roles.includes(r)} onChange={(on) => toggle(r, on)} />)}
         </div>
         <div className="small muted">Customer role is always kept. Driver / Operator: {['DRIVER', 'OPERATOR'].filter((r) => roles.includes(r)).join(', ') || 'none'} (changed only through approvals).</div>
-        {roles.includes('CITY_ADMIN') && (
-          <fieldset className="card card-pad" style={{ border: '1px solid var(--border)' }}>
-            <legend className="small">Cities for City Admin</legend>
-            <div className="row">
-              {(cities ?? []).map((c) => <Check key={c.id} label={c.name} checked={cityIds.includes(c.id)} onChange={(on) => setCityIds(on ? [...cityIds, c.id] : cityIds.filter((x) => x !== c.id))} />)}
-            </div>
-          </fieldset>
-        )}
+        <StaffCitiesField roles={roles} cities={cities} cityIds={cityIds} onChange={setCityIds} />
         <TextArea label="Reason (required)" value={reason} onChange={setReason} />
       </div>
     </Modal>
@@ -143,6 +139,54 @@ export function RolesDialog({ row, onClose, onSaved }: { row: AdminUser; onClose
 }
 
 export const STAFF_ROLE_LABELS: Record<string, string> = { SUPER_ADMIN: 'Super Admin', CITY_ADMIN: 'City Admin', SUPPORT_ADMIN: 'Support Admin' };
+
+/**
+ * Which city list an admin keeps (server rule): Super Admin works on all cities (no list); City Admin needs at least
+ * one city; Support Admin may get cities (only those cities) or none (all cities).
+ */
+export function staffCityMode(roles: string[]): 'none' | 'required' | 'optional' {
+  if (roles.includes('SUPER_ADMIN')) return 'none';
+  if (roles.includes('CITY_ADMIN')) return 'required';
+  if (roles.includes('SUPPORT_ADMIN')) return 'optional';
+  return 'none';
+}
+
+/** The cities to send for these roles: none for Super Admin or non-admin roles. */
+export function staffCityIds(roles: string[], cityIds: number[]): number[] {
+  return staffCityMode(roles) === 'none' ? [] : cityIds;
+}
+
+/** "Hyderabad, Vijayawada", "All cities" or "—" for the Cities column. */
+export function staffCitiesText(roles: string[], cityIds: number[], cityName: (id: number) => string): string {
+  if (roles.includes('SUPER_ADMIN')) return 'All cities';
+  if (cityIds.length) return cityIds.map(cityName).join(', ');
+  return roles.includes('SUPPORT_ADMIN') && !roles.includes('CITY_ADMIN') ? 'All cities' : '—';
+}
+
+/** City checkboxes for City Admin (required) and Support Admin (optional: none = all cities). Hidden for Super Admin. */
+export function StaffCitiesField({ roles, cities, cityIds, onChange, error }: {
+  roles: string[]; cities: { id: number; name: string }[] | null | undefined; cityIds: number[];
+  onChange: (ids: number[]) => void; error?: string;
+}) {
+  const mode = staffCityMode(roles);
+  if (mode === 'none') return null;
+  const both = roles.includes('CITY_ADMIN') && roles.includes('SUPPORT_ADMIN');
+  const legend = mode === 'required' ? (both ? 'Cities this City Admin / Support Admin manages' : 'Cities this City Admin manages')
+    : 'Cities this Support Admin works on';
+  return (
+    <fieldset className="card card-pad" style={{ border: '1px solid var(--border)' }}>
+      <legend className="small">{legend}</legend>
+      <div className="row">
+        {(cities ?? []).map((c) => <Check key={c.id} label={c.name} checked={cityIds.includes(c.id)}
+          onChange={(on) => onChange(on ? [...cityIds, c.id] : cityIds.filter((x) => x !== c.id))} />)}
+      </div>
+      {mode === 'optional' && <div className="small muted">{cityIds.length
+        ? 'This Support Admin sees tickets, SOS, reports, payments and people of these cities only.'
+        : 'No city ticked: this Support Admin works on all cities.'}</div>}
+      {error && <div className="alert alert-bad small" role="alert">{error}</div>}
+    </fieldset>
+  );
+}
 
 /** Super Admin creates an account for new admin staff. No password is set here: the person sets their own with Forgot password. */
 export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
@@ -169,7 +213,7 @@ export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; o
     setBusy(true);
     try {
       await api.post('/api/admin/users/staff', { phone, fullName: fullName.trim(), email: email.trim(), roles: [role],
-        cityIds: role === 'CITY_ADMIN' ? cityIds : [], reason: reason.trim() });
+        cityIds: staffCityIds([role], cityIds), reason: reason.trim() });
       toast(`${STAFF_ROLE_LABELS[role]} account created. They set their own password with Forgot password on this admin portal.`);
       onSaved();
     } catch (err) {
@@ -190,15 +234,7 @@ export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; o
         <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="off" error={errors.fullName} />
         <TextField label="Email (optional)" type="email" value={email} onChange={setEmail} inputMode="email" autoComplete="off" error={errors.email} />
         <SelectField label="Role" value={role} onChange={setRole} options={Object.entries(STAFF_ROLE_LABELS).map(([value, label]) => ({ value, label }))} />
-        {role === 'CITY_ADMIN' && (
-          <fieldset className="card card-pad" style={{ border: '1px solid var(--border)' }}>
-            <legend className="small">Cities this City Admin manages</legend>
-            <div className="row">
-              {(cities ?? []).map((c) => <Check key={c.id} label={c.name} checked={cityIds.includes(c.id)} onChange={(on) => setCityIds(on ? [...cityIds, c.id] : cityIds.filter((x) => x !== c.id))} />)}
-            </div>
-            {errors.cities && <div className="alert alert-bad small" role="alert">{errors.cities}</div>}
-          </fieldset>
-        )}
+        <StaffCitiesField roles={[role]} cities={cities} cityIds={cityIds} onChange={setCityIds} error={errors.cities} />
         <TextArea label="Reason (required, kept in the audit log)" value={reason} onChange={setReason} error={errors.reason} />
       </div>
     </Modal>

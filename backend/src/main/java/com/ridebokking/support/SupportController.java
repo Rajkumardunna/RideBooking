@@ -1,5 +1,6 @@
 package com.ridebokking.support;
 
+import com.ridebokking.geo.AdminScope;
 import com.ridebokking.security.CurrentUser;
 import com.ridebokking.support.SupportEntities.SupportTicket;
 import com.ridebokking.support.SupportEntities.TicketMessage;
@@ -19,10 +20,12 @@ public class SupportController {
 
     private final SupportService service;
     private final SupportTicketRepository tickets;
+    private final AdminScope scope;
 
-    public SupportController(SupportService service, SupportTicketRepository tickets) {
+    public SupportController(SupportService service, SupportTicketRepository tickets, AdminScope scope) {
         this.service = service;
         this.tickets = tickets;
+        this.scope = scope;
     }
 
     public record CreateTicket(@NotBlank String category, @NotBlank @Size(max = 150) String subject,
@@ -66,24 +69,28 @@ public class SupportController {
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public Page<SupportTicket> search(@RequestParam(required = false) String status, @RequestParam(required = false) String category,
                                       @RequestParam(required = false) Boolean mine, @RequestParam(defaultValue = "0") int page) {
-        return tickets.search(blank(status), blank(category), Boolean.TRUE.equals(mine) ? CurrentUser.id() : null, PageRequest.of(page, 50));
+        return tickets.search(blank(status), blank(category), Boolean.TRUE.equals(mine) ? CurrentUser.id() : null,
+                !scope.isCityLimited(), scope.queryCities(), PageRequest.of(page, 50));
     }
 
     @GetMapping("/api/admin/support/tickets/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public TicketView adminGet(@PathVariable Long id) {
+        checkTicket(id);
         return service.view(service.get(id));
     }
 
     @PostMapping("/api/admin/support/tickets/{id}/reply")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public TicketMessage staffReply(@PathVariable Long id, @Valid @RequestBody MessageRequest r) {
+        checkTicket(id);
         return service.staffReply(id, CurrentUser.id(), r.message());
     }
 
     @PostMapping("/api/admin/support/tickets/{id}/assign")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public SupportTicket assign(@PathVariable Long id, @RequestBody AssignRequest r) {
+        checkTicket(id);
         Long assignee = r.assigneeId() == null ? CurrentUser.id() : r.assigneeId();
         return service.assign(id, assignee, CurrentUser.id(), r.reason());
     }
@@ -91,7 +98,13 @@ public class SupportController {
     @PostMapping("/api/admin/support/tickets/{id}/status")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public SupportTicket status(@PathVariable Long id, @Valid @RequestBody StatusRequest r) {
+        checkTicket(id);
         return service.changeStatus(id, r.status(), r.priority(), CurrentUser.id(), r.note());
+    }
+
+    /** City-limited Support Admin: only tickets of people in their cities. */
+    private void checkTicket(Long id) {
+        if (scope.isCityLimited()) scope.checkUser(service.get(id).getUserId());
     }
 
     private static String blank(String s) { return s == null || s.isBlank() ? null : s.toUpperCase(); }
