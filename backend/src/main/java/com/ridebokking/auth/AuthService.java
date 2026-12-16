@@ -84,9 +84,39 @@ public class AuthService {
             // Same answer as success would leak which numbers exist; but the app needs to guide the user.
             throw ApiException.badRequest("PHONE_NOT_REGISTERED", "This mobile number is not registered");
         }
+        return issueOtp(phone, req.purpose(), p);
+    }
+
+    /** OTP purpose for moving an account to a new sign-in mobile number. The code goes to the NEW number. */
+    public static final String PURPOSE_CHANGE_PHONE = "CHANGE_PHONE";
+
+    /**
+     * Sends a code to a new mobile number before an account is moved to it (Super Admin, Admin User Management).
+     * The number must not belong to any account. Same delivery, limits and TEST-mode screen code as sign-in OTPs.
+     */
+    @Transactional
+    public SendOtpResponse sendPhoneChangeOtp(String newPhone) {
+        OtpPolicy.Effective p = otpPolicy.current();
+        if (p.mode() == OtpPolicy.Mode.DISABLED) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "OTP_DISABLED",
+                    "OTP is not available right now, so the mobile number cannot be verified.");
+        }
+        if (users.existsByPhone(newPhone)) {
+            throw ApiException.conflict("PHONE_ALREADY_REGISTERED", "This mobile number already belongs to another account");
+        }
+        return issueOtp(newPhone, PURPOSE_CHANGE_PHONE, p);
+    }
+
+    /** Checks and consumes the code sent by {@link #sendPhoneChangeOtp}. */
+    public void verifyPhoneChangeOtp(String newPhone, String code) {
+        verifyOtp(newPhone, PURPOSE_CHANGE_PHONE, code);
+    }
+
+    private SendOtpResponse issueOtp(String phone, String purpose, OtpPolicy.Effective p) {
         if (otps.countByPhoneAndCreatedAtAfter(phone, Instant.now().minus(Duration.ofHours(1))) >= p.maxSendsPerHour()) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "OTP_LIMIT", "Too many OTP requests. Please try after one hour.");
         }
+        SendOtpRequest req = new SendOtpRequest(phone, purpose);
         java.util.Optional<OtpCode> previous = otps.findFirstByPhoneAndPurposeAndConsumedAtIsNullOrderByCreatedAtDesc(phone, req.purpose());
         previous.ifPresent(last -> {
             long wait = Duration.between(Instant.now(), last.getCreatedAt().plus(Duration.ofSeconds(p.resendCooldownSeconds()))).toSeconds();

@@ -46,7 +46,7 @@ export function DevCodesPage() {
           <h3>Mobile OTP</h3>
           <TextField label="Tester mobile number" value={phone} onChange={setPhone} inputMode="tel" required />
           <SelectField label="Purpose" value={purpose} onChange={setPurpose}
-            options={['REGISTER', 'LOGIN', 'RESET_PASSWORD'].map((v) => ({ value: v, label: v }))} />
+            options={['REGISTER', 'LOGIN', 'RESET_PASSWORD', 'CHANGE_PHONE'].map((v) => ({ value: v, label: v }))} />
           <button className="btn btn-primary" type="submit">Show code</button>
         </form>
         <form className="card stack" onSubmit={(e) => look(e, `/api/dev/email-token?email=${encodeURIComponent(email)}`)}>

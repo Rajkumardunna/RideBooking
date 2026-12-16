@@ -15,6 +15,8 @@ export interface AdminUser {
 export function CustomersPage({ role = 'CUSTOMER', title = 'Customers' }: { role?: string; title?: string }) {
   const { api } = useAuth();
   const canSuspend = useCan(SUPER, SUPPORT);
+  const canChangePhone = useCan(SUPER);
+  const [changePhone, setChangePhone] = useState<AdminUser | null>(null);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState({ q: '', status: '' });
@@ -50,14 +52,18 @@ export function CustomersPage({ role = 'CUSTOMER', title = 'Customers' }: { role
             { key: 'status', header: 'Status', render: (r) => <><StatusBadge value={r.status} />{r.suspensionReason && <div className="small muted">{r.suspensionReason}</div>}</> },
             { key: 'created', header: 'Joined', render: (r) => dateTime(r.createdAt) },
             { key: 'act', header: '', render: (r) => canSuspend && r.status !== 'DELETED' && (
-              r.status === 'SUSPENDED'
-                ? <ActionButton label="Reactivate" run={(reason) => api.post(`/api/admin/users/${r.user.id}/reactivate`, { reason })} onDone={() => setTick(tick + 1)} />
-                : <ActionButton label="Suspend" danger description="The user is logged out on all devices and cannot log in until reactivated. Confirmed bookings are not cancelled."
-                    run={(reason) => api.post(`/api/admin/users/${r.user.id}/suspend`, { reason })} onDone={() => setTick(tick + 1)} />
+              <div className="row" style={{ gap: 6 }}>
+                {r.status === 'SUSPENDED'
+                  ? <ActionButton label="Reactivate" run={(reason) => api.post(`/api/admin/users/${r.user.id}/reactivate`, { reason })} onDone={() => setTick(tick + 1)} />
+                  : <ActionButton label="Suspend" danger description="The user is logged out on all devices and cannot log in until reactivated. Confirmed bookings are not cancelled."
+                      run={(reason) => api.post(`/api/admin/users/${r.user.id}/suspend`, { reason })} onDone={() => setTick(tick + 1)} />}
+                {canChangePhone && <button className="btn btn-sm" onClick={() => setChangePhone(r)}>Change mobile</button>}
+              </div>
             ) },
           ]}
         />
       </div>
+      {changePhone && <ChangePhoneDialog row={changePhone} onClose={() => setChangePhone(null)} onSaved={() => { setChangePhone(null); setTick(tick + 1); }} />}
     </>
   );
 }
@@ -236,6 +242,103 @@ export function CreateStaffDialog({ onClose, onSaved }: { onClose: () => void; o
         <SelectField label="Role" value={role} onChange={setRole} options={Object.entries(STAFF_ROLE_LABELS).map(([value, label]) => ({ value, label }))} />
         <StaffCitiesField roles={[role]} cities={cities} cityIds={cityIds} onChange={setCityIds} error={errors.cities} />
         <TextArea label="Reason (required, kept in the audit log)" value={reason} onChange={setReason} error={errors.reason} />
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Change the sign-in mobile number of an account (Super Admin only; the server checks again). A code goes to the NEW
+ * number and must be entered here, so a mistyped number can never lock anyone out. The old number stops working at
+ * once and the person is signed out everywhere. Changing your own number also needs your current password, and you
+ * are signed out afterwards to sign in again with the new number.
+ */
+export function ChangePhoneDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () => void; onSaved: () => void }) {
+  const { api, user: me, logout } = useAuth();
+  const toast = useToast();
+  const self = row.user.id === me?.id;
+  const [newPhone, setNewPhone] = useState('');
+  const [sentTo, setSentTo] = useState('');
+  const [testOtp, setTestOtp] = useState<string | null>(null);
+  const [otp, setOtp] = useState('');
+  const [reason, setReason] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const phone = newPhone.trim();
+
+  const sendCode = async () => {
+    if (!/^[6-9][0-9]{9}$/.test(phone)) { setErrors({ newPhone: 'Enter a valid 10-digit mobile number' }); return; }
+    if (phone === row.user.phone) { setErrors({ newPhone: 'This is already their mobile number' }); return; }
+    if (busy) return;
+    setBusy(true);
+    setErrors({});
+    try {
+      const r = await api.post<{ testOtp?: string | null; validMinutes?: number }>(`/api/admin/users/${row.user.id}/phone/send-otp`, { newPhone: phone });
+      setSentTo(phone);
+      setTestOtp(r?.testOtp ?? null);
+      setOtp('');
+      toast('Code sent to the new number');
+    } catch (err) {
+      setErrors({ form: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const change = async () => {
+    const e: Record<string, string> = {};
+    if (!/^[0-9]{4,8}$/.test(otp.trim())) e.otp = 'Enter the code sent to the new number';
+    if (reason.trim().length < 3) e.reason = 'Please write a reason';
+    if (self && !password) e.password = 'Enter your current password';
+    setErrors(e);
+    if (Object.keys(e).length || busy) return;
+    setBusy(true);
+    try {
+      await api.put(`/api/admin/users/${row.user.id}/phone`, { newPhone: sentTo, otp: otp.trim(), reason: reason.trim(),
+        ...(self ? { currentPassword: password } : {}) });
+      if (self) {
+        toast('Your mobile number is changed. Sign in again with the new number.');
+        await logout();
+        return;
+      }
+      toast('Mobile number changed. They are signed out and sign in with the new number.');
+      onSaved();
+    } catch (err) {
+      setErrors({ form: errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={'Change mobile number – ' + row.user.fullName} onClose={onClose}
+      footer={<>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        {sentTo
+          ? <button className="btn btn-primary" disabled={busy} onClick={change}>{busy ? 'Saving…' : 'Change number'}</button>
+          : <button className="btn btn-primary" disabled={busy} onClick={sendCode}>{busy ? 'Sending…' : 'Send code to new number'}</button>}
+      </>}>
+      <div className="stack">
+        {errors.form && <div className="alert alert-bad" role="alert">{errors.form}</div>}
+        <div className="small muted">
+          The mobile number is how {self ? 'you sign' : 'this person signs'} in. A code goes to the new number to check it. After the change the old
+          number stops working, {self ? 'you are' : 'they are'} signed out on all devices, and the old number gets an SMS notice. The password stays the same.
+        </div>
+        <TextField label="Current mobile number" value={row.user.phone} onChange={() => undefined} disabled />
+        <TextField label="New mobile number" value={newPhone} onChange={(v) => { setNewPhone(v); if (sentTo && v.trim() !== sentTo) { setSentTo(''); setTestOtp(null); } }}
+          inputMode="tel" autoComplete="off" error={errors.newPhone} />
+        {sentTo && (
+          <>
+            {testOtp && <div className="alert alert-info" role="status">Code on screen (no SMS on this server): <b className="mono">{testOtp}</b></div>}
+            <div className="row">
+              <TextField label={'Code sent to ' + sentTo} value={otp} onChange={setOtp} inputMode="numeric" autoComplete="one-time-code" error={errors.otp} />
+              <button className="btn btn-sm" type="button" disabled={busy} onClick={sendCode}>Send again</button>
+            </div>
+            {self && <TextField label="Your current password" type="password" value={password} onChange={setPassword} autoComplete="current-password" error={errors.password} />}
+            <TextArea label="Reason (required, kept in the audit log)" value={reason} onChange={setReason} error={errors.reason} />
+          </>
+        )}
       </div>
     </Modal>
   );

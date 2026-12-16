@@ -3,7 +3,7 @@ import { query } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Check, Modal, PageHeader, SelectField, StatusBadge, TextArea, TextField, dateTime, errorText, useAsync, useToast } from '../ui/components';
 import { ActionButton, ApiTable } from '../ui/resource';
-import { AdminUser, CreateStaffDialog, RolesDialog, STAFF_ROLE_LABELS, StaffCitiesField, staffCitiesText, staffCityIds } from './UsersPages';
+import { AdminUser, ChangePhoneDialog, CreateStaffDialog, RolesDialog, STAFF_ROLE_LABELS, StaffCitiesField, staffCitiesText, staffCityIds } from './UsersPages';
 
 const ADMIN_ROLE_ORDER = ['SUPER_ADMIN', 'CITY_ADMIN', 'SUPPORT_ADMIN'];
 
@@ -14,7 +14,7 @@ export function adminRoleNames(roles: string[]): string[] {
 
 /**
  * Admin User Management (Super Admin only; the server checks every call again). Creates City Admin and Support Admin
- * accounts, edits their details, roles and cities, and activates, deactivates, suspends or resets their access.
+ * accounts, edits their details, roles, cities and sign-in mobile number, and activates, deactivates, suspends or resets their access.
  * No password is ever typed or shown here: new and reset accounts set their own with Forgot password (OTP).
  */
 export function AdminUsersPage() {
@@ -29,6 +29,7 @@ export function AdminUsersPage() {
   const [creating, setCreating] = useState(false);
   const [editRoles, setEditRoles] = useState<AdminUser | null>(null);
   const [editDetails, setEditDetails] = useState<AdminUser | null>(null);
+  const [changePhone, setChangePhone] = useState<AdminUser | null>(null);
   const refresh = () => setTick(tick + 1);
 
   return (
@@ -68,6 +69,7 @@ export function AdminUsersPage() {
               <div className="row" style={{ gap: 6 }}>
                 <button className="btn btn-sm" onClick={() => setEditDetails(r)}>Edit</button>
                 <button className="btn btn-sm" onClick={() => setEditRoles(r)}>Roles &amp; cities</button>
+                <button className="btn btn-sm" onClick={() => setChangePhone(r)}>Change mobile</button>
                 {r.user.id !== me?.id && <AccountActions row={r} onDone={refresh} />}
               </div>
             ) },
@@ -76,6 +78,7 @@ export function AdminUsersPage() {
       </div>
       {creating && <CreateStaffDialog onClose={() => setCreating(false)} onSaved={() => { setCreating(false); refresh(); }} />}
       {editRoles && <RolesDialog row={editRoles} onClose={() => setEditRoles(null)} onSaved={() => { setEditRoles(null); refresh(); }} />}
+      {changePhone && <ChangePhoneDialog row={changePhone} onClose={() => setChangePhone(null)} onSaved={() => { setChangePhone(null); refresh(); }} />}
       {editDetails && <DetailsDialog row={editDetails} onClose={() => setEditDetails(null)} onSaved={() => { setEditDetails(null); refresh(); }} />}
     </>
   );
@@ -106,7 +109,7 @@ function AccountActions({ row, onDone }: { row: AdminUser; onDone: () => void })
 
 /**
  * Edit an admin account: name, email, admin role and (for a City Admin or Support Admin) the cities, saved together with one reason.
- * The mobile number is the sign-in identity and is not changed here. Customer, Driver and Operator roles are kept.
+ * The mobile number is the sign-in identity: it has its own Change mobile dialog (OTP to the new number). Customer, Driver and Operator roles are kept.
  */
 function DetailsDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () => void; onSaved: () => void }) {
   const { api, user: me } = useAuth();
@@ -147,7 +150,7 @@ function DetailsDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () 
       footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save changes'}</button></>}>
       <div className="stack">
         {errors.form && <div className="alert alert-bad" role="alert">{errors.form}</div>}
-        <TextField label="Mobile number (sign-in, cannot be changed here)" value={row.user.phone} onChange={() => undefined} disabled />
+        <TextField label="Mobile number (sign-in)" hint="To change it, use Change mobile in the list (a code goes to the new number)." value={row.user.phone} onChange={() => undefined} disabled />
         <TextField label="Full name" value={fullName} onChange={setFullName} autoComplete="off" error={errors.fullName} />
         <TextField label="Email (optional)" type="email" value={email} onChange={setEmail} inputMode="email" autoComplete="off" error={errors.email} />
         <fieldset className="card card-pad" style={{ border: '1px solid var(--border)' }}>

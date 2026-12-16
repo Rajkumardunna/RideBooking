@@ -72,6 +72,7 @@ name or mobile, role, status. Actions (each needs a reason and is written to the
 | **Suspend** | Blocked while something is checked; signed out everywhere; cannot sign in | `USER_SUSPENDED` |
 | **Activate** | Back to active; signs in with the existing password | `USER_REACTIVATED` |
 | **Reset access** | Current password stops working and every session ends; the person sets a new password with Forgot password (OTP). Nothing is shown to the Super Admin | `STAFF_ACCESS_RESET` |
+| **Change mobile** | Changes the sign-in mobile number (also on Customers/Drivers lists, Super Admin only). A code goes to the NEW number and must be entered; the number must not belong to another account; reason required. Old number stops working, every session ends, old number gets an SMS notice; password stays. Changing your own number also needs your current password, then you sign in again | `USER_PHONE_CHANGED` |
 
 You cannot deactivate, suspend or reset your own account. Server rules (not only hidden menus): every endpoint above is
 `SUPER_ADMIN` only (`/api/admin/users/admins`, `/staff`, `/{id}/details`, `/{id}/roles`, `/{id}/deactivate`,

@@ -1,5 +1,6 @@
 package com.ridebokking.admin;
 
+import com.ridebokking.auth.AuthDtos;
 import com.ridebokking.auth.AuthDtos.UserView;
 import com.ridebokking.auth.AuthService;
 import com.ridebokking.auth.UserSessionRepository;
@@ -46,9 +47,11 @@ public class AdminUserController {
     private final PasswordEncoder encoder;
     private final AdminScope adminScope;
     private final NotificationService notifications;
+    private final AuthService auth;
 
     public AdminUserController(UserRepository users, UserSessionRepository sessions, AdminCityScopeRepository scopes, AuditService audit,
-                               PasswordEncoder encoder, NotificationService notifications, AdminScope adminScope) {
+                               PasswordEncoder encoder, NotificationService notifications, AdminScope adminScope, AuthService auth) {
+        this.auth = auth;
         this.users = users;
         this.sessions = sessions;
         this.scopes = scopes;
@@ -77,6 +80,13 @@ public class AdminUserController {
             @NotBlank @Size(min = 2, max = 120) String fullName,
             @Pattern(regexp = "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", message = "Enter a valid email") String email,
             @NotBlank String reason, Set<Role> staffRoles, List<Long> cityIds) {}
+
+    public record PhoneChangeOtpRequest(
+            @NotBlank @Pattern(regexp = "^[6-9][0-9]{9}$", message = "Enter a valid 10-digit mobile number") String newPhone) {}
+    /** currentPassword: only when a Super Admin changes their own number. */
+    public record PhoneChangeRequest(
+            @NotBlank @Pattern(regexp = "^[6-9][0-9]{9}$", message = "Enter a valid 10-digit mobile number") String newPhone,
+            @NotBlank String otp, @NotBlank String reason, String currentPassword) {}
 
     @GetMapping
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN','CITY_ADMIN')")
@@ -182,7 +192,7 @@ public class AdminUserController {
         return view(users.save(u));
     }
 
-    /** Name and email of an admin account (the mobile number is the sign-in identity and is not changed here). */
+    /** Name and email of an admin account (the sign-in mobile number has its own OTP-checked change, see changePhone). */
     @PutMapping("/{id}/details")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Transactional
@@ -206,6 +216,72 @@ public class AdminUserController {
         users.save(u);
         if (r.staffRoles() != null) changeStaffRoles(u, r.staffRoles(), r.cityIds(), r.reason());
         return view(u);
+    }
+
+    /**
+     * Step 1 of changing an account's sign-in mobile number: a code goes to the NEW number (TEST mode on DEV shows it
+     * on screen). Only Super Admin, for any account: admins, customers, drivers and operators.
+     */
+    @PostMapping("/{id}/phone/send-otp")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public AuthDtos.SendOtpResponse sendPhoneChangeOtp(@PathVariable Long id, @Valid @RequestBody PhoneChangeOtpRequest r) {
+        phoneChangeTarget(id, r.newPhone());
+        return auth.sendPhoneChangeOtp(r.newPhone());
+    }
+
+    /**
+     * Step 2: moves the account to the new number once the code from the new number is entered. The old number stops
+     * working for sign-in at once, every session of the account is signed out, the old number gets an SMS notice and
+     * the change is audited. A Super Admin changing their own number also confirms with their current password.
+     */
+    @PutMapping("/{id}/phone")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Transactional(noRollbackFor = ApiException.class)
+    public AdminUserView changePhone(@PathVariable Long id, @Valid @RequestBody PhoneChangeRequest r) {
+        User u = phoneChangeTarget(id, r.newPhone());
+        boolean self = u.getId().equals(CurrentUser.id());
+        if (self && (r.currentPassword() == null || !encoder.matches(r.currentPassword(), u.getPasswordHash()))) {
+            throw ApiException.badRequest("PASSWORD_WRONG", "Enter your current password to change your own mobile number");
+        }
+        auth.verifyPhoneChangeOtp(r.newPhone(), r.otp().trim());
+        String oldPhone = u.getPhone();
+        User notice = new User();
+        notice.setId(u.getId());
+        notice.setPhone(oldPhone);
+        notice.setFullName(u.getFullName());
+        u.setPhone(r.newPhone());
+        u.setPhoneVerified(true);
+        u.setUpdatedAt(Instant.now());
+        users.saveAndFlush(u);
+        sessions.revokeAll(u.getId(), Instant.now());
+        audit.record(CurrentUser.id(), "USER_PHONE_CHANGED", "USER", id, oldPhone, r.newPhone(), r.reason());
+        trySms(notice, "Your RideBooking sign-in mobile number was changed to one ending " + tail(r.newPhone())
+                + ". If you did not ask for this, contact RideBooking support.");
+        trySms(u, "This number is now the sign-in mobile number of your RideBooking account. Please sign in again.");
+        return view(u);
+    }
+
+    /** The account whose number may move to {@code newPhone}. Deleted accounts and numbers already in use are refused. */
+    private User phoneChangeTarget(Long id, String newPhone) {
+        User u = visibleUser(id);
+        if (User.DELETED.equals(u.getStatus())) throw ApiException.badRequest("USER_DELETED", "A deleted account cannot be changed");
+        if (newPhone.equals(u.getPhone())) throw ApiException.badRequest("SAME_PHONE", "This is already the account's mobile number");
+        if (users.existsByPhone(newPhone)) {
+            throw ApiException.conflict("PHONE_ALREADY_REGISTERED", "This mobile number already belongs to another account");
+        }
+        return u;
+    }
+
+    private void trySms(User to, String text) {
+        try {
+            notifications.sendSms(to, text);
+        } catch (RuntimeException ignored) {
+            // A notice that cannot be delivered must not undo the change; the audit log keeps the record.
+        }
+    }
+
+    private static String tail(String phone) {
+        return phone == null || phone.length() < 4 ? "****" : phone.substring(phone.length() - 4);
     }
 
     /**

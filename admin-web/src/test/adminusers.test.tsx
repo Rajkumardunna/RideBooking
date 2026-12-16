@@ -26,6 +26,9 @@ function setup() {
       row(2, 'Hyd Lead', '9000000002', ['CITY_ADMIN'], 'ACTIVE', [1, 2]),
       row(3, 'Desk', '9000000003', ['SUPPORT_ADMIN'], 'DEACTIVATED'),
     ], number: 0, totalPages: 1, totalElements: 3 }),
+    '/api/admin/users/2/phone/send-otp': () => ({ sent: false, delivery: 'TEST', validMinutes: 5, resendAfterSeconds: 30, testOtp: '482913' }),
+    '/api/admin/users/1/phone/send-otp': () => ({ sent: false, delivery: 'TEST', validMinutes: 5, resendAfterSeconds: 30, testOtp: '111222' }),
+    '/api/auth/logout': () => ({}),
   };
   const fetchFn = (async (url: string, init?: RequestInit) => {
     const u = new URL(url);
@@ -77,7 +80,7 @@ describe('Admin User Management', () => {
     await waitFor(() => expect(calls.some((c) => c.url === '/api/admin/users/2/deactivate' && c.body.reason === 'Left the team')).toBe(true));
   });
 
-  it('edits name and email with a reason; the mobile number is read-only; roles and cities are kept', async () => {
+  it('edits name and email with a reason; the mobile number is read-only there; roles and cities are kept', async () => {
     const calls = setup();
     await userEvent.click(within((await screen.findByText('Hyd Lead')).closest('tr')!).getByRole('button', { name: 'Edit' }));
     expect(screen.getByLabelText(/Mobile number/)).toBeDisabled();
@@ -144,5 +147,43 @@ describe('Admin User Management', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/3/details')?.body)
       .toMatchObject({ staffRoles: ['SUPER_ADMIN', 'SUPPORT_ADMIN'], cityIds: [] }));
+  });
+
+  it('changes an admin mobile number with a code sent to the new number and a reason', async () => {
+    const calls = setup();
+    await userEvent.click(within((await screen.findByText('Hyd Lead')).closest('tr')!).getByRole('button', { name: 'Change mobile' }));
+    expect(screen.getByLabelText('Current mobile number')).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('New mobile number'), '12345');
+    await userEvent.click(screen.getByRole('button', { name: 'Send code to new number' }));
+    expect(await screen.findByText('Enter a valid 10-digit mobile number')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('New mobile number'));
+    await userEvent.type(screen.getByLabelText('New mobile number'), '9876500001');
+    await userEvent.click(screen.getByRole('button', { name: 'Send code to new number' }));
+    expect(await screen.findByText('482913')).toBeInTheDocument();
+    expect(calls.find((c) => c.url === '/api/admin/users/2/phone/send-otp')?.body).toEqual({ newPhone: '9876500001' });
+    expect(screen.queryByLabelText('Your current password')).toBeNull();
+    await userEvent.type(screen.getByLabelText('Code sent to 9876500001'), '482913');
+    await userEvent.click(screen.getByRole('button', { name: 'Change number' }));
+    expect(await screen.findByText('Please write a reason')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'New SIM');
+    await userEvent.click(screen.getByRole('button', { name: 'Change number' }));
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/2/phone' && c.method === 'PUT')?.body)
+      .toEqual({ newPhone: '9876500001', otp: '482913', reason: 'New SIM' }));
+  });
+
+  it('a Super Admin changing their own number also gives the current password', async () => {
+    const calls = setup();
+    await userEvent.click(within((await screen.findByText('Me Super')).closest('tr')!).getByRole('button', { name: 'Change mobile' }));
+    await userEvent.type(screen.getByLabelText('New mobile number'), '9876500002');
+    await userEvent.click(screen.getByRole('button', { name: 'Send code to new number' }));
+    await userEvent.type(await screen.findByLabelText('Code sent to 9876500002'), '111222');
+    await userEvent.type(screen.getByLabelText('Reason (required, kept in the audit log)'), 'My new SIM');
+    await userEvent.click(screen.getByRole('button', { name: 'Change number' }));
+    expect(await screen.findByText('Enter your current password')).toBeInTheDocument();
+    expect(calls.some((c) => c.url === '/api/admin/users/1/phone')).toBe(false);
+    await userEvent.type(screen.getByLabelText('Your current password'), 'Secret@123');
+    await userEvent.click(screen.getByRole('button', { name: 'Change number' }));
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/admin/users/1/phone')?.body)
+      .toEqual({ newPhone: '9876500002', otp: '111222', reason: 'My new SIM', currentPassword: 'Secret@123' }));
   });
 });

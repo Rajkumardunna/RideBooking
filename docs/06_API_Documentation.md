@@ -40,6 +40,8 @@ File: `backend/src/main/java/com/ridebokking/admin/AdminUserController.java`
 | POST | `/api/admin/users/{id}/suspend` | SUPER_ADMIN, SUPPORT_ADMIN | suspend |
 | POST | `/api/admin/users/{id}/reactivate` | SUPER_ADMIN, SUPPORT_ADMIN | reactivate |
 | PUT | `/api/admin/users/{id}/roles` | SUPER_ADMIN | Role and permission management. Only Super Admin. DRIVER/OPERATOR come from their approval flows. |
+| POST | `/api/admin/users/{id}/phone/send-otp` | SUPER_ADMIN | Change mobile step 1: `{newPhone}`; OTP (purpose CHANGE_PHONE) to the new number; 409 PHONE_ALREADY_REGISTERED if taken |
+| PUT | `/api/admin/users/{id}/phone` | SUPER_ADMIN | Change mobile step 2: `{newPhone, otp, reason, currentPassword?}` (password only for your own account); revokes all sessions; audit USER_PHONE_CHANGED |
 | GET | `/api/admin/users/stats` | logged-in / see path rule | stats |
 
 ### AdminDashboardController
