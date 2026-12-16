@@ -31,11 +31,15 @@ class SuperAdminBootstrapIT extends IntegrationTestBase {
 
     @Test
     void enabledBootstrapDoesNotCreateASecondSuperAdmin() {
+        // All integration tests share one database. This number must not be used by any other test:
+        // AuthFlowIT registers 9876500002, so using it here failed whenever AuthFlowIT ran first.
+        String phone = "9876509901";
+        assertThat(users.existsByPhone(phone)).as("test number must be unused before the bootstrap").isFalse();
         long before = users.count();
-        SuperAdminBootstrap b = new SuperAdminBootstrap(users, audit, true, "9876500002", "Second Admin",
+        SuperAdminBootstrap b = new SuperAdminBootstrap(users, audit, true, phone, "Second Admin",
                 encoder.encode("Unused" + System.nanoTime() + "1"));
         assertThat(b.bootstrap()).isEqualTo(SuperAdminBootstrap.Outcome.SKIPPED_SUPER_ADMIN_EXISTS);
         assertThat(users.count()).isEqualTo(before);
-        assertThat(users.existsByPhone("9876500002")).isFalse();
+        assertThat(users.existsByPhone(phone)).isFalse();
     }
 }
