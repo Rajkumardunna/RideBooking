@@ -32,10 +32,10 @@ export function PasswordField({ label, value, onChange, error, autoComplete }: {
   );
 }
 
-export function SignInForm({ heading, notice, onSignedIn, children }: { heading: React.ReactNode; notice?: string; onSignedIn?: (u: UserView) => Promise<void> | void; children?: React.ReactNode }) {
+export function SignInForm({ heading, notice, onSignedIn, initialPhone = '', children }: { heading: React.ReactNode; notice?: string; onSignedIn?: (u: UserView) => Promise<void> | void; initialPhone?: string; children?: React.ReactNode }) {
   const { api, login, loginWithOtp } = useAuth();
   const [mode, setMode] = useState<Mode>('password');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(initialPhone);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');

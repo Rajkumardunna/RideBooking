@@ -1,9 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider } from '../lib/auth';
-import { Login, customerSiteUrl, isLocalNetworkHost } from '../Login';
-import { resetEnvironmentCache } from '../ui/EnvBadge';
+import { Login } from '../Login';
 import { SignInForm } from '../SignInForm';
 
 function memStorage(): Storage {
@@ -126,42 +125,58 @@ describe('staff sign-in form', () => {
 });
 
 describe('operator portal sign-in', () => {
-  it('names the portal and explains how a new operator registers', () => {
+  it('names the portal and offers a new operator to create an account here', async () => {
     const { api } = fakeApi({});
     render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
     expect(screen.getByRole('heading', { name: 'Bus Operator sign in' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Create a RideBooking account' })).toHaveAttribute('href', expect.stringContaining(':5175/register'));
+    expect(screen.queryByRole('link', { name: /Create a RideBooking account/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Create operator account' }));
+    expect(screen.getByRole('heading', { name: 'Create operator account' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByRole('heading', { name: 'Bus Operator sign in' })).toBeInTheDocument();
   });
 
-  it('on a hosted portal links to the customer website the server names, never to port 5175', async () => {
-    resetEnvironmentCache();
-    const { api } = fakeApi({ '/api/public/app-config': () => [200, { customerWebsite: 'https://shop.example.com' }] });
-    expect(customerSiteUrl('/register', 'https://shop.example.com/')).toBe('https://shop.example.com/register');
-    expect(isLocalNetworkHost('rbdevoperator.onrender.com')).toBe(false);
-    expect(isLocalNetworkHost('192.168.1.5')).toBe(true);
-    const where = window.location;
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...where, protocol: 'https:', hostname: 'ops.example.com' } });
-    try {
-      expect(customerSiteUrl('/register', '')).toBeNull();
-      render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
-      expect(await screen.findByRole('link', { name: 'Create a RideBooking account' })).toHaveAttribute('href', 'https://shop.example.com/register');
-    } finally {
-      Object.defineProperty(window, 'location', { configurable: true, value: where });
-    }
+  it('new operator: verifies the number, checks the details, creates the account and is signed in', async () => {
+    const { api, calls } = fakeApi({
+      '/api/auth/otp/send': () => [200, { sent: false, delivery: 'TEST', testOtp: '123456', validMinutes: 5, resendAfterSeconds: 30 }],
+      '/api/auth/register': () => [200, tokens(['CUSTOMER'])],
+    });
+    render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
+    await userEvent.click(screen.getByRole('button', { name: 'Create operator account' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(screen.getByText('Enter a valid 10-digit mobile number')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Mobile number'), '9000000003');
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(await screen.findByText('Your code is 123456')).toBeInTheDocument();
+    expect(calls.find((c) => c.url === '/api/auth/otp/send')?.body).toEqual({ phone: '9000000003', purpose: 'REGISTER' });
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(screen.getByText('Enter the 6-digit code')).toBeInTheDocument();
+    expect(screen.getByText('Enter your full name')).toBeInTheDocument();
+    expect(screen.getByText('At least 8 characters with a letter and a number')).toBeInTheDocument();
+    expect(calls.some((c) => c.url === '/api/auth/register')).toBe(false);
+    await userEvent.type(screen.getByLabelText('6-digit code'), '123456');
+    await userEvent.type(screen.getByLabelText('Your full name'), 'Sri Travels Owner');
+    await userEvent.type(screen.getByLabelText('Password'), 'Travels@123');
+    await userEvent.type(screen.getByLabelText('Type the password again'), 'Travels@123');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(api.accessToken).toBe('a'));
+    const reg = calls.find((c) => c.url === '/api/auth/register')!;
+    expect(reg.body).toMatchObject({ phone: '9000000003', otp: '123456', fullName: 'Sri Travels Owner', password: 'Travels@123' });
+    expect(reg.body).not.toHaveProperty('email');
   });
 
-  it('on a hosted portal with no customer website configured shows plain text instead of a broken link', async () => {
-    resetEnvironmentCache();
-    const { api, calls } = fakeApi({ '/api/public/app-config': () => [200, {}] });
-    const where = window.location;
-    Object.defineProperty(window, 'location', { configurable: true, value: { ...where, protocol: 'https:', hostname: 'ops.example.com' } });
-    try {
-      render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
-      await waitFor(() => expect(calls.some((c) => c.url === '/api/public/app-config')).toBe(true));
-      expect(screen.queryByRole('link', { name: /Create a RideBooking account/ })).toBeNull();
-      expect(screen.getByText(/Create a RideBooking account in the RideBooking app/)).toBeInTheDocument();
-    } finally {
-      Object.defineProperty(window, 'location', { configurable: true, value: where });
-    }
+  it('a number that already has an account is sent to sign-in with the number filled in', async () => {
+    const { api } = fakeApi({
+      '/api/auth/otp/send': () => [409, { code: 'PHONE_ALREADY_REGISTERED', message: 'This mobile number is already registered. Please log in.' }],
+    });
+    render(<AuthProvider api={api}><Login title="Run your bus business" subtitle="" /></AuthProvider>);
+    await userEvent.click(screen.getByRole('button', { name: 'Create operator account' }));
+    await userEvent.type(screen.getByLabelText('Mobile number'), '9000000001');
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('already registered');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByRole('heading', { name: 'Bus Operator sign in' })).toBeInTheDocument();
+    expect((screen.getByLabelText('Mobile number') as HTMLInputElement).value).toBe('9000000001');
   });
 });

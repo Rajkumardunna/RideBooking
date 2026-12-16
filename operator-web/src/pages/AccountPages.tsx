@@ -31,7 +31,9 @@ export function RegistrationPage({ denied, onChanged }: { denied: string; onChan
       </div>
       <div className="card card-pad stack">
         <h1>Operator registration</h1>
-        <div className={'alert ' + (pending ? 'alert-info' : 'alert-bad')} role="status">{denied || 'Your operator account is not available.'}</div>
+        {notStaff
+          ? <div className="alert alert-info" role="status">Your account is ready. Last step: register your travels.</div>
+          : <div className={'alert ' + (pending ? 'alert-info' : 'alert-bad')} role="status">{denied || 'Your operator account is not available.'}</div>}
         {notStaff ? (
           <>
             <p>To sell bus tickets on RideBooking, register your travels. RideBooking Admin checks the details and approves the account.

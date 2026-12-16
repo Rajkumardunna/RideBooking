@@ -62,6 +62,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/api/admin/**").hasAnyRole("SUPER_ADMIN", "CITY_ADMIN", "SUPPORT_ADMIN")
+                // Any signed-in person may ask for their operator status: OperatorAccess answers "not staff" or
+                // "pending"/"rejected" (403) until Admin approves, so the operator portal can guide a new operator.
+                .requestMatchers(HttpMethod.GET, "/api/operator/me").authenticated()
                 .requestMatchers("/api/operator/**").hasAnyRole("OPERATOR", "SUPER_ADMIN")
                 .requestMatchers("/api/driver/**").authenticated() // driver checks are in the services (verification state)
                 .requestMatchers("/ws/**").authenticated()

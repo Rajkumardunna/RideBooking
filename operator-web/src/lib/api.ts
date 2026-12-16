@@ -137,8 +137,21 @@ export class ApiClient {
     return t;
   }
 
+  /**
+   * Creates a new RideBooking account (the same account as in the app) with a code sent by `sendOtp(phone, 'REGISTER')`,
+   * and signs it in. A new bus operator then registers their travels; RideBooking Admin approves it.
+   */
+  async register(phone: string, otp: string, fullName: string, password: string, email?: string): Promise<TokenResponse> {
+    const t = await this.request<TokenResponse>('POST', '/api/auth/register', {
+      phone, otp, fullName, password, ...(email ? { email } : {}),
+      device: { deviceId: 'web-' + this.key, deviceName: 'Web dashboard', platform: 'WEB' },
+    }, { auth: false });
+    this.saveTokens(t);
+    return t;
+  }
+
   /** Creates a 6-digit code. `sent` is true only for a real SMS; `testOtp` only in TEST mode on a testing/DEV server (when Super Admin allows codes on screen). */
-  sendOtp(phone: string, purpose: 'LOGIN' | 'RESET_PASSWORD') {
+  sendOtp(phone: string, purpose: 'LOGIN' | 'REGISTER' | 'RESET_PASSWORD') {
     return this.request<OtpSendResult>('POST', '/api/auth/otp/send', { phone, purpose }, { auth: false });
   }
 

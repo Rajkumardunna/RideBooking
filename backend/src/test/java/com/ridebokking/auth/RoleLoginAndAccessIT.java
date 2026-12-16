@@ -5,13 +5,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.ridebokking.IntegrationTestBase;
+import com.ridebokking.geo.GeoRepositories.CityRepository;
 import com.ridebokking.testdata.TestAccounts;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** All six roles: sign-in, landing roles, staff account creation, OTP and password protections, and access limits. */
 class RoleLoginAndAccessIT extends IntegrationTestBase {
+
+    @Autowired CityRepository cities;
 
     private static final Map<String, Object> WEB = Map.of("deviceId", "it", "deviceName", "IT", "platform", "WEB");
 
@@ -64,6 +68,24 @@ class RoleLoginAndAccessIT extends IntegrationTestBase {
         putJson("/api/admin/localride/fares", support, Map.of("cityId", 1, "vehicleType", "BIKE", "baseFare", 20, "perKm", 8, "perMinute", 1, "minimumFare", 30, "reason", "it")).andExpect(status().isForbidden());
         postJson("/api/admin/users/staff", city, Map.of("phone", "9811100001", "fullName", "Not Allowed", "roles", List.of("SUPPORT_ADMIN"), "reason", "it"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void newOperatorSignsUpRegistersTravelsAndWaitsForApproval() throws Exception {
+        String phone = "9811100777";
+        String code = read(postJson("/api/auth/otp/send", null, Map.of("phone", phone, "purpose", "REGISTER")), "$.testOtp");
+        String t = read(postJson("/api/auth/register", null, Map.of("phone", phone, "otp", code, "fullName", "New Travels Owner",
+                "password", "Travels@123", "device", WEB)).andExpect(status().isOk()), "$.accessToken");
+        // The operator portal learns why the account cannot use it yet (not the generic permission answer).
+        get("/api/operator/me", t).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("You are not staff of any bus operator"));
+        postJson("/api/bus/operators/register", t, Map.of("name", "New IT Travels", "contactPhone", phone, "supportsTransfer", false,
+                "baseCityId", cities.findByCodeIgnoreCase("HYD").orElseThrow().getId()))
+                .andExpect(status().isOk());
+        get("/api/operator/me", t).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Your operator account is pending"));
+        // Other operator APIs stay closed until Admin approves.
+        get("/api/operator/bookings", t).andExpect(status().isForbidden());
     }
 
     @Test
