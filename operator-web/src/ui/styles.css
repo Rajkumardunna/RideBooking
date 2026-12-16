@@ -257,3 +257,13 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 }
 
 .env-offline { background: #fecaca; color: #7f1d1d; }
+
+/* Searchable dropdown (SearchSelect) */
+.combo { position: relative; }
+.combo .input { padding-right: 28px; }
+.combo-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--text-2); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
+.combo-list { position: absolute; z-index: 50; left: 0; right: 0; top: calc(100% + 2px); max-height: 260px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+.combo-opt { padding: 6px 10px; cursor: pointer; }
+.combo-opt.active { background: var(--accent-soft); }
+.combo-opt.selected { font-weight: 600; }
+.combo-note { padding: 6px 10px; color: var(--text-2); font-size: 12px; }

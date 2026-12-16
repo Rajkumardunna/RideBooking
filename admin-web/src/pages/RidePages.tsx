@@ -24,7 +24,7 @@ export function checkPeakHours(text: string): string | null {
 
 export function fareFields(cities: City[]): FormField[] {
   return [
-    { name: 'cityId', label: 'City', type: 'select', required: true, options: cities.map((c) => ({ value: String(c.id), label: c.name })) },
+    { name: 'cityId', label: 'City', type: 'select', searchable: true, required: true, options: cities.map((c) => ({ value: String(c.id), label: c.name })) },
     { name: 'vehicleType', label: 'Vehicle type', type: 'select', required: true, options: ['BIKE', 'AUTO', 'CAB'].map((v) => ({ value: v, label: v })) },
     { name: 'baseFare', label: 'Base fare ₹', type: 'number', required: true, min: 0, step: '0.01' },
     { name: 'perKm', label: 'Per km ₹', type: 'number', required: true, min: 0, step: '0.01' },

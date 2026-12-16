@@ -8,7 +8,7 @@ import { FormButton, FormField, toValues } from '../ui/resource';
 
 const registerFields = (cities: { id: number; name: string }[]): FormField[] => [
   { name: 'name', label: 'Travels name (shown to customers)', required: true },
-  { name: 'baseCityId', label: 'City your travels is based in', type: 'select', required: true,
+  { name: 'baseCityId', label: 'City your travels is based in', type: 'select', searchable: true, required: true,
     options: cities.map((c) => ({ value: String(c.id), label: c.name })), hint: 'The City Admin of this city checks and approves your registration.' },
   { name: 'legalName', label: 'Legal / company name' },
   { name: 'contactPhone', label: 'Contact phone', required: true, pattern: /^[6-9][0-9]{9}$/, patternMessage: 'Enter a 10-digit mobile number' },

@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Check, Modal, SelectField, TextArea, TextField, errorText, useToast } from '../ui/components';
+import { Check, Modal, SearchSelect, SelectField, TextArea, TextField, errorText, useToast } from '../ui/components';
 import {
-  INDIA, LocationData, Option, citiesOf, countryOptions, districtsOf, findPlace, loadLocations, stateOptions, suggestCode, withCurrent,
+  DistrictVillages, INDIA, LocationData, Option, citiesOf, countryOptions, districtsOf, findPlace, loadLocations, loadVillages, mandalsOf,
+  stateOptions, suggestCode, villagesOf, withCurrent,
 } from '../lib/locations';
 
 export interface CityValues {
-  country?: string; state?: string; district?: string; name?: string; code?: string; latitude?: number | string; longitude?: number | string;
+  country?: string; state?: string; district?: string; subDistrict?: string; village?: string; name?: string; code?: string; latitude?: number | string; longitude?: number | string;
   defaultLanguage?: string; active?: boolean; popular?: boolean; busEnabled?: boolean; friendlyRideEnabled?: boolean; localRideEnabled?: boolean;
 }
 
 const LANGS = [{ value: 'en', label: 'English' }, { value: 'te', label: 'Telugu' }, { value: 'hi', label: 'Hindi' }];
 const OTHER = '__other__';
+const SEP = '\u0001';
 const FLAGS: [keyof CityValues, string][] = [
   ['active', 'City active'], ['popular', 'Popular (shown first)'], ['busEnabled', 'BookTheBus on'],
   ['friendlyRideEnabled', 'FriendlyRide on'], ['localRideEnabled', 'LocalRide on'],
@@ -20,7 +22,7 @@ type V = Record<string, string | boolean>;
 
 function initialValues(c?: CityValues): V {
   const v: V = {
-    country: c?.country || INDIA, state: c?.state ?? '', district: c?.district ?? '', name: c?.name ?? '', code: c?.code ?? '',
+    country: c?.country || INDIA, state: c?.state ?? '', district: c?.district ?? '', subDistrict: c?.subDistrict ?? '', village: c?.village ?? '', name: c?.name ?? '', code: c?.code ?? '',
     latitude: c?.latitude != null ? String(c.latitude) : '', longitude: c?.longitude != null ? String(c.longitude) : '',
     defaultLanguage: c?.defaultLanguage ?? 'en',
   };
@@ -50,7 +52,7 @@ export function validateCity(v: V, isNew: boolean, why: string): Record<string, 
 export function cityPayload(v: V): Record<string, unknown> {
   const s = (k: string) => String(v[k] ?? '').trim();
   const out: Record<string, unknown> = {
-    country: s('country'), state: s('state'), district: s('district'), name: s('name'), code: s('code').toUpperCase(),
+    country: s('country'), state: s('state'), district: s('district'), subDistrict: s('subDistrict'), village: s('village'), name: s('name'), code: s('code').toUpperCase(),
     latitude: Number(s('latitude')), longitude: Number(s('longitude')), defaultLanguage: s('defaultLanguage') || 'en',
   };
   for (const [k] of FLAGS) out[k] = !!v[k];
@@ -82,6 +84,19 @@ export function CityFormModal({ title, city, onClose, onSubmit }: {
   const state = String(v.state);
   const districts = data ? districtsOf(data, state) : [];
   const cities = data ? citiesOf(data, state) : [];
+  const districtCode = findPlace(districts, String(v.district))?.[3];
+  const [villages, setVillages] = useState<DistrictVillages | null>(null);
+  const [villagesLoading, setVillagesLoading] = useState(false);
+
+  // Mandal / Village lists: one small file per district, downloaded only when the district is chosen.
+  useEffect(() => {
+    let alive = true;
+    setVillages(null);
+    if (!india || !districtCode) { setVillagesLoading(false); return; }
+    setVillagesLoading(true);
+    loadVillages(districtCode).then((x) => { if (alive) { setVillages(x); setVillagesLoading(false); } });
+    return () => { alive = false; };
+  }, [india, districtCode]);
 
   // Existing city with no district yet: pre-select the district of the same name (e.g. Hyderabad).
   useEffect(() => {
@@ -92,8 +107,8 @@ export function CityFormModal({ title, city, onClose, onSubmit }: {
 
   const set = (patch: V) => setV((x) => ({ ...x, ...patch }));
 
-  const pickCountry = (c: string) => set({ country: c, state: '', district: '', name: '' });
-  const pickState = (s: string) => { setTypedName(false); set({ state: s, district: '', name: '' }); };
+  const pickCountry = (c: string) => set({ country: c, state: '', district: '', subDistrict: '', village: '', name: '' });
+  const pickState = (s: string) => { setTypedName(false); set({ state: s, district: '', subDistrict: '', village: '', name: '' }); };
   const pickCity = (n: string) => {
     if (n === OTHER) { setTypedName(true); set({ name: '' }); return; }
     setTypedName(false);
@@ -106,9 +121,29 @@ export function CityFormModal({ title, city, onClose, onSubmit }: {
   };
   const pickDistrict = (n: string) => {
     const patch: V = { district: n };
+    if (n !== v.district) { patch.subDistrict = ''; patch.village = ''; }
     const d = findPlace(districts, n);
     // Fill the map point from the district only while no city point is known yet.
     if (d && d[1] != null && !String(v.latitude).trim()) { patch.latitude = String(d[1]); patch.longitude = String(d[2]); }
+    set(patch);
+  };
+
+  const pickMandal = (m: string) => {
+    const patch: V = { subDistrict: m };
+    if (v.village && !villagesOf(villages, m).some((x) => x.village === v.village)) patch.village = '';
+    set(patch);
+  };
+  // Choosing a village also fills its mandal, and the City name / code when they are still empty (or came from
+  // the previous village). LGD has no map point for villages, so latitude/longitude stay as they are.
+  const pickVillage = (key: string) => {
+    if (!key) { set({ village: '' }); return; }
+    const [village, mandal] = key.split(SEP);
+    const patch: V = { village, subDistrict: mandal || String(v.subDistrict) };
+    const name = String(v.name).trim();
+    if (!name || name === v.village) {
+      patch.name = village; setTypedName(false);
+      if (!String(v.code).trim() || String(v.code) === suggestCode(String(v.village))) patch.code = suggestCode(village);
+    }
     set(patch);
   };
 
@@ -126,6 +161,16 @@ export function CityFormModal({ title, city, onClose, onSubmit }: {
   const name = String(v.name);
   const cityOpts: Option[] = cities.map(([n]) => ({ value: n, label: n }));
   const nameInList = !!findPlace(cities, name);
+  const mandal = String(v.subDistrict);
+  const village = String(v.village);
+  const mandalOpts = mandalsOf(villages).map((m) => ({ value: m, label: m }));
+  const villageRows = villagesOf(villages, mandal);
+  const villageOpts = villageRows.map((r) => ({ value: r.village + SEP + r.mandal, label: mandal ? r.village : `${r.village} (${r.mandal})` }));
+  const villageValue = village ? village + SEP + (villageRows.find((r) => r.village === village)?.mandal ?? mandal) : '';
+  if (village && !villageOpts.some((o) => o.value === villageValue)) villageOpts.unshift({ value: villageValue, label: village + ' (saved value)' });
+  const listHint = !districtCode ? undefined : villagesLoading ? 'Loading mandals and villages…' : villages ? undefined : 'No village list for this district. Leave empty.';
+  // A village picked as the City name is shown as such (it is not in the cities list).
+  const cityChoices = name && name === village && !nameInList ? [{ value: name, label: name + ' (village)' }, ...cityOpts] : cityOpts;
 
   return (
     <Modal title={title} onClose={onClose} footer={<>
@@ -137,18 +182,27 @@ export function CityFormModal({ title, city, onClose, onSubmit }: {
         {loadErr && <div className="alert alert-bad" role="alert">Could not load the location lists. You can still type the names.</div>}
         <div className="form-grid">
           {data
-            ? <SelectField label="Country *" value={String(v.country)} onChange={pickCountry} options={withCurrent(countryOptions(data), String(v.country))} error={errors.country} />
+            ? <SearchSelect label="Country *" value={String(v.country)} onChange={pickCountry} options={withCurrent(countryOptions(data), String(v.country))} error={errors.country} />
             : <TextField label="Country *" value={String(v.country)} onChange={(x) => set({ country: x })} error={errors.country} hint={loadErr ? undefined : 'Loading lists…'} />}
           {india
-            ? <SelectField label="State / UT *" value={state} onChange={pickState} options={choose(stateOptions(data!), state)} error={errors.state} />
+            ? <SearchSelect label="State / UT *" value={state} onChange={pickState} options={choose(stateOptions(data!), state)} error={errors.state} />
             : <TextField label="State *" value={state} onChange={(x) => set({ state: x })} error={errors.state} />}
           {india
-            ? <SelectField label={'District' + (isNew ? ' *' : '')} value={String(v.district)} onChange={pickDistrict} disabled={!state}
-                options={choose(districts.map(([n]) => ({ value: n, label: n })), String(v.district), state ? '— choose —' : 'Choose a state first')} error={errors.district} />
+            ? <SearchSelect label={'District' + (isNew ? ' *' : '')} value={String(v.district)} onChange={pickDistrict} disabled={!state}
+                options={choose(districts.map(([n]) => ({ value: n, label: n })), String(v.district), state ? 'Type to search…' : 'Choose a state first')} error={errors.district} />
             : <TextField label="District" value={String(v.district)} onChange={(x) => set({ district: x })} error={errors.district} />}
+          {india
+            ? <SearchSelect label="Mandal / Tehsil" value={mandal} onChange={pickMandal} disabled={!districtCode || !villages} clearable
+                options={withCurrent(mandalOpts, mandal)} placeholder={districtCode ? 'Type to search (optional)' : 'Choose a district first'} hint={listHint} />
+            : <TextField label="Mandal / Tehsil" value={mandal} onChange={(x) => set({ subDistrict: x })} />}
+          {india
+            ? <SearchSelect label="Village" value={villageValue} onChange={pickVillage} disabled={!districtCode || !villages} clearable
+                options={villageOpts} placeholder={districtCode ? 'Type to search (optional)' : 'Choose a district first'}
+                hint={village ? 'Villages have no map point in the list: check latitude and longitude.' : villages ? `${villageRows.length} villages${mandal ? ' in ' + mandal : ''}` : undefined} />
+            : <TextField label="Village" value={village} onChange={(x) => set({ village: x })} />}
           {india && !typedName
-            ? <SelectField label="City name *" value={name} onChange={pickCity} disabled={!state}
-                options={[...choose(cityOpts, name, state ? '— choose —' : 'Choose a state first'), ...(state ? [{ value: OTHER, label: 'Other (type the name)…' }] : [])]}
+            ? <SearchSelect label="City name *" value={name} onChange={pickCity} disabled={!state}
+                options={[...choose(cityChoices, name, state ? 'Type to search…' : 'Choose a state first'), ...(state ? [{ value: OTHER, label: 'Other (type the name)…' }] : [])]}
                 error={errors.name} hint={nameInList ? 'Latitude and longitude were filled from the list.' : undefined} />
             : <TextField label="City name *" value={name} onChange={(x) => set({ name: x })} error={errors.name}
                 hint={india ? 'Not in the list? Type it, then enter latitude and longitude.' : undefined} />}
@@ -162,7 +216,7 @@ export function CityFormModal({ title, city, onClose, onSubmit }: {
         </div>
         {india && typedName && <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setTypedName(false)}>Pick the city from the list instead</button>}
         <TextArea label="Reason (required)" value={why} onChange={setWhy} error={errors.__reason} hint="Saved in the audit log." />
-        <p className="small muted">Location lists: countries-states-cities-database (ODbL).</p>
+        <p className="small muted">Location lists: countries-states-cities-database (ODbL); mandals and villages: Local Government Directory, Government of India (GODL).</p>
       </div>
     </Modal>
   );

@@ -40,6 +40,28 @@ class CityLocationIT extends IntegrationTestBase {
     }
 
     @Test
+    void cityKeepsMandalAndVillage() throws Exception {
+        String admin = login(TestAccounts.SUPER_ADMIN);
+        Map<String, Object> body = city("Elkathurthy", "ELKT");
+        body.put("district", "Hanumakonda"); body.put("subDistrict", "Elkathurthy"); body.put("village", "Elkathurthy");
+        long id = readLong(postJson("/api/admin/cities", admin, body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.subDistrict").value("Elkathurthy"))
+                .andExpect(jsonPath("$.village").value("Elkathurthy")), "$.id");
+
+        // An older client (no mandal/village in the request) does not wipe them.
+        putJson("/api/admin/cities/" + id, admin, city("Elkathurthy", "ELKT")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.subDistrict").value("Elkathurthy"))
+                .andExpect(jsonPath("$.village").value("Elkathurthy"));
+
+        // Empty values clear them; a too-long village is refused.
+        Map<String, Object> clear = city("Elkathurthy", "ELKT"); clear.put("subDistrict", ""); clear.put("village", "");
+        putJson("/api/admin/cities/" + id, admin, clear).andExpect(status().isOk())
+                .andExpect(jsonPath("$.subDistrict").doesNotExist()).andExpect(jsonPath("$.village").doesNotExist());
+        Map<String, Object> tooLong = city("Elkathurthy", "ELKT"); tooLong.put("village", "x".repeat(121));
+        putJson("/api/admin/cities/" + id, admin, tooLong).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void existingCitiesDefaultToIndia() throws Exception {
         get("/api/public/cities", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.code=='HYD')].country").value("India"))

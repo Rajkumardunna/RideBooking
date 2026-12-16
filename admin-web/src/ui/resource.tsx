@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { normalizePage } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { Check, Column, DataTable, Modal, ReasonDialog, SelectField, TextArea, TextField, errorText, useAsync, useToast } from './components';
+import { Check, Column, DataTable, Modal, ReasonDialog, SearchSelect, SelectField, TextArea, TextField, errorText, useAsync, useToast } from './components';
 
 /** A table that loads a (paged) list from the API. `path(page)` builds the URL. */
 export function ApiTable<T>({ path, columns, emptyText, refreshKey, caption, transform }: {
@@ -59,7 +59,7 @@ export function RunButton({ label, run, onDone, danger, primary, disabled }: { l
 export type FieldType = 'text' | 'number' | 'select' | 'checkbox' | 'textarea' | 'date' | 'datetime' | 'time';
 export interface FormField {
   name: string; label: string; type?: FieldType; required?: boolean; hint?: string;
-  options?: { value: string; label: string }[]; min?: number; max?: number; step?: string; pattern?: RegExp; patternMessage?: string;
+  options?: { value: string; label: string }[]; searchable?: boolean; min?: number; max?: number; step?: string; pattern?: RegExp; patternMessage?: string;
 }
 export type FormValues = Record<string, string | boolean>;
 
@@ -105,6 +105,7 @@ export function FormFields({ fields, values, setValues, errors }: { fields: Form
         const v = values[f.name];
         const label = f.label + (f.required ? ' *' : '');
         if (f.type === 'checkbox') return <div key={f.name} className="field" style={{ justifyContent: 'flex-end' }}><Check label={f.label} checked={!!v} onChange={(c) => set(f.name, c)} /></div>;
+        if (f.type === 'select' && f.searchable) return <SearchSelect key={f.name} label={label} value={String(v ?? '')} onChange={(x) => set(f.name, x)} options={f.options ?? []} placeholder="Type to search…" error={errors[f.name]} hint={f.hint} />;
         if (f.type === 'select') return <SelectField key={f.name} label={label} value={String(v ?? '')} onChange={(x) => set(f.name, x)} options={[{ value: '', label: '— choose —' }, ...(f.options ?? [])]} error={errors[f.name]} hint={f.hint} />;
         if (f.type === 'textarea') return <div key={f.name} style={{ gridColumn: '1 / -1' }}><TextArea label={label} value={String(v ?? '')} onChange={(x) => set(f.name, x)} error={errors[f.name]} hint={f.hint} /></div>;
         const t = f.type === 'datetime' ? 'datetime-local' : f.type ?? 'text';

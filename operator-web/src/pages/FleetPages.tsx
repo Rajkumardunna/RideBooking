@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { MANAGE } from '../nav';
 import { useStaffCan } from '../op';
-import { BoolBadge, DataTable, EmptyState, Modal, PageHeader, SelectField, TextField, errorText, useAsync, useToast } from '../ui/components';
+import { BoolBadge, DataTable, EmptyState, Modal, PageHeader, SearchSelect, SelectField, TextField, errorText, useAsync, useToast } from '../ui/components';
 import { ActionButton, FormButton, FormField, toValues } from '../ui/resource';
 import { Deck, EditorSeat, SeatKind, SeatMap, generateLayout, toSeatSpec, validateLayout } from '../ui/SeatEditor';
 
@@ -257,8 +257,8 @@ function RouteForm({ cities, onClose, onSaved }: { cities: City[]; onClose: () =
       <div className="stack">
         {errs.length > 0 && <div className="alert alert-bad" role="alert">{errs.map((e) => <div key={e}>{e}</div>)}</div>}
         <div className="form-grid">
-          <SelectField label="From city *" value={f.fromCityId} onChange={(v) => setF({ ...f, fromCityId: v })} options={cityOpts} />
-          <SelectField label="To city *" value={f.toCityId} onChange={(v) => setF({ ...f, toCityId: v })} options={cityOpts} />
+          <SearchSelect label="From city *" value={f.fromCityId} onChange={(v) => setF({ ...f, fromCityId: v })} options={cityOpts} />
+          <SearchSelect label="To city *" value={f.toCityId} onChange={(v) => setF({ ...f, toCityId: v })} options={cityOpts} />
           <TextField label="Distance (km) *" type="number" value={f.distanceKm} onChange={(v) => setF({ ...f, distanceKm: v })} min={1} />
           <TextField label="Duration (minutes) *" type="number" value={f.durationMinutes} onChange={(v) => setF({ ...f, durationMinutes: v })} min={1} />
         </div>

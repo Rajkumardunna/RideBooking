@@ -54,7 +54,8 @@ public class CityController {
                               @NotNull @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude,
                               String defaultLanguage, Boolean popular, Boolean active, Boolean busEnabled,
                               Boolean friendlyRideEnabled, Boolean localRideEnabled, String reason,
-                              @Size(max = 80) String country, @Size(max = 80) String district) {}
+                              @Size(max = 80) String country, @Size(max = 80) String district,
+                              @Size(max = 80) String subDistrict, @Size(max = 120) String village) {}
 
     public record AreaRequest(@NotNull Long cityId, @NotBlank String name,
                               @NotNull BigDecimal centerLat, @NotNull BigDecimal centerLng,
@@ -134,6 +135,8 @@ public class CityController {
         // Older clients send no country/district: keep what the city already has.
         if (r.country() != null && !r.country().isBlank()) c.setCountry(r.country().trim());
         if (r.district() != null) c.setDistrict(r.district().isBlank() ? null : r.district().trim());
+        if (r.subDistrict() != null) c.setSubDistrict(r.subDistrict().isBlank() ? null : r.subDistrict().trim());
+        if (r.village() != null) c.setVillage(r.village().isBlank() ? null : r.village().trim());
         c.setCode(r.code().trim().toUpperCase());
         c.setLatitude(r.latitude());
         c.setLongitude(r.longitude());
@@ -155,7 +158,9 @@ public class CityController {
     }
 
     private static String describe(City c) {
-        return Map.of("place", c.getName() + ", " + (c.getDistrict() == null ? "" : c.getDistrict() + ", ") + c.getState() + ", " + c.getCountry(),
+        return Map.of("place", c.getName() + ", " + (c.getVillage() == null ? "" : c.getVillage() + ", ")
+                        + (c.getSubDistrict() == null ? "" : c.getSubDistrict() + ", ")
+                        + (c.getDistrict() == null ? "" : c.getDistrict() + ", ") + c.getState() + ", " + c.getCountry(),
                 "active", c.isActive(), "bus", c.isBusEnabled(), "friendly", c.isFriendlyRideEnabled(),
                 "local", c.isLocalRideEnabled(), "lang", c.getDefaultLanguage(), "popular", c.isPopular()).toString();
     }

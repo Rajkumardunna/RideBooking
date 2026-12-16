@@ -369,7 +369,7 @@ export function BonusesPage() {
   const fields: FormField[] = [
     { name: 'name', label: 'Name', required: true },
     { name: 'vehicleType', label: 'Vehicle type', type: 'select', required: true, options: ['BIKE', 'AUTO', 'CAB', 'CAR'].map((v) => ({ value: v, label: v })) },
-    { name: 'cityId', label: 'City', type: 'select', options: (cities ?? []).map((c) => ({ value: String(c.id), label: c.name })), hint: 'City Admin must choose one of their cities' },
+    { name: 'cityId', label: 'City', type: 'select', searchable: true, options: (cities ?? []).map((c) => ({ value: String(c.id), label: c.name })), hint: 'City Admin must choose one of their cities' },
     { name: 'rideTarget', label: 'Ride target', type: 'number', required: true, min: 1, max: 10000 },
     { name: 'bonusAmount', label: 'Bonus (₹)', type: 'number', required: true, min: 1, step: '0.01' },
     { name: 'minRating', label: 'Minimum rating', type: 'number', min: 1, max: 5, step: '0.1' },

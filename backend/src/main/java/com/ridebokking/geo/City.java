@@ -19,6 +19,10 @@ public class City {
     private String country = "India";
     /** District inside the state; empty for cities created before V12 until an admin edits them. */
     private String district;
+    /** Mandal / tehsil / taluk inside the district (optional, V15); column sub_district. */
+    private String subDistrict;
+    /** Village inside the mandal (optional, V15), from the official LGD list or typed. */
+    private String village;
     private String code;
     private BigDecimal latitude;
     private BigDecimal longitude;

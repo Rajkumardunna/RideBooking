@@ -121,6 +121,10 @@ REJECTED or SUSPENDED (reason required). A suspended operator takes no new booki
 main cities; built into the portal, no internet service or key needed). Picking a city fills latitude and longitude; you can still adjust them.
 If a city is not listed, choose *Other (type the name)*. Other countries are typed. Then code (unique, for example HYD), default language,
 active, and three switches: **Bus**, **FriendlyRide**, **LocalRide**. District is required for a new Indian city; older cities keep their saved values.
+After the district you can also pick the **Mandal / Tehsil** and **Village** (optional; official Local Government Directory lists, downloaded
+for that district only). Picking a village fills its mandal and, if empty, the City name and code; villages have no map point, so check latitude
+and longitude. Every list is searchable: click it and type a few letters. City pickers elsewhere (Service Areas, drivers, rides, bus operators,
+and the operator portal's sign-up and routes) are searchable too.
 Turning a service off stops new bookings only; confirmed trips are never cancelled silently.
 
 ### Service Areas (`/service-areas`)

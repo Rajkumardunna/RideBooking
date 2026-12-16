@@ -54,7 +54,7 @@ function OperatorList() {
   const { data, error, loading, reload } = useAsync(() => api.get<BusOperator[]>('/api/admin/bus/operators' + query({ status })), [status]);
   const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities').catch(() => [] as { id: number; name: string }[]), []);
   const cityName = (id?: number | null) => (id ? cities?.find((c) => c.id === id)?.name ?? '#' + id : null);
-  const cityFields: FormField[] = [{ name: 'cityId', label: 'Base city', type: 'select', required: true, options: (cities ?? []).map((c) => ({ value: String(c.id), label: c.name })) }];
+  const cityFields: FormField[] = [{ name: 'cityId', label: 'Base city', type: 'select', searchable: true, required: true, options: (cities ?? []).map((c) => ({ value: String(c.id), label: c.name })) }];
   const [staffOf, setStaffOf] = useState<BusOperator | null>(null);
   const action = (o: BusOperator, label: string, st: string, danger?: boolean, desc?: string) => (
     <ActionButton key={st} label={label} danger={danger} title={`${label}: ${o.name}`} description={desc}

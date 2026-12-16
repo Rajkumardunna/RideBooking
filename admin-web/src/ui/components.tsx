@@ -166,6 +166,76 @@ export function SelectField(props: { label: string; value: string; onChange: (v:
     </Field>
   );
 }
+/**
+ * A dropdown you can type in to filter (combobox). Same props as SelectField; options with an empty value are
+ * treated as the placeholder. Long lists show the first matches only, so typing narrows them.
+ */
+export function SearchSelect(props: {
+  label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[];
+  error?: string; hint?: string; disabled?: boolean; placeholder?: string; clearable?: boolean; limit?: number;
+}) {
+  const { label, value, onChange, options, error, hint, disabled, clearable, limit = 100 } = props;
+  const real = options.filter((o) => o.value !== '');
+  const placeholder = props.placeholder ?? options.find((o) => o.value === '')?.label ?? 'Type to search…';
+  const selected = real.find((o) => o.value === value);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
+  const listId = useId();
+
+  const q = query.trim().toLowerCase();
+  const matches = q
+    ? [...real.filter((o) => o.label.toLowerCase().startsWith(q)), ...real.filter((o) => !o.label.toLowerCase().startsWith(q) && o.label.toLowerCase().includes(q))]
+    : real;
+  const shown = matches.slice(0, limit);
+
+  useEffect(() => { setActive(0); }, [query, open]);
+  useEffect(() => {
+    const el = listRef.current?.children[active] as HTMLElement | undefined;
+    el?.scrollIntoView?.({ block: 'nearest' });
+  }, [active]);
+
+  const choose = (o: { value: string }) => { onChange(o.value); setOpen(false); setQuery(''); };
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else setActive((a) => Math.min(a + 1, shown.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+    else if (e.key === 'Enter') { if (open && shown[active]) { e.preventDefault(); choose(shown[active]); } }
+    else if (e.key === 'Escape') { if (open) { e.preventDefault(); setOpen(false); setQuery(''); } }
+  };
+
+  return (
+    <Field label={label} error={error} hint={hint}>
+      {(id) => (
+        <div className="combo">
+          <input id={id} className="input" role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
+            aria-invalid={!!error} disabled={disabled} autoComplete="off"
+            aria-activedescendant={open && shown[active] ? `${listId}-${active}` : undefined}
+            placeholder={selected ? selected.label : placeholder}
+            value={open ? query : selected?.label ?? (value ? value : '')}
+            onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+            onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
+            onBlur={() => { setOpen(false); setQuery(''); }} onKeyDown={onKey} />
+          {clearable && value && !disabled && (
+            <button type="button" className="combo-clear" aria-label={'Clear ' + label.replace(/\s*\*$/, '')}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => choose({ value: '' })}>×</button>
+          )}
+          {open && !disabled && (
+            <ul className="combo-list" role="listbox" id={listId} ref={listRef} aria-label={label}>
+              {shown.map((o, i) => (
+                <li key={o.value} id={`${listId}-${i}`} role="option" aria-selected={o.value === value}
+                  className={'combo-opt' + (i === active ? ' active' : '') + (o.value === value ? ' selected' : '')}
+                  onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(o)}>{o.label}</li>
+              ))}
+              {shown.length === 0 && <li className="combo-note" role="presentation">No match for “{query}”</li>}
+              {matches.length > shown.length && <li className="combo-note" role="presentation">Showing {shown.length} of {matches.length}. Type more letters to narrow.</li>}
+            </ul>
+          )}
+        </div>
+      )}
+    </Field>
+  );
+}
 export function TextArea(props: { label: string; value: string; onChange: (v: string) => void; error?: string; hint?: string; rows?: number }) {
   const { label, value, onChange, error, hint, rows } = props;
   return (

@@ -3,7 +3,7 @@
  * Data: countries-states-cities-database by dr5hn, ODbL-1.0 (see src/data/LOCATIONS-LICENSE.md).
  * Only India has state / district / city lists; other countries fall back to typed names.
  */
-export type Place = [name: string, lat: number | null, lng: number | null];
+export type Place = [name: string, lat: number | null, lng: number | null, lgdCode?: string];
 
 export interface LocationData {
   source: string;
@@ -11,7 +11,11 @@ export interface LocationData {
   states: [code: string, name: string, kind: 'STATE' | 'UT'][];
   districts: Record<string, Place[]>;
   cities: Record<string, Place[]>;
+  villagesSource?: string;
 }
+
+/** Mandals (sub-districts) of one district, each with its villages. Official LGD lists, one file per district. */
+export interface DistrictVillages { district: string; state: string; mandals: [mandal: string, villages: string[]][] }
 
 export const INDIA = 'India';
 
@@ -65,4 +69,36 @@ export function withCurrent(options: Option[], current: string): Option[] {
 /** Suggests a short city code: first three letters of the name. */
 export function suggestCode(name: string): string {
   return name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase();
+}
+
+const villageCache = new Map<string, Promise<DistrictVillages | null>>();
+
+/**
+ * Loads the Mandal / Village lists of one district from the portal's static files (public/geo/in/<code>.json), only
+ * when that district is chosen. Resolves to null when the district has no list (or the file cannot be read).
+ */
+export function loadVillages(lgdCode: string | undefined): Promise<DistrictVillages | null> {
+  if (!lgdCode || !/^\d+$/.test(lgdCode)) return Promise.resolve(null);
+  let p = villageCache.get(lgdCode);
+  if (!p) {
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+    p = fetch(`${base}geo/in/${lgdCode}.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && Array.isArray(j.mandals) ? (j as DistrictVillages) : null))
+      .catch(() => null);
+    p.then((v) => { if (!v) villageCache.delete(lgdCode); });
+    villageCache.set(lgdCode, p);
+  }
+  return p;
+}
+
+export function mandalsOf(v: DistrictVillages | null): string[] {
+  return v ? v.mandals.map(([m]) => m) : [];
+}
+
+/** Villages of one mandal, or of every mandal in the district when no mandal is chosen (each with its mandal). */
+export function villagesOf(v: DistrictVillages | null, mandal: string): { village: string; mandal: string }[] {
+  if (!v) return [];
+  const rows = mandal ? v.mandals.filter(([m]) => same(m, mandal)) : v.mandals;
+  return rows.flatMap(([m, list]) => list.map((village) => ({ village, mandal: m })));
 }

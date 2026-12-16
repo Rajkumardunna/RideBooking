@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useAuth, useCan } from '../lib/auth';
 import { CITY, SUPER } from '../nav';
-import { BoolBadge, DataTable, PageHeader, SelectField, useAsync } from '../ui/components';
+import { BoolBadge, DataTable, PageHeader, SearchSelect, useAsync } from '../ui/components';
 import { FormButton, FormField, toValues } from '../ui/resource';
 import { CityFormButton } from './CityForm';
 
 export interface City {
-  id: number; name: string; state: string; country?: string; district?: string; code: string; latitude: number; longitude: number; defaultLanguage: string;
+  id: number; name: string; state: string; country?: string; district?: string; subDistrict?: string; village?: string; code: string; latitude: number; longitude: number; defaultLanguage: string;
   popular: boolean; active: boolean; busEnabled: boolean; friendlyRideEnabled: boolean; localRideEnabled: boolean;
 }
 
@@ -23,7 +23,7 @@ export function CitiesPage() {
       <div className="card">
         <DataTable<City> rows={data} loading={loading} error={error} onRetry={reload} caption="Cities" rowKey={(c) => c.id}
           columns={[
-            { key: 'name', header: 'City', render: (c) => <><b>{c.name}</b> <span className="muted small">{[c.district, c.state, c.country && c.country !== 'India' ? c.country : ''].filter(Boolean).join(', ')}</span></> },
+            { key: 'name', header: 'City', render: (c) => <><b>{c.name}</b> <span className="muted small">{[c.village && c.village !== c.name ? c.village : '', c.subDistrict, c.district, c.state, c.country && c.country !== 'India' ? c.country : ''].filter(Boolean).join(', ')}</span></> },
             { key: 'code', header: 'Code', render: (c) => <span className="mono">{c.code}</span> },
             { key: 'defaultLanguage', header: 'Language' },
             { key: 'active', header: 'Active', render: (c) => <BoolBadge value={c.active} /> },
@@ -61,7 +61,7 @@ export function ServiceAreasPage() {
           onSubmit={(p, reason) => api.post('/api/admin/service-areas', { ...p, cityId: Number(cid), reason })} onDone={reload} />} />
       <div className="card">
         <div className="card-head filters">
-          <SelectField label="City" value={cid} onChange={setCityId} options={(cities ?? []).map((c) => ({ value: String(c.id), label: c.name }))} />
+          <SearchSelect label="City" value={cid} onChange={setCityId} options={(cities ?? []).map((c) => ({ value: String(c.id), label: c.name }))} />
         </div>
         <DataTable<Area> rows={data} loading={loading} error={error} onRetry={reload} emptyText="No service areas in this city" rowKey={(a) => a.id}
           columns={[
