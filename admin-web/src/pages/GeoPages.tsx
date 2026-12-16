@@ -3,27 +3,12 @@ import { useAuth, useCan } from '../lib/auth';
 import { CITY, SUPER } from '../nav';
 import { BoolBadge, DataTable, PageHeader, SelectField, useAsync } from '../ui/components';
 import { FormButton, FormField, toValues } from '../ui/resource';
+import { CityFormButton } from './CityForm';
 
 export interface City {
-  id: number; name: string; state: string; code: string; latitude: number; longitude: number; defaultLanguage: string;
+  id: number; name: string; state: string; country?: string; district?: string; code: string; latitude: number; longitude: number; defaultLanguage: string;
   popular: boolean; active: boolean; busEnabled: boolean; friendlyRideEnabled: boolean; localRideEnabled: boolean;
 }
-
-const LANGS = [{ value: 'en', label: 'English' }, { value: 'te', label: 'Telugu' }, { value: 'hi', label: 'Hindi' }];
-
-const cityFields: FormField[] = [
-  { name: 'name', label: 'City name', required: true },
-  { name: 'state', label: 'State', required: true },
-  { name: 'code', label: 'Code', required: true, hint: 'Short code, e.g. HYD', pattern: /^[A-Za-z]{2,10}$/, patternMessage: '2–10 letters' },
-  { name: 'latitude', label: 'Latitude', type: 'number', required: true, min: -90, max: 90, step: 'any' },
-  { name: 'longitude', label: 'Longitude', type: 'number', required: true, min: -180, max: 180, step: 'any' },
-  { name: 'defaultLanguage', label: 'Default language', type: 'select', options: LANGS },
-  { name: 'active', label: 'City active', type: 'checkbox' },
-  { name: 'popular', label: 'Popular (shown first)', type: 'checkbox' },
-  { name: 'busEnabled', label: 'BookTheBus on', type: 'checkbox' },
-  { name: 'friendlyRideEnabled', label: 'FriendlyRide on', type: 'checkbox' },
-  { name: 'localRideEnabled', label: 'LocalRide on', type: 'checkbox' },
-];
 
 export function CitiesPage() {
   const { api } = useAuth();
@@ -33,20 +18,19 @@ export function CitiesPage() {
   return (
     <>
       <PageHeader title="Cities" subtitle="Turning a service off stops NEW bookings only. Confirmed trips are never cancelled silently."
-        actions={canCreate && <FormButton label="Add city" primary title="Add city" fields={cityFields} initial={{ active: true, busEnabled: true, friendlyRideEnabled: true, defaultLanguage: 'en' }}
-          reason onSubmit={(p, reason) => api.post('/api/admin/cities', { ...p, reason })} onDone={reload} />} />
+        actions={canCreate && <CityFormButton label="Add city" primary title="Add city"
+          onSubmit={(p, reason) => api.post('/api/admin/cities', { ...p, reason })} onDone={reload} />} />
       <div className="card">
         <DataTable<City> rows={data} loading={loading} error={error} onRetry={reload} caption="Cities" rowKey={(c) => c.id}
           columns={[
-            { key: 'name', header: 'City', render: (c) => <><b>{c.name}</b> <span className="muted small">{c.state}</span></> },
+            { key: 'name', header: 'City', render: (c) => <><b>{c.name}</b> <span className="muted small">{[c.district, c.state, c.country && c.country !== 'India' ? c.country : ''].filter(Boolean).join(', ')}</span></> },
             { key: 'code', header: 'Code', render: (c) => <span className="mono">{c.code}</span> },
             { key: 'defaultLanguage', header: 'Language' },
             { key: 'active', header: 'Active', render: (c) => <BoolBadge value={c.active} /> },
             { key: 'bus', header: 'Bus', render: (c) => <BoolBadge value={c.busEnabled} yes="On" no="Off" /> },
             { key: 'fr', header: 'FriendlyRide', render: (c) => <BoolBadge value={c.friendlyRideEnabled} yes="On" no="Off" /> },
             { key: 'lr', header: 'LocalRide', render: (c) => <BoolBadge value={c.localRideEnabled} yes="On" no="Off" /> },
-            { key: 'act', header: '', render: (c) => canEdit && <FormButton label="Edit" small title={'Edit ' + c.name} fields={cityFields}
-              initial={toValues(c as unknown as Record<string, unknown>, cityFields)} reason
+            { key: 'act', header: '', render: (c) => canEdit && <CityFormButton label="Edit" small title={'Edit ' + c.name} city={c}
               onSubmit={(p, reason) => api.put(`/api/admin/cities/${c.id}`, { ...p, reason })} onDone={reload} /> },
           ]} />
       </div>

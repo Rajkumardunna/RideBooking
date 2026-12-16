@@ -15,6 +15,10 @@ public class City {
     private Long id;
     private String name;
     private String state;
+    /** Country name, e.g. India (default for cities created before V12). */
+    private String country = "India";
+    /** District inside the state; empty for cities created before V12 until an admin edits them. */
+    private String district;
     private String code;
     private BigDecimal latitude;
     private BigDecimal longitude;

@@ -117,7 +117,10 @@ REJECTED or SUSPENDED (reason required). A suspended operator takes no new booki
 ### Cities (`/cities`)
 ![Cities](images/super-cities.jpg)
 
-**Add city** and **Edit**: name, code (unique, for example HYD), state, default language, active, and three switches: **Bus**, **FriendlyRide**, **LocalRide**.
+**Add city** and **Edit**: **Country**, **State / UT**, **District** and **City name** are picked from lists (India: 36 states/UTs, all districts and
+main cities; built into the portal, no internet service or key needed). Picking a city fills latitude and longitude; you can still adjust them.
+If a city is not listed, choose *Other (type the name)*. Other countries are typed. Then code (unique, for example HYD), default language,
+active, and three switches: **Bus**, **FriendlyRide**, **LocalRide**. District is required for a new Indian city; older cities keep their saved values.
 Turning a service off stops new bookings only; confirmed trips are never cancelled silently.
 
 ### Service Areas (`/service-areas`)
