@@ -146,6 +146,7 @@ public final class BusRepositories {
 
     public interface BookingRepository extends JpaRepository<BusBooking, Long> {
         Optional<BusBooking> findByBookingRef(String ref);
+        Optional<BusBooking> findByTicketToken(String token);
         Page<BusBooking> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable p);
         List<BusBooking> findByTripId(Long tripId);
         @Lock(LockModeType.PESSIMISTIC_WRITE)

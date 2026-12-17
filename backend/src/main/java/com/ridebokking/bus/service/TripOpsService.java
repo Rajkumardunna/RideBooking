@@ -50,8 +50,15 @@ public class TripOpsService {
         this.audit = audit;
     }
 
+    /**
+     * seats is filled only for a booking QR (all seats of one booking): one row per seat with its own result.
+     * For a booking QR, seatNumber/passengerName list the seats boarded by this scan.
+     */
     public record ScanResult(String result, String message, String seatNumber, String passengerName, String gender, String assistance,
-                             String ticketNo, Instant boardedAt) {}
+                             String ticketNo, Instant boardedAt, String bookingRef, List<SeatScan> seats) {}
+
+    public record SeatScan(String seatNumber, String passengerName, int age, String gender, String assistance, String ticketNo,
+                           String result, String message, Instant boardedAt) {}
 
     /**
      * Boarding staff scans the QR. The passenger row is locked, so the same QR scanned twice (even at
@@ -59,8 +66,12 @@ public class TripOpsService {
      */
     @Transactional
     public ScanResult scan(OperatorAccess.Ctx ctx, Long tripId, String qrData) {
-        String token = TicketQr.tokenFrom(qrData);
+        TicketQr.Scanned sc = TicketQr.parse(qrData);
+        String token = sc.token();
+        if (sc.kind() == TicketQr.Kind.BOOKING) return scanBooking(ctx, tripId, token);
         BookingPassenger p = token == null ? null : passengers.findByQrToken(token).orElse(null);
+        // A booking token typed without its "RBB:" prefix
+        if (p == null && token != null && !token.isBlank() && bookings.findByTicketToken(token).isPresent()) return scanBooking(ctx, tripId, token);
         if (p == null) return record(null, tripId, ctx.userId(), "INVALID", "This QR code is not a RideBooking ticket", null);
         p = passengers.lockByIds(List.of(p.getId())).get(0);
         BusTrip trip = trips.findById(p.getTripId()).orElseThrow();
@@ -79,6 +90,89 @@ public class TripOpsService {
         return record(p, p.getTripId(), ctx.userId(), "BOARDED", "Boarded. Seat " + p.getSeatNumber(), p);
     }
 
+    /**
+     * Booking QR: boards every valid, not yet boarded seat of the booking at once. Seats are locked, so two scans at
+     * the same moment board each seat only once. Cancelled or resold seats are listed but not boarded.
+     */
+    private ScanResult scanBooking(OperatorAccess.Ctx ctx, Long tripId, String token) {
+        BusBooking b = token == null || token.isBlank() ? null : bookings.findByTicketToken(token).orElse(null);
+        if (b == null) return record(null, tripId, ctx.userId(), "INVALID", "This QR code is not a RideBooking ticket", null);
+        BusTrip trip = trips.findById(b.getTripId()).orElseThrow();
+        if (!trip.getOperatorId().equals(ctx.operatorId())) return record(null, tripId, ctx.userId(), "INVALID", "This ticket is not for your bus", null);
+        List<BookingPassenger> pax = passengers.lockByBooking(b.getId()).stream()
+                .filter(p -> !BookingPassenger.PENDING.equals(p.getStatus()) && p.getTicketNo() != null).toList();
+        if (pax.isEmpty()) return record(null, b.getTripId(), ctx.userId(), "INVALID", "This booking has no tickets", null);
+        String overall;
+        String msg;
+        List<SeatScan> rows = new ArrayList<>();
+        if (tripId != null && !tripId.equals(b.getTripId())) {
+            overall = "WRONG_TRIP";
+            msg = "This booking is for another trip";
+            for (BookingPassenger p : pax) { rows.add(seatRow(p, "WRONG_TRIP", msg)); saveScan(p.getId(), tripId, ctx.userId(), "WRONG_TRIP"); }
+        } else if (BusTrip.CANCELLED.equals(trip.getStatus())) {
+            overall = "INVALID";
+            msg = "This trip is cancelled";
+            for (BookingPassenger p : pax) { rows.add(seatRow(p, "INVALID", msg)); saveScan(p.getId(), b.getTripId(), ctx.userId(), "INVALID"); }
+        } else {
+            Instant now = Instant.now();
+            int boarded = 0, already = 0, invalid = 0;
+            for (BookingPassenger p : pax) {
+                String r;
+                String m;
+                if (!p.isQrValid() || !BookingPassenger.CONFIRMED.equals(p.getStatus())) {
+                    r = "INVALID";
+                    m = BookingPassenger.TRANSFERRED.equals(p.getStatus()) ? "Resold; not valid on this booking" : "Ticket " + p.getStatus().toLowerCase();
+                    invalid++;
+                } else if (p.getBoardedAt() != null) {
+                    r = "DUPLICATE";
+                    m = "Already boarded";
+                    already++;
+                } else {
+                    p.setBoardedAt(now);
+                    p.setBoardedBy(ctx.userId());
+                    passengers.save(p);
+                    r = "BOARDED";
+                    m = "Boarded";
+                    boarded++;
+                }
+                rows.add(seatRow(p, r, m));
+                saveScan(p.getId(), b.getTripId(), ctx.userId(), r);
+            }
+            if (boarded > 0) {
+                overall = "BOARDED";
+                msg = "Boarded " + boarded + (boarded == 1 ? " seat" : " seats") + ": "
+                        + rows.stream().filter(x -> "BOARDED".equals(x.result())).map(SeatScan::seatNumber).collect(java.util.stream.Collectors.joining(", "))
+                        + (already > 0 ? " (" + already + " already boarded)" : "") + (invalid > 0 ? " (" + invalid + " not valid)" : "");
+            } else if (already > 0) {
+                overall = "DUPLICATE";
+                msg = "All valid seats of this booking are already boarded";
+            } else {
+                overall = "INVALID";
+                msg = "No valid tickets in this booking";
+            }
+        }
+        List<SeatScan> shown = rows.stream().filter(x -> "BOARDED".equals(x.result())).toList();
+        if (shown.isEmpty()) shown = rows;
+        String seatsText = shown.stream().map(SeatScan::seatNumber).collect(java.util.stream.Collectors.joining(", "));
+        String names = shown.stream().map(SeatScan::passengerName).collect(java.util.stream.Collectors.joining(", "));
+        String assistance = rows.stream().map(SeatScan::assistance).filter(a -> a != null && !a.isBlank()).distinct().collect(java.util.stream.Collectors.joining(", "));
+        Instant at = rows.stream().map(SeatScan::boardedAt).filter(Objects::nonNull).max(Instant::compareTo).orElse(null);
+        return new ScanResult(overall, msg, seatsText, names, null, assistance.isEmpty() ? null : assistance, null, at, b.getBookingRef(), rows);
+    }
+
+    private static SeatScan seatRow(BookingPassenger p, String result, String message) {
+        return new SeatScan(p.getSeatNumber(), p.getName(), p.getAge(), p.getGender(), p.getAssistance(), p.getTicketNo(), result, message, p.getBoardedAt());
+    }
+
+    private void saveScan(Long passengerId, Long tripId, Long by, String result) {
+        BoardingScan s = new BoardingScan();
+        s.setPassengerId(passengerId);
+        s.setTripId(tripId);
+        s.setScannedBy(by);
+        s.setResult(result);
+        scans.save(s);
+    }
+
     private ScanResult record(BookingPassenger p, Long tripId, Long by, String result, String msg, BookingPassenger shown) {
         BoardingScan s = new BoardingScan();
         s.setPassengerId(p == null ? null : p.getId());
@@ -86,8 +180,9 @@ public class TripOpsService {
         s.setScannedBy(by);
         s.setResult(result);
         scans.save(s);
-        return shown == null ? new ScanResult(result, msg, null, null, null, null, null, null)
-                : new ScanResult(result, msg, shown.getSeatNumber(), shown.getName(), shown.getGender(), shown.getAssistance(), shown.getTicketNo(), shown.getBoardedAt());
+        return shown == null ? new ScanResult(result, msg, null, null, null, null, null, null, null, null)
+                : new ScanResult(result, msg, shown.getSeatNumber(), shown.getName(), shown.getGender(), shown.getAssistance(), shown.getTicketNo(),
+                        shown.getBoardedAt(), null, null);
     }
 
     public record PassengerRow(Long passengerId, String bookingRef, String seatNumber, String name, int age, String gender,

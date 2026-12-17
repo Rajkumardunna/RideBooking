@@ -673,6 +673,12 @@
   "neighbour_rule_none": "Seat {seats} is not available. Choose another seat.",
   "share_whatsapp": "Share on WhatsApp",
   "ticket_pdf": "Ticket PDF",
+  "all_tickets_title": "All tickets together",
+  "all_tickets_hint": "One QR for all seats of this booking. The bus staff scan it once to board every seat.",
+  "share_all_whatsapp": "Share all on WhatsApp",
+  "all_tickets_pdf": "PDF (all seats)",
+  "all_tickets_qr": "QR code for all seats of this booking",
+  "bus_tickets": "Bus tickets",
   "could_not_open": "Could not open it on this phone.",
   "bus_ticket": "bus ticket",
   "bus_location_updated": "Bus location updated at {time}. The map refreshes by itself."

@@ -122,7 +122,8 @@ public class BookingService implements PaymentHandler {
                               List<PassengerView> passengers, BigDecimal baseAmount, String offerCode, BigDecimal offerDiscount,
                               int cashbackPoints, BigDecimal corporateDiscount, BigDecimal birthdayDiscount, int loyaltyPointsUsed,
                               BigDecimal loyaltyDiscount, BigDecimal totalAmount, BigDecimal refundedAmount, Instant createdAt,
-                              Instant expiresAt, Instant confirmedAt, Instant cancelledAt, String paymentStatus) {}
+                              Instant expiresAt, Instant confirmedAt, Instant cancelledAt, String paymentStatus,
+                              String ticketToken, String ticketQrContent) {}
 
     // ------------------------------------------------------------------ quote
 
@@ -503,10 +504,17 @@ public class BookingService implements PaymentHandler {
                 op.getName(), op.getContactPhone(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), t.getStatus(), t.getDelayMinutes(), bp, dp);
         List<PassengerView> pv = passengers.findByBookingIdOrderByIdAsc(b.getId()).stream().map(p -> passengerView(p, viewerUserId)).toList();
         String payStatus = b.getPaymentId() == null ? null : paymentRepo.findById(b.getPaymentId()).map(Payment::getStatus).orElse(null);
+        String bookingToken = bookingTokenFor(b, pv, viewerUserId);
         return new BookingView(b.getId(), b.getBookingRef(), b.getStatus(), b.getSource(), ts, pv, b.getBaseAmount(), b.getOfferCode(),
                 b.getOfferDiscount(), b.getCashbackPoints(), b.getCorporateDiscount(), b.getBirthdayDiscount(), b.getLoyaltyPointsUsed(),
                 b.getLoyaltyDiscount(), b.getTotalAmount(), b.getRefundedAmount(), b.getCreatedAt(), b.getExpiresAt(), b.getConfirmedAt(),
-                b.getCancelledAt(), payStatus);
+                b.getCancelledAt(), payStatus, bookingToken, TicketQr.bookingContent(bookingToken, customerWebUrl));
+    }
+
+    /** The booking ticket (all seats, one QR) is shown only to the booking's owner, and only while at least one of its seats is a valid ticket they hold. */
+    private static String bookingTokenFor(BusBooking b, List<PassengerView> pv, Long viewerUserId) {
+        if (viewerUserId == null || !viewerUserId.equals(b.getUserId()) || b.getTicketToken() == null) return null;
+        return pv.stream().anyMatch(p -> p.qrToken() != null) ? b.getTicketToken() : null;
     }
 
     public PassengerView passengerView(BookingPassenger p, Long viewerUserId) {
@@ -547,6 +555,43 @@ public class BookingService implements PaymentHandler {
                 cityName(t.getFromCityId()), cityName(t.getToCityId()), t.getDepartureAt(), t.getArrivalAt(), op.getName(),
                 bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, t.getStatus(), t.getDelayMinutes(),
                 TicketQr.content(p.getQrToken(), customerWebUrl));
+    }
+
+    /** Booking ticket: every seat of one booking on one page / PDF, with one QR. Same privacy as {@link PublicTicket}. */
+    public record PublicBookingTicket(String bookingRef, String status, boolean valid, int validSeats, int boardedSeats,
+                                      String fromCity, String toCity, Instant departureAt, Instant arrivalAt, String operatorName,
+                                      String busName, String busNumber, boolean ac, String boardingPoint, String droppingPoint,
+                                      String tripStatus, int delayMinutes, List<PublicTicket> tickets, String qrContent) {}
+
+    @Transactional(readOnly = true)
+    public PublicBookingTicket publicBookingTicket(String scannedOrToken) {
+        TicketQr.Scanned sc = TicketQr.parse(scannedOrToken);
+        String token = sc.kind() == TicketQr.Kind.BOOKING ? sc.token() : (scannedOrToken == null ? null : scannedOrToken.trim());
+        BusBooking b = token == null || token.isBlank() ? null : bookings.findByTicketToken(token).orElse(null);
+        if (b == null) throw ApiException.notFound("Ticket");
+        List<BookingPassenger> pax = passengers.findByBookingIdOrderByIdAsc(b.getId()).stream()
+                .filter(p -> !BookingPassenger.PENDING.equals(p.getStatus()) && p.getTicketNo() != null).toList();
+        if (pax.isEmpty()) throw ApiException.notFound("Ticket");
+        BusTrip t = trips.findById(b.getTripId()).orElseThrow();
+        Bus bus = buses.findById(t.getBusId()).orElseThrow();
+        BusOperator op = operators.findById(t.getOperatorId()).orElseThrow();
+        String bp = b.getBoardingStopId() == null ? null : stops.findById(b.getBoardingStopId()).map(RouteStop::getName).orElse(null);
+        String dp = b.getDroppingStopId() == null ? null : stops.findById(b.getDroppingStopId()).map(RouteStop::getName).orElse(null);
+        String from = cityName(t.getFromCityId()), to = cityName(t.getToCityId());
+        List<PublicTicket> tickets = pax.stream().map(p -> {
+            boolean valid = BookingPassenger.CONFIRMED.equals(p.getStatus()) && p.isQrValid();
+            // The seat's own QR is not given out here: the booking QR covers all seats.
+            return new PublicTicket(b.getBookingRef(), p.getTicketNo(), p.getStatus(), valid, p.getBoardedAt(), p.getName(), p.getAge(),
+                    p.getGender(), p.getSeatNumber(), p.getPaidAmount() != null && p.getPaidAmount().signum() > 0 ? p.getPaidAmount() : p.getFare(),
+                    from, to, t.getDepartureAt(), t.getArrivalAt(), op.getName(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp,
+                    t.getStatus(), t.getDelayMinutes(), null);
+        }).toList();
+        int validSeats = (int) tickets.stream().filter(PublicTicket::valid).count();
+        int boarded = (int) tickets.stream().filter(x -> x.boardedAt() != null).count();
+        boolean valid = validSeats > 0 && !BusTrip.CANCELLED.equals(t.getStatus());
+        return new PublicBookingTicket(b.getBookingRef(), b.getStatus(), valid, validSeats, boarded, from, to, t.getDepartureAt(), t.getArrivalAt(),
+                op.getName(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, t.getStatus(), t.getDelayMinutes(), tickets,
+                TicketQr.bookingContent(b.getTicketToken(), customerWebUrl));
     }
 
     // ------------------------------------------------------------------ saved passengers

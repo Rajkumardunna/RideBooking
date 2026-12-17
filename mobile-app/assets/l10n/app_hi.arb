@@ -673,6 +673,12 @@
   "neighbour_rule_none": "सीट {seats} उपलब्ध नहीं है। दूसरी सीट चुनें।",
   "share_whatsapp": "WhatsApp पर भेजें",
   "ticket_pdf": "टिकट PDF",
+  "all_tickets_title": "सभी टिकट एक साथ",
+  "all_tickets_hint": "इस बुकिंग की सभी सीटों के लिए एक QR. बस स्टाफ एक बार स्कैन करके सभी सीटों पर बोर्डिंग कर देगा.",
+  "share_all_whatsapp": "सभी WhatsApp पर भेजें",
+  "all_tickets_pdf": "PDF (सभी सीटें)",
+  "all_tickets_qr": "इस बुकिंग की सभी सीटों का QR कोड",
+  "bus_tickets": "बस टिकट",
   "could_not_open": "इस फ़ोन पर नहीं खुल सका।",
   "bus_ticket": "बस टिकट",
   "bus_location_updated": "बस की लोकेशन {time} पर अपडेट हुई। नक्शा अपने आप रीफ़्रेश होता है।"

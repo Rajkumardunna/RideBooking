@@ -22,4 +22,16 @@ class TicketQrTest {
         assertThat(TicketQr.tokenFrom(" abc ")).isEqualTo("abc");
         assertThat(TicketQr.tokenFrom("RBT:https://rb.example/t/abc")).isEqualTo("abc");
     }
+
+    @Test
+    void bookingQrIsReadAsABooking() {
+        assertThat(TicketQr.bookingContent("abc", null)).isEqualTo("RBB:abc");
+        assertThat(TicketQr.bookingContent("abc", "https://rb.example/")).isEqualTo("https://rb.example/b/abc");
+        assertThat(TicketQr.parse("RBB:abc")).isEqualTo(new TicketQr.Scanned(TicketQr.Kind.BOOKING, "abc"));
+        assertThat(TicketQr.parse("RBT:RBB:abc")).isEqualTo(new TicketQr.Scanned(TicketQr.Kind.BOOKING, "abc"));
+        assertThat(TicketQr.parse("https://rb.example/b/abc?x=1")).isEqualTo(new TicketQr.Scanned(TicketQr.Kind.BOOKING, "abc"));
+        assertThat(TicketQr.parse("https://api.example/api/public/booking-tickets/abc/tickets.pdf")).isEqualTo(new TicketQr.Scanned(TicketQr.Kind.BOOKING, "abc"));
+        assertThat(TicketQr.parse("RBT:abc")).isEqualTo(new TicketQr.Scanned(TicketQr.Kind.SEAT, "abc"));
+        assertThat(TicketQr.parse("https://rb.example/t/abc")).isEqualTo(new TicketQr.Scanned(TicketQr.Kind.SEAT, "abc"));
+    }
 }

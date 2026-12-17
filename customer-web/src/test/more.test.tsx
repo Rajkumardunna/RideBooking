@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider } from '../lib/auth';
-import { ChatbotPanel, DevicesSection, NotificationsPage, RateRideButton, SharedTripPage, ShareTripButton } from '../pages/MorePages';
+import { BookingTicketPage, ChatbotPanel, DevicesSection, NotificationsPage, RateRideButton, SharedTripPage, ShareTripButton } from '../pages/MorePages';
 
 function memStorage(): Storage {
   const m = new Map<string, string>();
@@ -84,5 +84,22 @@ describe('customer website parity', () => {
     render(<AuthProvider api={api}><MemoryRouter initialEntries={['/share/abc']}><Routes><Route path="/share/:token" element={<SharedTripPage />} /></Routes></MemoryRouter></AuthProvider>);
     expect(await screen.findByText(/Driver Ravi/)).toBeInTheDocument();
     expect(calls.some((c) => c.url.endsWith('/api/public/share/abc'))).toBe(true);
+  });
+
+  it('booking ticket page lists every seat with one QR and one PDF', async () => {
+    const t = (seat: string, name: string, valid = true) => ({ bookingRef: 'BTB1', ticketNo: 'TKT' + seat, status: valid ? 'CONFIRMED' : 'CANCELLED', valid, passengerName: name,
+      age: 30, gender: 'MALE', seatNumber: seat, fare: 500, fromCity: 'Hyderabad', toCity: 'Vijayawada', departureAt: '2026-12-20T15:30:00Z', arrivalAt: '2026-12-20T21:30:00Z',
+      operatorName: 'Raj Travels', ac: true, tripStatus: 'SCHEDULED', delayMinutes: 0 });
+    const { api, calls } = setup(() => ({ bookingRef: 'BTB1', status: 'CONFIRMED', valid: true, validSeats: 2, boardedSeats: 0, fromCity: 'Hyderabad', toCity: 'Vijayawada',
+      departureAt: '2026-12-20T15:30:00Z', arrivalAt: '2026-12-20T21:30:00Z', operatorName: 'Raj Travels', ac: true, tripStatus: 'SCHEDULED', delayMinutes: 0,
+      tickets: [t('L5', 'Arjun'), t('L6', 'Meena'), t('L7', 'Kiran', false)] }));
+    render(<AuthProvider api={api}><MemoryRouter initialEntries={['/b/xyz']}><Routes><Route path="/b/:token" element={<BookingTicketPage />} /></Routes></MemoryRouter></AuthProvider>);
+    expect(await screen.findByText('Meena')).toBeInTheDocument();
+    expect(screen.getByText('Kiran')).toBeInTheDocument();
+    expect(screen.getAllByRole('img', { name: /QR code for all seats/ })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Download PDF (all seats)' })).toHaveAttribute('href', expect.stringContaining('/api/public/booking-tickets/xyz/tickets.pdf'));
+    const wa = decodeURIComponent(screen.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href')!.split('text=')[1]);
+    expect(wa).toContain('seats L5, L6');
+    expect(calls.some((c) => c.url.endsWith('/api/public/booking-tickets/xyz'))).toBe(true);
   });
 });

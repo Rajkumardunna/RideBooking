@@ -68,13 +68,20 @@ export function BookingDetail({ booking: b, onClose, actions }: { booking: Booki
 
 // ---------------- Boarding ----------------
 
-interface ScanResult { result: 'BOARDED' | 'DUPLICATE' | 'WRONG_TRIP' | 'INVALID' | string; message: string; seatNumber?: string; passengerName?: string; gender?: string; assistance?: string; ticketNo?: string; boardedAt?: string }
+/** One seat of a booking QR scan (the booking QR boards all seats of the booking at once). */
+interface SeatScan { seatNumber: string; passengerName: string; age: number; gender?: string; assistance?: string; ticketNo?: string; result: string; message: string; boardedAt?: string }
+interface ScanResult { result: 'BOARDED' | 'DUPLICATE' | 'WRONG_TRIP' | 'INVALID' | string; message: string; seatNumber?: string; passengerName?: string; gender?: string; assistance?: string; ticketNo?: string; boardedAt?: string;
+  bookingRef?: string; seats?: SeatScan[] | null }
 
-/** A QR value is "RBT:" + token. Scanners often add spaces or newlines; people may type only the token. */
+/**
+ * A seat ticket QR is "RBT:" + token, a booking QR (all seats) is "RBB:" + token; both may also be links (…/t/<token>, …/b/<token>).
+ * Scanners often add spaces or newlines; people may type only the token (the server finds seat or booking).
+ */
 export function normaliseQr(raw: string): string {
   const t = raw.trim();
   if (!t) return '';
-  if (/^https?:\/\//i.test(t)) return t; // ticket link QR (…/t/<token>); the server reads the token from it
+  if (/^https?:\/\//i.test(t)) return t; // ticket link QR; the server reads the token from it
+  if (/^RBB:/i.test(t)) return 'RBB:' + t.slice(4).trim();
   return /^RBT:/i.test(t) ? 'RBT:' + t.slice(4).trim() : 'RBT:' + t;
 }
 
@@ -107,7 +114,7 @@ export function BoardingPage() {
 
   return (
     <>
-      <PageHeader title="Boarding Scan" subtitle="Scan the passenger's ticket QR. A ticket can board only once; resold tickets' old QR codes are refused." />
+      <PageHeader title="Boarding Scan" subtitle="Scan the passenger's ticket QR. A booking QR (all seats) boards every valid seat of that booking at once. A ticket can board only once; resold tickets' old QR codes are refused." />
       <div className="grid grid-2">
         <form className="card card-pad stack" onSubmit={submit}>
           <SelectField label="Trip (recommended)" value={tripId} onChange={setTripId}
@@ -126,7 +133,20 @@ export function BoardingPage() {
           {last ? (
             <>
               <div className={'alert ' + tone} style={{ fontSize: 18, fontWeight: 700 }}>{last.result.replace('_', ' ')} – {last.message}</div>
-              <KeyValues data={{ Seat: last.seatNumber, Passenger: last.passengerName, Gender: last.gender, Assistance: last.assistance, Ticket: last.ticketNo, 'Boarded at': dateTime(last.boardedAt) }} />
+              {last.seats?.length ? (
+                <>
+                  <KeyValues data={{ Booking: last.bookingRef, Seats: String(last.seats.length), Assistance: last.assistance }} />
+                  <DataTable rows={last.seats} caption={`Seats in booking ${last.bookingRef ?? ''}`} rowKey={(x) => x.ticketNo ?? x.seatNumber}
+                    columns={[
+                      { key: 'seat', header: 'Seat', render: (x) => <b>{x.seatNumber}</b> },
+                      { key: 'name', header: 'Passenger', render: (x) => `${x.passengerName} (${x.age}${x.gender ? ', ' + x.gender.toLowerCase() : ''})` },
+                      { key: 'result', header: 'Result', render: (x) => <StatusBadge value={x.result} /> },
+                      { key: 'msg', header: 'Note', render: (x) => [x.message, x.assistance].filter(Boolean).join(' · ') },
+                    ]} />
+                </>
+              ) : (
+                <KeyValues data={{ Seat: last.seatNumber, Passenger: last.passengerName, Gender: last.gender, Assistance: last.assistance, Ticket: last.ticketNo, 'Boarded at': dateTime(last.boardedAt) }} />
+              )}
             </>
           ) : <p className="muted">The result of each scan appears here.</p>}
         </div>

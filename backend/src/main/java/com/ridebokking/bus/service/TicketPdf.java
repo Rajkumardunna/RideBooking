@@ -87,6 +87,95 @@ public final class TicketPdf {
         return out.toByteArray();
     }
 
+    /** All seats of one booking in one PDF with ONE QR; boarding staff scan it once to board every valid seat. */
+    public static byte[] renderBooking(BookingService.PublicBookingTicket b) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Document doc = new Document(PageSize.A4, 32, 32, 32, 32);
+        PdfWriter.getInstance(doc, out);
+        doc.addTitle("RideBooking tickets " + nz(b.bookingRef()));
+        doc.addCreator("RideBooking");
+        doc.open();
+
+        Font brand = new Font(Font.HELVETICA, 16, Font.BOLD, BRAND);
+        Font h = new Font(Font.HELVETICA, 13, Font.BOLD);
+        Font label = new Font(Font.HELVETICA, 8, Font.NORMAL, Color.GRAY);
+        Font value = new Font(Font.HELVETICA, 10, Font.BOLD);
+        Font head = new Font(Font.HELVETICA, 9, Font.BOLD, Color.WHITE);
+        Font body = new Font(Font.HELVETICA, 9, Font.NORMAL);
+        Font small = new Font(Font.HELVETICA, 8, Font.NORMAL, Color.DARK_GRAY);
+        int seats = b.tickets().size();
+
+        doc.add(new Paragraph("RideBooking - Bus e-tickets (" + seats + (seats == 1 ? " seat)" : " seats)"), brand));
+        Paragraph route = new Paragraph(nz(b.fromCity()) + "  to  " + nz(b.toCity()), h);
+        route.setSpacingBefore(6);
+        doc.add(route);
+        Font stateFont = new Font(Font.HELVETICA, 10, Font.BOLD, b.valid() ? new Color(0x15, 0x80, 0x3D) : new Color(0xB9, 0x1C, 0x1C));
+        String state = b.valid() ? "CONFIRMED - " + b.validSeats() + " of " + seats + " seats valid" : "NOT VALID FOR BOARDING";
+        if (b.boardedSeats() > 0) state += " (" + b.boardedSeats() + " boarded)";
+        doc.add(new Paragraph("Status: " + state, stateFont));
+
+        PdfPTable grid = new PdfPTable(2);
+        grid.setWidthPercentage(100);
+        grid.setSpacingBefore(10);
+        cell(grid, "Booking ref.", nz(b.bookingRef()), label, value);
+        cell(grid, "Seats", b.tickets().stream().map(BookingService.PublicTicket::seatNumber).collect(java.util.stream.Collectors.joining(", ")), label, value);
+        cell(grid, "Departure", when(b.departureAt()), label, value);
+        cell(grid, "Arrival", when(b.arrivalAt()), label, value);
+        cell(grid, "Boarding point", nz(b.boardingPoint()), label, value);
+        cell(grid, "Dropping point", nz(b.droppingPoint()), label, value);
+        cell(grid, "Operator", nz(b.operatorName()), label, value);
+        cell(grid, "Bus", nz(b.busName()) + (b.busNumber() == null ? "" : " - " + b.busNumber()) + (b.ac() ? " (AC)" : ""), label, value);
+        doc.add(grid);
+
+        PdfPTable list = new PdfPTable(new float[] {1.1f, 3.2f, 2.4f, 1.8f, 1.3f});
+        list.setWidthPercentage(100);
+        list.setSpacingBefore(12);
+        for (String c : new String[] {"Seat", "Passenger", "Ticket no.", "Status", "Fare"}) {
+            PdfPCell hc = new PdfPCell(new Phrase(c, head));
+            hc.setBackgroundColor(BRAND);
+            hc.setPadding(5);
+            list.addCell(hc);
+        }
+        for (BookingService.PublicTicket t : b.tickets()) {
+            String st = t.boardedAt() != null ? "Boarded" : t.valid() ? "Confirmed" : label(t.status());
+            for (String c : new String[] {nz(t.seatNumber()), nz(t.passengerName()) + " (" + t.age() + ", " + gender(t.gender()) + ")",
+                    nz(t.ticketNo()), st, money(t.fare())}) {
+                PdfPCell bc = new PdfPCell(new Phrase(c, body));
+                bc.setPadding(5);
+                bc.setBorderColor(new Color(0xE5, 0xE7, 0xEB));
+                list.addCell(bc);
+            }
+        }
+        doc.add(list);
+
+        if (b.valid() && b.qrContent() != null) {
+            Image qr;
+            try {
+                qr = Image.getInstance(TicketQr.png(b.qrContent(), 300));
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("QR image failed", e);
+            }
+            qr.scaleAbsolute(170, 170);
+            qr.setAlignment(Element.ALIGN_CENTER);
+            qr.setSpacingBefore(10);
+            doc.add(qr);
+            Paragraph p = new Paragraph("One QR for all seats of this booking. Show it to the bus staff when you board.", small);
+            p.setAlignment(Element.ALIGN_CENTER);
+            doc.add(p);
+        }
+        Paragraph note = new Paragraph("Carry a photo ID. Reach the boarding point 15 minutes early. Scanning the QR opens these tickets' details.", small);
+        note.setSpacingBefore(10);
+        doc.add(note);
+        doc.close();
+        return out.toByteArray();
+    }
+
+    private static String label(String status) {
+        if (status == null || status.isBlank()) return "-";
+        String s = status.replace('_', ' ').toLowerCase(Locale.ENGLISH);
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
     private static void cell(PdfPTable grid, String l, String v, Font lf, Font vf) {
         Phrase ph = new Phrase();
         ph.add(new Phrase(l + "\n", lf));

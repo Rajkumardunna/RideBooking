@@ -673,6 +673,12 @@
   "neighbour_rule_none": "{seats} సీటు అందుబాటులో లేదు. వేరే సీటు ఎంచుకోండి.",
   "share_whatsapp": "WhatsApp లో పంపండి",
   "ticket_pdf": "టికెట్ PDF",
+  "all_tickets_title": "అన్ని టికెట్లు ఒకేచోట",
+  "all_tickets_hint": "ఈ బుకింగ్‌లోని అన్ని సీట్లకు ఒకే QR. బస్ సిబ్బంది ఒక్కసారి స్కాన్ చేస్తే అన్ని సీట్లు బోర్డ్ అవుతాయి.",
+  "share_all_whatsapp": "అన్నీ WhatsApp లో పంపండి",
+  "all_tickets_pdf": "PDF (అన్ని సీట్లు)",
+  "all_tickets_qr": "ఈ బుకింగ్‌లోని అన్ని సీట్లకు QR కోడ్",
+  "bus_tickets": "బస్ టికెట్లు",
   "could_not_open": "ఈ ఫోన్‌లో తెరవలేకపోయాం.",
   "bus_ticket": "బస్ టికెట్",
   "bus_location_updated": "బస్ లొకేషన్ {time} కి అప్‌డేట్ అయింది. మ్యాప్ తనంతట తానే రిఫ్రెష్ అవుతుంది."

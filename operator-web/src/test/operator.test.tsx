@@ -68,6 +68,8 @@ describe('operator form checks', () => {
     expect(normaliseQr('abc')).toBe('RBT:abc');
     expect(normaliseQr(' https://rb.example/t/abc ')).toBe('https://rb.example/t/abc');
     expect(normaliseQr('   ')).toBe('');
+    expect(normaliseQr(' rbb: xyz ')).toBe('RBB:xyz');
+    expect(normaliseQr('https://rb.example/b/xyz')).toBe('https://rb.example/b/xyz');
   });
 });
 

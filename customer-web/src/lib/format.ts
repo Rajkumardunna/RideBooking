@@ -81,6 +81,19 @@ export function ticketLink(qrContent: string | null | undefined, token: string, 
   return `${origin.replace(/\/$/, '')}/t/${encodeURIComponent(token)}`;
 }
 
+/** Booking ticket page (all seats, one QR): the server's QR link when it is a web link, otherwise this site's /b/<token>. */
+export function bookingTicketLink(qrContent: string | null | undefined, token: string, origin: string): string {
+  if (qrContent && /^https?:\/\//.test(qrContent)) return qrContent;
+  return `${origin.replace(/\/$/, '')}/b/${encodeURIComponent(token)}`;
+}
+
+/** WhatsApp link for the whole booking: all seats, one page, one PDF, one QR. */
+export function whatsappBookingUrl(o: { from: string; to: string; when: string; seats: string[]; bookingRef: string; link: string; pdf: string }): string {
+  const n = o.seats.length;
+  const text = `RideBooking bus tickets ${o.bookingRef} (${n} ${n === 1 ? 'seat' : 'seats'})\n${o.from} to ${o.to}, ${o.when}, seats ${o.seats.join(', ')}\nAll tickets (one QR): ${o.link}\nPDF: ${o.pdf}`;
+  return 'https://wa.me/?text=' + encodeURIComponent(text);
+}
+
 /** WhatsApp "send to a chat" link with the ticket text, its page and its PDF. */
 export function whatsappTicketUrl(o: { from: string; to: string; when: string; seat: string; ticketNo?: string; link: string; pdf: string }): string {
   const text = `RideBooking bus ticket ${o.ticketNo ?? ''}\n${o.from} to ${o.to}, ${o.when}, seat ${o.seat}\nTicket: ${o.link}\nPDF: ${o.pdf}`;

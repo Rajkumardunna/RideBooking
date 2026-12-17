@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider, staffPortal } from '../lib/auth';
-import { addDays, ladiesViolations, MAX_SEATS, neighbourViolations, Seat, seatSelectable, seatTotal, ticketLink, toggleSeat, whatsappTicketUrl } from '../lib/format';
+import { addDays, bookingTicketLink, ladiesViolations, MAX_SEATS, neighbourViolations, Seat, seatSelectable, seatTotal, ticketLink, toggleSeat, whatsappBookingUrl, whatsappTicketUrl } from '../lib/format';
 import { safeNext } from '../pages/AuthPages';
 import { project, unproject } from '../ui/TileMap';
 
@@ -139,6 +139,15 @@ describe('ticket links', () => {
     const wa = whatsappTicketUrl({ from: 'Hyderabad', to: 'Vijayawada', when: 'Mon 9 PM', seat: 'L5', ticketNo: 'TKT1', link: 'https://site/t/abc', pdf: 'https://api/x.pdf' });
     expect(wa.startsWith('https://wa.me/?text=')).toBe(true);
     expect(decodeURIComponent(wa.split('text=')[1])).toContain('seat L5');
+  });
+  it('booking link and WhatsApp message carry all seats with one link', () => {
+    expect(bookingTicketLink('https://rb.example/b/xyz', 'xyz', 'https://site')).toBe('https://rb.example/b/xyz');
+    expect(bookingTicketLink('RBB:xyz', 'xyz', 'https://site/')).toBe('https://site/b/xyz');
+    const wa = whatsappBookingUrl({ from: 'Hyderabad', to: 'Vijayawada', when: 'Mon 9 PM', seats: ['L5', 'L6', 'L7'], bookingRef: 'BTB1', link: 'https://site/b/xyz', pdf: 'https://api/all.pdf' });
+    const text = decodeURIComponent(wa.split('text=')[1]);
+    expect(text).toContain('3 seats');
+    expect(text).toContain('seats L5, L6, L7');
+    expect(text).toContain('https://site/b/xyz');
   });
   it('a seat between a lady and a man cannot be picked', () => {
     const s = { seatNumber: 'L5', deck: 'LOWER', row: 1, col: 1, seatType: 'SLEEPER', ladiesOnly: false, status: 'AVAILABLE', lockedByMe: false, price: 500 } as Seat;

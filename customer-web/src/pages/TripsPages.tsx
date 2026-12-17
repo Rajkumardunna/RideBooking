@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { API_BASE, newIdempotencyKey } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { date, dateTime, label, money, ticketLink, time, whatsappTicketUrl } from '../lib/format';
+import { bookingTicketLink, date, dateTime, label, money, ticketLink, time, whatsappBookingUrl, whatsappTicketUrl } from '../lib/format';
 import { Async, Empty, errorText, Modal, PaymentDialog, PaymentView, StatusBadge, toast, useAsync } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { Row } from './BusPages';
@@ -12,6 +12,8 @@ interface PassengerView { id: number; seatNumber: string; name: string; age: num
 export interface BookingView {
   id: number; bookingRef: string; status: string; trip: TripSummary; passengers: PassengerView[]; baseAmount: number; offerCode?: string;
   offerDiscount: number; totalAmount: number; refundedAmount?: number; createdAt: string; expiresAt?: string; paymentStatus?: string;
+  /** Booking ticket (all seats, one QR); only for the booking's owner while a seat is valid. */
+  ticketToken?: string | null; ticketQrContent?: string | null;
 }
 interface LocalRide { id: number; rideRef: string; status: string; vehicleType: string; estFare: number; finalFare?: number; requestedAt: string }
 interface FrRequest { id: number; tripId: number; seats: number; currentPricePerSeat: number; agreedPricePerSeat?: number; status: string; createdAt: string }
@@ -201,6 +203,7 @@ export function BusBookingPage() {
                 </dl>
                 {active.length > 0 && <p className="muted small">At boarding, show the ticket QR (in the app, the ticket page or the PDF) or tell the staff your ticket number.</p>}
               </div>
+              {b.ticketToken && active.length > 1 && <BookingTicketLinks b={b} />}
               <div className="row">
                 {b.status === 'PENDING_PAYMENT' && <button className="btn btn-primary" onClick={() => pay(b)}>Pay {money(b.totalAmount)}</button>}
                 {future && active.length > 0 && <button className="btn btn-danger" onClick={() => previewCancel(active.map((p) => p.id))}>Cancel {active.length > 1 ? 'all seats' : 'ticket'}</button>}
@@ -220,6 +223,26 @@ export function BusBookingPage() {
         }}
       </Async>
     </div>
+  );
+}
+
+/** All seats of the booking together: one page, one PDF, one WhatsApp share, one QR for the bus staff. */
+function BookingTicketLinks({ b }: { b: BookingView }) {
+  const token = b.ticketToken as string;
+  const seats = b.passengers.filter((p) => p.status === 'CONFIRMED').map((p) => p.seatNumber);
+  const link = bookingTicketLink(b.ticketQrContent, token, window.location.origin);
+  const pdf = `${API_BASE}/api/public/booking-tickets/${encodeURIComponent(token)}/tickets.pdf`;
+  const wa = whatsappBookingUrl({ from: b.trip.fromCity, to: b.trip.toCity, when: `${date(b.trip.departureAt)} ${time(b.trip.departureAt)}`, seats, bookingRef: b.bookingRef, link, pdf });
+  return (
+    <section className="card card-pad stack" aria-label="All tickets of this booking">
+      <div><b>All tickets together ({seats.length} {seats.length === 1 ? 'seat' : 'seats'})</b>
+        <div className="muted small">One page and one PDF with every seat of this booking, and one QR. The bus staff scan it once to board all seats.</div></div>
+      <div className="row">
+        <a className="btn btn-primary" href={link} target="_blank" rel="noreferrer">View all tickets</a>
+        <a className="btn" href={pdf} target="_blank" rel="noreferrer">PDF (all seats)</a>
+        <a className="btn" href={wa} target="_blank" rel="noreferrer">Share all on WhatsApp</a>
+      </div>
+    </section>
   );
 }
 

@@ -42,8 +42,13 @@ public class BusBooking {
     private Instant expiresAt;
     private Instant confirmedAt;
     private Instant cancelledAt;
+    /** Random token for the booking-level ticket (one link and one QR for all seats). */
+    private String ticketToken;
     @Version
     private int version;
+
+    @PrePersist
+    void newTicketToken() { if (ticketToken == null) ticketToken = com.ridebokking.common.Refs.token(24); }
 
     public boolean isActiveTicketBooking() { return CONFIRMED.equals(status) || PARTIALLY_CANCELLED.equals(status); }
 }

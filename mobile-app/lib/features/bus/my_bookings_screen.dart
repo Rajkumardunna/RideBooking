@@ -236,6 +236,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                     OutlinedButton.icon(onPressed: () => _cancel(b), icon: const Icon(Icons.cancel_outlined), label: Text(context.tr('cancel_tickets'))),
                   if (departed) OutlinedButton.icon(onPressed: () => _rate(b), icon: const Icon(Icons.star_outline), label: Text(context.tr('rate'))),
                 ]),
+              if (b['ticketToken'] != null && pax.where((p) => p['status'] == 'CONFIRMED').length > 1) _bookingTicket(context, b, pax, t),
               SectionTitle(context.tr('e_tickets')),
               for (final p in pax) _ticket(context, p, !departed && st != 'PENDING_PAYMENT', t),
             ]),
@@ -267,6 +268,65 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       'PDF: ${l.pdf}',
     ].join('\n');
     await _open('https://wa.me/?text=${Uri.encodeComponent(text)}');
+  }
+
+  /// Booking ticket links: one page (customer site) and one PDF with every seat; both open without sign-in.
+  ({String link, String pdf}) _bookingLinks(Map<String, dynamic> b) {
+    final token = Uri.encodeComponent('${b['ticketToken']}');
+    final pdf = '${context.read<AppState>().api.baseUrl()}/api/public/booking-tickets/$token/tickets.pdf';
+    final qr = b['ticketQrContent'] as String?;
+    return (link: qr != null && qr.startsWith('http') ? qr : pdf, pdf: pdf);
+  }
+
+  Future<void> _shareBookingWhatsApp(Map<String, dynamic> b, List<String> seats, Map<String, dynamic> t) async {
+    final l = _bookingLinks(b);
+    final text = [
+      'RideBooking ${context.tr('bus_tickets')} ${b['bookingRef'] ?? ''} (${seats.length})',
+      '${t['fromCity'] ?? ''} → ${t['toCity'] ?? ''}, ${Fmt.dateTime(toDate(t['departureAt']))}, ${context.tr('seat')} ${seats.join(', ')}',
+      if (l.link != l.pdf) l.link,
+      'PDF: ${l.pdf}',
+    ].join('\n');
+    await _open('https://wa.me/?text=${Uri.encodeComponent(text)}');
+  }
+
+  /// All seats of the booking together: one QR (bus staff scan it once to board every seat), one PDF, one WhatsApp share.
+  Widget _bookingTicket(BuildContext context, Map<String, dynamic> b, List<Map<String, dynamic>> pax, Map<String, dynamic> trip) {
+    final seats = [for (final p in pax) if (p['status'] == 'CONFIRMED') '${p['seatNumber']}'];
+    return Card(
+      key: const Key('booking_ticket'),
+      child: Padding(
+        padding: const EdgeInsets.all(RbSpace.md),
+        child: Column(children: [
+          Text('${context.tr('all_tickets_title')} (${seats.length})', style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text('${context.tr('seat')} ${seats.join(', ')}'),
+          const SizedBox(height: 12),
+          Semantics(
+            label: context.tr('all_tickets_qr'),
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(8),
+              child: QrImageView(data: (b['ticketQrContent'] as String?) ?? 'RBB:${b['ticketToken']}', size: 200, backgroundColor: Colors.white),
+            ),
+          ),
+          Text(context.tr('all_tickets_hint'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 4, alignment: WrapAlignment.center, children: [
+            FilledButton.icon(
+              key: const Key('wa_booking'),
+              onPressed: () => _shareBookingWhatsApp(b, seats, trip),
+              icon: const Icon(Icons.share_rounded),
+              label: Text(context.tr('share_all_whatsapp')),
+            ),
+            OutlinedButton.icon(
+              key: const Key('pdf_booking'),
+              onPressed: () => _open(_bookingLinks(b).pdf),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: Text(context.tr('all_tickets_pdf')),
+            ),
+          ]),
+        ]),
+      ),
+    );
   }
 
   Widget _ticket(BuildContext context, Map<String, dynamic> p, bool canResell, Map<String, dynamic> trip) {
