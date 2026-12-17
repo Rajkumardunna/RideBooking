@@ -95,3 +95,24 @@ describe('live location', () => {
     expect(shouldSend(1000, 1000 + SEND_EVERY_MS)).toBe(true);
   });
 });
+
+describe('selling on RideBooking and on your own website', () => {
+  it('bus seat quota: no list means every seat', async () => {
+    const { appSeatSet, pickable } = await import('../pages/SeatSalesPages');
+    expect([...appSeatSet({ appSeats: null }, ['L1', 'L2'])]).toEqual(['L1', 'L2']);
+    expect([...appSeatSet({ appSeats: 'L2, U1' }, ['L1', 'L2', 'U1'])]).toEqual(['L2', 'U1']);
+    expect(pickable('AVAILABLE')).toBe(true);
+    expect(pickable('SOLD_OUTSIDE')).toBe(true);
+    expect(pickable('BOOKED')).toBe(false);
+    expect(pickable('ON_HOLD')).toBe(false);
+  });
+  it('route place picker lists villages with their mandal, then towns', async () => {
+    const { placeOptions } = await import('../pages/PlacePicker');
+    const v = { district: 'Krishna', state: 'Andhra Pradesh', mandals: [['Nandigama', ['Ambarupeta', 'Chandarlapadu']], ['Kanchikacherla', ['Keesara']]] as [string, string[]][] };
+    expect(placeOptions(v, 'Kanchikacherla', ['Vijayawada'])).toEqual([
+      { value: 'V|Kanchikacherla|Keesara', label: 'Keesara (village, Kanchikacherla mandal)' },
+      { value: 'T|Vijayawada', label: 'Vijayawada (town)' },
+    ]);
+    expect(placeOptions(v, '', []).length).toBe(3);
+  });
+});

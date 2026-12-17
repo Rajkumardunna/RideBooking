@@ -61,6 +61,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/dev/otp", "/api/dev/email-token").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                 .requestMatchers("/api/public/**").permitAll()
+                // Partner API for operators' own websites: checked by PartnerKeyService (X-Api-Key), never by a sign-in.
+                .requestMatchers("/api/partner/**").permitAll()
                 .requestMatchers("/api/admin/**").hasAnyRole("SUPER_ADMIN", "CITY_ADMIN", "SUPPORT_ADMIN")
                 // Any signed-in person may ask for their operator status: OperatorAccess answers "not staff" or
                 // "pending"/"rejected" (403) until Admin approves, so the operator portal can guide a new operator.

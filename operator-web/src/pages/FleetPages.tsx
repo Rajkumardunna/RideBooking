@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { MANAGE } from '../nav';
 import { useStaffCan } from '../op';
-import { BoolBadge, DataTable, EmptyState, Modal, PageHeader, SearchSelect, SelectField, TextField, errorText, useAsync, useToast } from '../ui/components';
+import { BoolBadge, DataTable, EmptyState, Modal, PageHeader, SelectField, TextField, errorText, useAsync, useToast } from '../ui/components';
 import { ActionButton, FormButton, FormField, toValues } from '../ui/resource';
+import { AppSeatsDialog } from './SeatSalesPages';
+import { NEW_FROM, NEW_TO, NewPlace, PlaceField } from './PlacePicker';
 import { BUS_TYPES, BusPlan, DeckPlan, EditorSeat, SeatKind, SeatMap, buildBusLayout, toSeatSpec, validateLayout } from '../ui/SeatEditor';
 
 export const AMENITIES = ['WIFI', 'CHARGING', 'WATER', 'BLANKET', 'READING_LIGHT', 'AC', 'TOILET', 'ENTERTAINMENT', 'GPS'];
 const SEAT_TYPES = [{ value: 'SEATER', label: 'Seater' }, { value: 'SEMI_SLEEPER', label: 'Semi-sleeper' }, { value: 'SLEEPER', label: 'Sleeper' }];
 
 export interface City { id: number; name: string; code: string }
-export interface Bus { id: number; registrationNumber: string; name: string; ac: boolean; seatType: string; layoutId: number; amenities: string; gpsEnabled: boolean; active: boolean }
+export interface Bus { id: number; registrationNumber: string; name: string; ac: boolean; seatType: string; layoutId: number; amenities: string; gpsEnabled: boolean; active: boolean; appSeats?: string | null }
 interface LayoutSeat { seatNumber: string; deck: 'LOWER' | 'UPPER'; rowNo: number; colNo: number; seatType: SeatKind; position: EditorSeat['position']; ladiesOnly: boolean }
 export interface LayoutView { layout: { id: number; name: string }; seats: LayoutSeat[] }
 interface RouteStop { id: number; cityId: number; name: string; address?: string; latitude?: number; longitude?: number; stopType: string; minutesFromStart: number }
@@ -52,6 +54,9 @@ export function BusesPage() {
     return v;
   };
   const layoutName = (id: number) => layouts?.find((l) => l.layout.id === id)?.layout.name ?? '#' + id;
+  const [quotaOf, setQuotaOf] = useState<Bus | null>(null);
+  const layoutOf = (id: number) => layouts?.find((l) => l.layout.id === id);
+  const onAppCount = (b: Bus) => { const n = layoutOf(b.layoutId)?.seats.length ?? 0; return b.appSeats ? `${b.appSeats.split(',').length} of ${n}` : `All ${n}`; };
   return (
     <>
       <PageHeader title="Buses" subtitle="Every bus needs a seat layout. Create the layout first in Seat Layouts."
@@ -68,10 +73,15 @@ export function BusesPage() {
             { key: 'gps', header: 'GPS', render: (b) => <BoolBadge value={b.gpsEnabled} /> },
             { key: 'amenities', header: 'Amenities', render: (b) => <span className="small">{(b.amenities ?? '').split(',').filter(Boolean).join(', ') || '—'}</span> },
             { key: 'active', header: 'Active', render: (b) => <BoolBadge value={b.active} /> },
-            { key: 'act', header: '', render: (b) => canManage && <FormButton label="Edit" small title={'Edit ' + b.registrationNumber} fields={fields}
-              initial={initialOf(b)} onSubmit={(p) => api.put(`/api/operator/buses/${b.id}`, payload(p))} onDone={reload} /> },
+            { key: 'app', header: 'Seats on RideBooking', render: (b) => <span className="small">{onAppCount(b)}</span> },
+            { key: 'act', header: '', render: (b) => canManage && <div className="row" style={{ gap: 4 }}>
+              <FormButton label="Edit" small title={'Edit ' + b.registrationNumber} fields={fields}
+                initial={initialOf(b)} onSubmit={(p) => api.put(`/api/operator/buses/${b.id}`, payload(p))} onDone={reload} />
+              <button className="btn btn-sm" onClick={() => setQuotaOf(b)}>Seats on RideBooking</button>
+            </div> },
           ]} />
       </div>
+      {quotaOf && <AppSeatsDialog bus={quotaOf} layout={layoutOf(quotaOf.layoutId)} onClose={() => setQuotaOf(null)} onSaved={() => { setQuotaOf(null); reload(); }} />}
     </>
   );
 }
@@ -302,8 +312,9 @@ function RouteForm({ cities, onClose, onSaved }: { cities: City[]; onClose: () =
   const [errs, setErrs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState<number | null>(null);
-  const cityOpts = [{ value: '', label: '— choose —' }, ...cities.map((c) => ({ value: String(c.id), label: c.name }))];
-  const cityName = (id: string) => cities.find((c) => String(c.id) === id)?.name ?? '';
+  const [fromPlace, setFromPlace] = useState<NewPlace | null>(null);
+  const [toPlace, setToPlace] = useState<NewPlace | null>(null);
+  const cityName = (id: string) => (id === NEW_FROM ? fromPlace?.name : id === NEW_TO ? toPlace?.name : cities.find((c) => String(c.id) === id)?.name) ?? '';
   const durationMinutes = (Number(f.hours) || 0) * 60 + (Number(f.minutes) || 0);
   const setStop = (i: number, patch: Partial<StopDraft>) => setStops(stops.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const setTime = (i: number, t: string) => {
@@ -340,8 +351,18 @@ function RouteForm({ cities, onClose, onSaved }: { cities: City[]; onClose: () =
     if (e.length) return;
     setBusy(true);
     try {
+      // A town or village that is not a RideBooking city yet is added first (located at its stop when the stop has a map location).
+      const resolve = async (id: string, p: NewPlace | null, type: 'BOARDING' | 'DROPPING') => {
+        if (id !== NEW_FROM && id !== NEW_TO) return Number(id);
+        if (!p) throw new Error('Choose the town or village');
+        const st = stops.find((s) => s.stopType === type && s.latitude && s.longitude);
+        const body = { ...p, latitude: st ? Number(st.latitude) : p.latitude, longitude: st ? Number(st.longitude) : p.longitude };
+        return (await api.post<{ id: number }>('/api/operator/places', body)).id;
+      };
+      const fromCityId = await resolve(f.fromCityId, fromPlace, 'BOARDING');
+      const toCityId = await resolve(f.toCityId, toPlace, 'DROPPING');
       await api.post('/api/operator/routes', {
-        fromCityId: Number(f.fromCityId), toCityId: Number(f.toCityId), distanceKm: Math.round(Number(f.distanceKm)), durationMinutes,
+        fromCityId, toCityId, distanceKm: Math.round(Number(f.distanceKm)), durationMinutes,
         stops: stops.map((s) => ({ name: s.name.trim(), address: s.address.trim() || null, stopType: s.stopType, minutesFromStart: Number(s.minutesFromStart),
           latitude: s.latitude ? Number(s.latitude) : null, longitude: s.longitude ? Number(s.longitude) : null })),
       });
@@ -361,8 +382,8 @@ function RouteForm({ cities, onClose, onSaved }: { cities: City[]; onClose: () =
         <div className="alert alert-info small" style={{ margin: 0 }}>A route is the road and its stops, used again and again. The <b>travel date</b> and the
           <b> departure time</b> of each bus are set in <b>Trips &amp; Schedules</b>. Here, give the usual start time and the time at each stop.</div>
         <div className="form-grid">
-          <SearchSelect label="From city *" value={f.fromCityId} onChange={(v) => setF({ ...f, fromCityId: v })} options={cityOpts} />
-          <SearchSelect label="To city *" value={f.toCityId} onChange={(v) => setF({ ...f, toCityId: v })} options={cityOpts} />
+          <PlaceField label="From *" cities={cities} value={f.fromCityId} onChange={(v) => setF((x) => ({ ...x, fromCityId: v }))} place={fromPlace} onPlace={setFromPlace} newKey={NEW_FROM} />
+          <PlaceField label="To *" cities={cities} value={f.toCityId} onChange={(v) => setF((x) => ({ ...x, toCityId: v }))} place={toPlace} onPlace={setToPlace} newKey={NEW_TO} />
           <TextField label="Distance (km) *" type="number" value={f.distanceKm} onChange={(v) => setF({ ...f, distanceKm: v })} min={1} />
           <TextField label="Journey time: hours *" type="number" value={f.hours} onChange={(v) => setF({ ...f, hours: v })} min={0} max={72} />
           <TextField label="Journey time: minutes" type="number" value={f.minutes} onChange={(v) => setF({ ...f, minutes: v })} min={0} max={59} />

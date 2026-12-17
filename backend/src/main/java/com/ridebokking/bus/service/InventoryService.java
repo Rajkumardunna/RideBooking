@@ -125,6 +125,7 @@ public class InventoryService {
         }
         if (r.layoutId() != null) {
             layouts.findById(r.layoutId()).filter(l -> l.getOperatorId().equals(operatorId)).orElseThrow(() -> ApiException.notFound("Seat layout"));
+            if (b.getLayoutId() != null && !b.getLayoutId().equals(r.layoutId())) b.setAppSeats(null); // new layout: seat quota starts again (all seats)
             b.setLayoutId(r.layoutId());
         }
         if (r.gpsEnabled() != null) b.setGpsEnabled(r.gpsEnabled());
@@ -263,6 +264,7 @@ public class InventoryService {
             s.setSeatType(ls.getSeatType());
             s.setPosition(ls.getPosition());
             s.setLadiesOnly(ls.isLadiesOnly());
+            SeatQuotaService.applyQuota(bus, s); // seats the operator keeps for its own website/counter
             tripSeats.save(s);
         }
         return t;

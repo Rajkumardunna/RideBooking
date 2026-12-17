@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { query } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { MANAGE } from '../nav';
+import { BOOKINGS, MANAGE } from '../nav';
 import { useStaffCan } from '../op';
 import { Check, DataTable, Modal, PageHeader, StatusBadge, TextField, dateTime, money, useAsync, useToast, errorText } from '../ui/components';
 import { ActionButton, FormButton, FormField } from '../ui/resource';
 import { Bus, RouteView, routeLabel, useCities } from './FleetPages';
 import { LiveLocationButton } from './LiveLocation';
+import { TripSeatsDialog } from './SeatSalesPages';
 
 export interface Trip {
   id: number; routeId: number; busId: number; departureAt: string; arrivalAt: string; baseFare: number; status: string;
@@ -41,6 +42,8 @@ export function checkBulk(v: { fromDate: string; toDate: string; departureTime: 
 export function TripsPage() {
   const { api } = useAuth();
   const canManage = useStaffCan(MANAGE);
+  const canSell = useStaffCan(BOOKINGS);
+  const [seatsOf, setSeatsOf] = useState<Trip | null>(null);
   const { data: cities } = useCities();
   const { data: routes } = useAsync(() => api.get<RouteView[]>('/api/operator/routes'), []);
   const { data: buses } = useAsync(() => api.get<Bus[]>('/api/operator/buses'), []);
@@ -92,6 +95,7 @@ export function TripsPage() {
             { key: 'act', header: '', render: (t) => t.status === 'CANCELLED' ? <span className="small muted">{t.cancelReason}</span> : (
               <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
                 <button className="btn btn-sm" onClick={() => setPassengersOf(t)}>Passengers</button>
+                {canSell && <button className="btn btn-sm" onClick={() => setSeatsOf(t)} title="Mark seats sold on your website or counter">Seats</button>}
                 <FormButton label="Status" small title="Update trip status" fields={statusFields}
                   initial={{ status: t.status, delayMinutes: String(t.delayMinutes ?? 0), message: t.statusMessage ?? '' }}
                   onSubmit={(p) => api.post(`/api/operator/trips/${t.id}/status`, p)} onDone={reload} />
@@ -122,6 +126,8 @@ export function TripsPage() {
           ]} />
       </div>
       {passengersOf && <PassengerList trip={passengersOf} onClose={() => setPassengersOf(null)} />}
+      {seatsOf && <TripSeatsDialog tripId={seatsOf.id} title={`${dateTime(seatsOf.departureAt)} · ${routeOf(seatsOf.routeId) ? routeLabel(routeOf(seatsOf.routeId)!.route, cities) : '#' + seatsOf.routeId}`}
+        onClose={() => { setSeatsOf(null); reload(); }} />}
       {bulk && <BulkSchedule routeOpts={routeOpts} busOpts={busOpts} onClose={() => setBulk(false)} onDone={() => { setBulk(false); reload(); }} />}
     </>
   );

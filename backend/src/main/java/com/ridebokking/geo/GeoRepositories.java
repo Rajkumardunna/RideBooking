@@ -14,6 +14,7 @@ public final class GeoRepositories {
         Optional<City> findByCodeIgnoreCase(String code);
         List<City> findByActiveTrueAndPopularTrueOrderByNameAsc();
         List<City> findByActiveTrueAndNameContainingIgnoreCaseOrderByNameAsc(String q);
+        List<City> findByNameIgnoreCase(String name);
     }
 
     public interface ServiceAreaRepository extends JpaRepository<ServiceArea, Long> {

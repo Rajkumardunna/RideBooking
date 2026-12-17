@@ -32,6 +32,8 @@ public class BusTrip {
     private Instant locationUpdatedAt;
     private boolean reminderSent;
     private String cancelReason;
+    /** The operator's own id for this trip (Partner API), optional. */
+    private String externalRef;
     /** Unpublished trips are hidden from customer search and cannot be booked. Existing bookings stay valid. */
     private boolean published = true;
     private Instant createdAt = Instant.now();

@@ -7,6 +7,10 @@ ARG VITE_API_BASE
 ENV VITE_API_BASE=${VITE_API_BASE}
 COPY ${APP_DIR}/package*.json ./
 RUN npm install
+# The operator portal's route place picker reuses the admin portal's location lists (no second copy).
+COPY admin-web/src/lib/locations.ts /admin-web/src/lib/locations.ts
+COPY admin-web/src/data /admin-web/src/data
+COPY admin-web/public/geo /admin-web/public/geo
 COPY ${APP_DIR}/ ./
 RUN npm run build
 

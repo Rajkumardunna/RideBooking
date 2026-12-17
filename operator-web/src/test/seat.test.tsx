@@ -31,7 +31,7 @@ describe('seat layout editor', () => {
   it('renders seats with booked status', () => {
     const seats = generateLayout({ rows: 1, cols: 3, aisleCol: 1, decks: ['LOWER'], kind: 'SEATER' });
     render(<SeatMap seats={seats} readOnly statusOf={(s) => (s.seatNumber === '1' ? 'booked' : undefined)} />);
-    expect(screen.getByLabelText('Seat 1').className).toContain('booked');
+    expect(screen.getByLabelText('Seat 1, booked').className).toContain('booked');
     expect(screen.getByLabelText('Seat 2').className).not.toContain('booked');
   });
 

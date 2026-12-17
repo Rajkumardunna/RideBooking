@@ -149,9 +149,12 @@ export function SteeringIcon() {
  * Visual seat map: each deck is drawn front (driver) to back, with the walkway, seats as small squares and
  * sleepers as long berths. Editable: click a seat to change it, or click an empty place to add a seat there.
  */
-export function SeatMap({ seats, onChange, readOnly, statusOf }: {
+export function SeatMap({ seats, onChange, readOnly, statusOf, onPick }: {
   seats: EditorSeat[]; onChange?: (s: EditorSeat[]) => void; readOnly?: boolean;
-  statusOf?: (s: EditorSeat) => 'booked' | 'locked' | undefined;
+  /** Extra look of a seat: booked, locked, kept (operator keeps it), outside (sold outside), picked (chosen now), off (not on RideBooking). */
+  statusOf?: (s: EditorSeat) => string | undefined;
+  /** Seat pressed (read-only maps that choose seats, for example the seat quota). */
+  onPick?: (s: EditorSeat) => void;
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const decks = useMemo(() => (['LOWER', 'UPPER'] as Deck[]).filter((d) => seats.some((s) => s.deck === d)), [seats]);
@@ -208,7 +211,8 @@ export function SeatMap({ seats, onChange, readOnly, statusOf }: {
                   <button key={s.seatNumber} type="button" className={cls}
                     style={{ gridColumn: s.colNo + 1, gridRow: `${s.rowNo + 1} / span ${span}`, ...(sel === s.seatNumber ? { outline: '2px solid var(--accent)' } : {}) }}
                     title={`${s.seatNumber} · ${KIND_LABEL[s.seatType] ?? s.seatType} · ${s.position}${s.ladiesOnly ? ' · ladies' : ''}${st ? ' · ' + st : ''}`}
-                    aria-label={`Seat ${s.seatNumber}`} disabled={readOnly && !statusOf} onClick={() => setSel(s.seatNumber)}>
+                    aria-label={`Seat ${s.seatNumber}${st ? ', ' + st : ''}`} aria-pressed={onPick ? st === 'picked' : undefined}
+                    disabled={readOnly && !statusOf && !onPick} onClick={() => (onPick ? onPick(s) : setSel(s.seatNumber))}>
                     {s.seatNumber}
                   </button>
                 );

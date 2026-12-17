@@ -64,6 +64,9 @@ public final class BusRepositories {
         @Query("select t from BusTrip t where t.operatorId = :op and t.departureAt >= :start and t.departureAt < :end order by t.departureAt")
         List<BusTrip> forOperator(Long op, Instant start, Instant end);
 
+        @Query("select t from BusTrip t where t.busId = :busId and t.status = 'SCHEDULED' and t.departureAt > :now order by t.departureAt")
+        List<BusTrip> upcomingForBus(Long busId, Instant now);
+
         @Query("select count(t) > 0 from BusTrip t where t.busId = :busId and t.status <> 'CANCELLED' and t.departureAt < :end and t.arrivalAt > :start")
         boolean busBusy(Long busId, Instant start, Instant end);
 
@@ -77,6 +80,10 @@ public final class BusRepositories {
 
     public interface TripSeatRepository extends JpaRepository<TripSeat, Long> {
         List<TripSeat> findByTripIdOrderByDeckAscRowNoAscColNoAsc(Long tripId);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("select s from TripSeat s where s.tripId = :tripId order by s.seatNumber")
+        List<TripSeat> lockAll(Long tripId);
 
         /** Row locks taken in seat-number order, so two customers can never deadlock or double book. */
         @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -305,5 +312,22 @@ public final class BusRepositories {
             where b.confirmed_at >= :since group by t.from_city_id, t.to_city_id order by c desc limit 10
             """, nativeQuery = true)
         List<Object[]> popularRoutes(Instant since);
+    }
+
+    public interface OperatorApiKeyRepository extends JpaRepository<OperatorApiKey, Long> {
+        Optional<OperatorApiKey> findByKeyHash(String keyHash);
+        List<OperatorApiKey> findByOperatorIdOrderByCreatedAtDesc(Long operatorId);
+        long countByOperatorIdAndRevokedAtIsNull(Long operatorId);
+    }
+
+    /** Partner API: tickets on the operator's trips that were confirmed or cancelled on RideBooking since a time. */
+    public interface PartnerFeedRepository extends JpaRepository<BookingPassenger, Long> {
+        @Query("""
+            select p from BookingPassenger p, BusBooking b where b.id = p.bookingId
+              and p.tripId in (select t.id from BusTrip t where t.operatorId = :op)
+              and ((p.status = 'CONFIRMED' and b.confirmedAt >= :since) or (p.cancelledAt is not null and p.cancelledAt >= :since))
+            order by coalesce(p.cancelledAt, b.confirmedAt), p.id
+            """)
+        List<BookingPassenger> changedSince(Long op, Instant since, Pageable page);
     }
 }

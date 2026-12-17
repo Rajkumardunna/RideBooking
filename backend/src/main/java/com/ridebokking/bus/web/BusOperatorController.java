@@ -32,6 +32,12 @@ public class BusOperatorController {
     private final BusBusinessService business;
     private final BookingRepository bookingRepo;
     private final BookingService bookings;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SeatQuotaService quota;
+    @org.springframework.beans.factory.annotation.Autowired
+    private PartnerKeyService apiKeys;
+    @org.springframework.beans.factory.annotation.Autowired
+    private OperatorPlaceService places;
 
     public BusOperatorController(OperatorAccess access, OperatorService operators, InventoryService inventory, PricingService pricing,
                                  PricingRuleRepository rules, TripOpsService tripOps, CancellationService cancellations,
@@ -119,6 +125,47 @@ public class BusOperatorController {
     public BusRoute routeActive(@PathVariable Long routeId, @RequestBody RouteActiveRequest r) {
         return inventory.setRouteActive(ctx(OperatorAccess.MANAGE), routeId, r.active(), r.reason());
     }
+
+    // ---- seats sold on RideBooking vs. the operator's own website / counter ----
+
+    /** Which seats of this bus are sold on RideBooking (null = all). applyToTrips also changes its upcoming trips' free seats. */
+    @PutMapping("/buses/{busId}/app-seats")
+    public SeatQuotaService.QuotaResult appSeats(@PathVariable Long busId, @RequestBody SeatQuotaService.QuotaRequest r) {
+        return quota.setQuota(ctx(OperatorAccess.MANAGE), busId, r);
+    }
+
+    @GetMapping("/trips/{tripId}/seats")
+    public List<SeatQuotaService.SeatRow> tripSeats(@PathVariable Long tripId) {
+        return quota.seatRows(ctx(OperatorAccess.BOOKINGS).operatorId(), tripId);
+    }
+
+    @PostMapping("/trips/{tripId}/seats/hold")
+    public SeatQuotaService.HoldResult holdSeats(@PathVariable Long tripId, @RequestBody SeatQuotaService.HoldRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.BOOKINGS);
+        return quota.hold(c.operatorId(), tripId, r, c.userId(), "portal");
+    }
+
+    @PostMapping("/trips/{tripId}/seats/release")
+    public SeatQuotaService.HoldResult releaseSeats(@PathVariable Long tripId, @RequestBody SeatQuotaService.SeatsRequest r) {
+        OperatorAccess.Ctx c = ctx(OperatorAccess.BOOKINGS);
+        return quota.release(c.operatorId(), tripId, r, c.userId(), "portal");
+    }
+
+    /** Any town or village for a route's start or end: reused if it is already a RideBooking city, otherwise added (bus only). */
+    @PostMapping("/places")
+    public com.ridebokking.geo.City place(@RequestBody OperatorPlaceService.PlaceRequest r) { return places.findOrAdd(ctx(OperatorAccess.MANAGE), r); }
+
+    // ---- Partner API keys (owner only) ----
+    @GetMapping("/api-keys")
+    public List<OperatorApiKey> apiKeys() { return apiKeys.list(ctx(OperatorAccess.OWNER).operatorId()); }
+
+    public record ApiKeyRequest(String name) {}
+
+    @PostMapping("/api-keys")
+    public PartnerKeyService.NewKey createApiKey(@RequestBody ApiKeyRequest r) { return apiKeys.create(ctx(OperatorAccess.OWNER), r.name()); }
+
+    @DeleteMapping("/api-keys/{keyId}")
+    public OperatorApiKey revokeApiKey(@PathVariable Long keyId) { return apiKeys.revoke(ctx(OperatorAccess.OWNER), keyId); }
 
     // ---- trips ----
     @GetMapping("/trips")

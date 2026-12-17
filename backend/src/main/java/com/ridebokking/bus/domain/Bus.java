@@ -25,6 +25,8 @@ public class Bus {
     private Long layoutId;
     private String amenities = "";
     private boolean gpsEnabled;
+    /** Seats sold on RideBooking, comma separated; null = every seat (the rest stay with the operator). */
+    private String appSeats;
     private boolean active = true;
     private Instant createdAt = Instant.now();
 

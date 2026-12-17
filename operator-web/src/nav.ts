@@ -33,6 +33,7 @@ export const NAV: NavGroup[] = [
   { title: 'Business', items: [
     { path: '/settlements', label: 'Settlements', icon: 'swap', roles: MANAGE },
     { path: '/staff', label: 'Staff', icon: 'users', roles: MANAGE },
+    { path: '/website-api', label: 'Website & API', icon: 'key', roles: [OWNER] },
   ] },
 ];
 

@@ -2,7 +2,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { ALL_NAV_ITEMS } from './src/nav';
-
+import { sharedGeo } from './shared-geo.mjs';
 
 /**
  * Static hosts without a rewrite rule (for example a Render static site) answer "Not Found" for client-side
@@ -29,8 +29,8 @@ export function spaEntryPages(routes: string[]): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), spaEntryPages(ALL_NAV_ITEMS.map((i) => i.path))],
-  server: { port: 5174, strictPort: true },
+  plugins: [react(), spaEntryPages(ALL_NAV_ITEMS.map((i) => i.path)), sharedGeo()],
+  server: { port: 5174, strictPort: true, fs: { allow: ['..'] } },
   test: {
     environment: 'jsdom',
     globals: true,

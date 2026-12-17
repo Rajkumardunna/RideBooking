@@ -12,6 +12,7 @@ import lombok.Setter;
 @Getter @Setter @NoArgsConstructor
 public class TripSeat {
     public static final String AVAILABLE = "AVAILABLE", LOCKED = "LOCKED", BOOKED = "BOOKED", BLOCKED = "BLOCKED";
+    public static final String BY_QUOTA = "QUOTA", BY_OUTSIDE = "OUTSIDE";
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -28,6 +29,10 @@ public class TripSeat {
     private Instant lockExpiresAt;
     private BigDecimal lockedFare;
     private Long bookingId;
+    /** Why a BLOCKED seat is blocked: QUOTA (operator keeps it), OUTSIDE (sold on the operator's website or counter), null (trip cancelled). */
+    private String blockedBy;
+    /** The operator's own booking number for a seat sold outside (optional). */
+    private String outsideRef;
     @Version
     private int version;
 
@@ -51,5 +56,12 @@ public class TripSeat {
         lockExpiresAt = null;
         lockedFare = null;
         bookingId = null;
+        blockedBy = null;
+        outsideRef = null;
+    }
+
+    /** True for a seat the operator keeps or sold outside (it can give it back to RideBooking). */
+    public boolean heldByOperator() {
+        return BLOCKED.equals(status) && (BY_QUOTA.equals(blockedBy) || BY_OUTSIDE.equals(blockedBy));
     }
 }
