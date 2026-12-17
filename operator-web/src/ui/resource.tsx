@@ -163,6 +163,20 @@ export function FormButton(props: Omit<Parameters<typeof FormModal>[0], 'onClose
   );
 }
 
+/**
+ * A date-time from the API as the value of a datetime-local input, in the browser's local time.
+ * The API sends instants in UTC ("2026-12-20T04:30:00Z"); cutting that string would show 04:30 as local
+ * time, and every save would move the date back by the time-zone offset (5h30m in India).
+ * A value without a zone is already local and is only shortened.
+ */
+export function toLocalInput(v: string): string {
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(v.trim())) return v.slice(0, 16);
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return v.slice(0, 16);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /** Turns an object into form values (for edit forms). */
 export function toValues(obj: Record<string, unknown> | undefined, fields: FormField[]): FormValues {
   const out: FormValues = {};
@@ -171,7 +185,7 @@ export function toValues(obj: Record<string, unknown> | undefined, fields: FormF
     const v = obj[f.name];
     if (v === null || v === undefined) continue;
     if (f.type === 'checkbox') out[f.name] = !!v;
-    else if (f.type === 'datetime' && typeof v === 'string') out[f.name] = v.slice(0, 16);
+    else if (f.type === 'datetime' && typeof v === 'string') out[f.name] = toLocalInput(v);
     else out[f.name] = String(v);
   }
   return out;
