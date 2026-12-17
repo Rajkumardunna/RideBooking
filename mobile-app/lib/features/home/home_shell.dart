@@ -161,6 +161,7 @@ class _CustomerHomeState extends State<CustomerHome> {
   Future<void> _locate() async {
     final p = await currentPosition();
     if (!mounted) return;
+    context.read<AppState>().setServiceLocation(p?.latitude, p?.longitude);
     setState(() {
       _here = p == null ? null : LatLng(p.latitude, p.longitude);
       _located = true;
@@ -179,12 +180,42 @@ class _CustomerHomeState extends State<CustomerHome> {
     final s = context.watch<AppState>();
     final t = Theme.of(context).textTheme;
     final first = s.user?.fullName.split(' ').first;
+    final sv = s.services;
+    final tiles = <Widget>[
+      if (sv.localRide)
+        _ServiceTile(
+          key: const Key('service_local'),
+          color: RbService.local,
+          icon: Icons.two_wheeler_rounded,
+          title: 'LocalRide',
+          subtitle: context.tr('local_kinds'),
+          onTap: () => _open(const LocalRideScreen()),
+        ),
+      if (sv.bus)
+        _ServiceTile(
+          key: const Key('service_bus'),
+          color: RbService.bus,
+          icon: Icons.directions_bus_filled_rounded,
+          title: 'BookTheBus',
+          subtitle: context.tr('bus_short'),
+          onTap: () => _open(const BusSearchScreen()),
+        ),
+      if (sv.friendlyRide)
+        _ServiceTile(
+          key: const Key('service_friendly'),
+          color: RbService.friendly,
+          icon: Icons.groups_2_rounded,
+          title: 'FriendlyRide',
+          subtitle: context.tr('friendly_short'),
+          onTap: () => _open(const FriendlyHomeScreen()),
+        ),
+    ];
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
         onRefresh: () async {
           setState(() => _refresh++);
-          await _locate();
+          await Future.wait([s.loadServiceCities(), _locate()]);
         },
         child: ListView(padding: const EdgeInsets.fromLTRB(RbSpace.md, RbSpace.sm, RbSpace.md, 96), children: [
           // ---------------- header
@@ -222,55 +253,32 @@ class _CustomerHomeState extends State<CustomerHome> {
           ]),
           const SizedBox(height: RbSpace.md),
 
-          // ---------------- map + where to
-          _MapHero(
-            here: _here,
-            located: _located,
-            fallback: _fallback,
-            onWhereTo: () => _open(const LocalRideScreen()),
-            onRetryLocation: _locate,
-          ),
-          const SizedBox(height: RbSpace.lg),
+          // ---------------- map + where to (LocalRide; hidden when LocalRide is off for the user's city)
+          if (sv.localRide) ...[
+            _MapHero(
+              here: _here,
+              located: _located,
+              fallback: _fallback,
+              onWhereTo: () => _open(const LocalRideScreen()),
+              onRetryLocation: _locate,
+            ),
+            const SizedBox(height: RbSpace.lg),
+          ],
 
-          // ---------------- services
+          // ---------------- services (only those turned on in Admin > Cities)
           Text(context.tr('home_services'), style: t.titleMedium),
           const SizedBox(height: RbSpace.sm),
-          IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(
-                child: _ServiceTile(
-                  key: const Key('service_local'),
-                  color: RbService.local,
-                  icon: Icons.two_wheeler_rounded,
-                  title: 'LocalRide',
-                  subtitle: context.tr('local_kinds'),
-                  onTap: () => _open(const LocalRideScreen()),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _ServiceTile(
-                  key: const Key('service_bus'),
-                  color: RbService.bus,
-                  icon: Icons.directions_bus_filled_rounded,
-                  title: 'BookTheBus',
-                  subtitle: context.tr('bus_short'),
-                  onTap: () => _open(const BusSearchScreen()),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _ServiceTile(
-                  key: const Key('service_friendly'),
-                  color: RbService.friendly,
-                  icon: Icons.groups_2_rounded,
-                  title: 'FriendlyRide',
-                  subtitle: context.tr('friendly_short'),
-                  onTap: () => _open(const FriendlyHomeScreen()),
-                ),
-              ),
-            ]),
-          ),
+          if (tiles.isEmpty)
+            Text(context.tr('no_services_here'), style: t.bodyMedium)
+          else
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(child: tiles[i]),
+                ],
+              ]),
+            ),
 
           // ---------------- live and upcoming trips (signed in)
           if (s.loggedIn) _UpcomingTrips(key: ValueKey('up$_refresh'), onSeeAll: () => widget.onOpenTab?.call(1)),
@@ -926,27 +934,27 @@ class _OffersCarouselState extends State<OffersCarousel> {
   }
 }
 
-/// Trips tab: bus bookings plus ride lists.
+/// Trips tab: bus bookings plus ride lists. A service turned off in Admin > Cities has no tab.
 class MyTripsScreen extends StatelessWidget {
   const MyTripsScreen({super.key});
   @override
   Widget build(BuildContext context) {
+    final sv = context.watch<AppState>().services;
+    final tabs = <(Tab, Widget)>[
+      (Tab(icon: const Icon(Icons.directions_bus_outlined, size: 20), text: context.tr('tab_bus')), const MyBookingsList()),
+      if (sv.friendlyRide)
+        (const Tab(icon: Icon(Icons.groups_2_outlined, size: 20), text: 'FriendlyRide'), const MyFriendlyRequests()),
+      if (sv.localRide) (const Tab(icon: Icon(Icons.two_wheeler_outlined, size: 20), text: 'LocalRide'), const MyLocalRides()),
+    ];
     return DefaultTabController(
-      length: 3,
+      key: ValueKey(tabs.length),
+      length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
           title: Text(context.tr('nav_trips')),
-          bottom: TabBar(tabs: [
-            Tab(icon: const Icon(Icons.directions_bus_outlined, size: 20), text: context.tr('tab_bus')),
-            const Tab(icon: Icon(Icons.groups_2_outlined, size: 20), text: 'FriendlyRide'),
-            const Tab(icon: Icon(Icons.two_wheeler_outlined, size: 20), text: 'LocalRide'),
-          ]),
+          bottom: tabs.length < 2 ? null : TabBar(tabs: [for (final t in tabs) t.$1]),
         ),
-        body: const TabBarView(children: [
-          MyBookingsList(),
-          MyFriendlyRequests(),
-          MyLocalRides(),
-        ]),
+        body: tabs.length < 2 ? tabs.first.$2 : TabBarView(children: [for (final t in tabs) t.$2]),
       ),
     );
   }

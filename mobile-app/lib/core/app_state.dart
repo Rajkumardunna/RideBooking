@@ -10,6 +10,7 @@ import 'l10n.dart';
 import 'models.dart';
 import 'prefs.dart';
 import 'push.dart';
+import 'services_availability.dart';
 import 'token_store.dart';
 
 /// Everything the whole app needs: server, login, user, theme, language, driver mode.
@@ -27,6 +28,11 @@ class AppState extends ChangeNotifier {
   UserView? user;
   AppConfig config = AppConfig.fallback();
   bool ready = false;
+
+  /// Services shown in the customer app, from the Admin > Cities switches (see [ServiceAvailability]).
+  ServiceAvailability services = ServiceAvailability.all;
+  List<City>? _serviceCities;
+  double? _lat, _lng;
   bool sessionExpired = false;
 
   // ---------- startup ----------
@@ -47,7 +53,7 @@ class AppState extends ChangeNotifier {
     if (cached != null) config = AppConfig.fromJson(cached);
     // A sleeping hosted server starts waking now, while the splash is on screen.
     unawaited(api.ping());
-    final optional = Future.wait([loadConfig(), loadServerTranslations()]);
+    final optional = Future.wait([loadConfig(), loadServerTranslations(), loadServiceCities()]);
     await optional.timeout(optionalStartupWait, onTimeout: () => const []);
     await _restoreSession();
     ready = true;
@@ -59,6 +65,7 @@ class AppState extends ChangeNotifier {
     sessionCheckFailed = false;
     notifyListeners();
     unawaited(loadConfig());
+    unawaited(loadServiceCities());
     await _restoreSession();
     notifyListeners();
   }
@@ -91,6 +98,36 @@ class AppState extends ChangeNotifier {
       }
     } catch (_) {
       // Offline or endpoint not deployed yet: keep safe defaults.
+    }
+  }
+
+  /// Active cities with their service switches. On failure the last known list (or "show everything") stays.
+  Future<void> loadServiceCities() async {
+    try {
+      final j = await api.get('/api/public/cities', auth: false);
+      if (j is List) {
+        _serviceCities = j.whereType<Map<String, dynamic>>().map(City.fromJson).toList();
+        _updateServices();
+      }
+    } catch (_) {
+      // Offline: keep what we have; the backend still refuses bookings for services that are off.
+    }
+  }
+
+  /// The phone's position (home screen map). LocalRide and FriendlyRide then follow the nearby city's switches.
+  void setServiceLocation(double? lat, double? lng) {
+    _lat = lat;
+    _lng = lng;
+    _updateServices();
+  }
+
+  void _updateServices() {
+    final list = _serviceCities;
+    if (list == null) return;
+    final next = ServiceAvailability.from(list, lat: _lat, lng: _lng);
+    if (next != services) {
+      services = next;
+      if (ready) notifyListeners();
     }
   }
 
@@ -219,6 +256,7 @@ class AppState extends ChangeNotifier {
   Future<void> setServer(String url) async {
     await prefs.setServerUrl(url);
     await loadConfig();
+    await loadServiceCities();
     notifyListeners();
   }
 

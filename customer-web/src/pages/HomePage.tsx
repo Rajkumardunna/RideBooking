@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, staffPortal } from '../lib/auth';
-import { recentSearches } from '../lib/data';
+import { recentSearches, useServices } from '../lib/data';
 import { date as fmtDate, money, today } from '../lib/format';
 import { useAsync } from '../ui/components';
 import { Icon } from '../ui/Icon';
@@ -15,7 +15,12 @@ type Tab = 'bus' | 'carpool' | 'local';
 export function HomePage() {
   const { api, user } = useAuth();
   const nav = useNavigate();
-  const [tab, setTab] = useState<Tab>('bus');
+  const [picked, setTab] = useState<Tab>('bus');
+  const services = useServices(api);
+  const tabs = ([['bus', 'BookTheBus', 'bus'], ['carpool', 'FriendlyRide', 'car'], ['local', 'LocalRide', 'bike']] as const)
+    .filter(([k]) => services[k]);
+  // A service turned off in Admin > Cities has no tab; fall back to the first one shown.
+  const tab: Tab | undefined = tabs.some(([k]) => k === picked) ? picked : tabs[0]?.[0];
   const routes = useAsync(() => api.pub<RouteOption[]>('GET', '/api/public/bus/popular-routes'), [api]);
   const offers = useAsync(() => api.pub<Offer[]>('GET', '/api/public/bus/offers'), [api]);
   const recent = recentSearches();
@@ -28,14 +33,15 @@ export function HomePage() {
       <section className="hero">
         <div className="container">
           <div className="hero-copy">
-            <p className="eyebrow">{user ? `${greet}, ${user.fullName.split(' ')[0]}` : 'Bus · Carpool · Local rides'}</p>
+            <p className="eyebrow">{user ? `${greet}, ${user.fullName.split(' ')[0]}` : tabs.map(([k]) => ({ bus: 'Bus', carpool: 'Carpool', local: 'Local rides' })[k]).join(' · ')}</p>
             <h1>Where are you going today?</h1>
-            <p className="lead">Book intercity buses, share a car ride between cities, or get a Bike, Auto or Cab across town.
+            <p className="lead">{[services.bus && 'Book intercity buses', services.carpool && 'share a car ride between cities', services.local && 'get a Bike, Auto or Cab across town']
+              .filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}.
               {!user && ' Look around freely — sign in only when you book.'}</p>
           </div>
           <div className="search-card">
             <div className="seg" role="tablist" aria-label="Choose a service">
-              {([['bus', 'BookTheBus', 'bus'], ['carpool', 'FriendlyRide', 'car'], ['local', 'LocalRide', 'bike']] as const).map(([k, l, i]) => (
+              {tabs.map(([k, l, i]) => (
                 <button key={k} role="tab" aria-selected={tab === k} className={'seg-btn' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
                   <Icon name={i} size={18} /><span>{l}</span>
                 </button>
@@ -67,9 +73,9 @@ export function HomePage() {
         )}
 
         <section className="services" aria-label="Services">
-          <ServiceCard to="/bus/search" icon="bus" tone="bus" title="BookTheBus" text="Compare operators, pick seats, choose boarding points and get an e-ticket." />
-          <ServiceCard to="/carpool" icon="car" tone="carpool" title="FriendlyRide" text="Share a car between cities with verified drivers. Offer your price per seat." />
-          <ServiceCard to="/ride" icon="bike" tone="local" title="LocalRide" text="Bike, Auto or Cab inside the city. See the fare before you book." />
+          {services.bus && <ServiceCard to="/bus/search" icon="bus" tone="bus" title="BookTheBus" text="Compare operators, pick seats, choose boarding points and get an e-ticket." />}
+          {services.carpool && <ServiceCard to="/carpool" icon="car" tone="carpool" title="FriendlyRide" text="Share a car between cities with verified drivers. Offer your price per seat." />}
+          {services.local && <ServiceCard to="/ride" icon="bike" tone="local" title="LocalRide" text="Bike, Auto or Cab inside the city. See the fare before you book." />}
         </section>
 
         {recent.length > 0 && (

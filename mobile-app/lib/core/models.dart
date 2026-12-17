@@ -212,7 +212,8 @@ class AppNotification {
 }
 
 class City {
-  City(this.id, this.name, this.state, this.code, this.lat, this.lng);
+  City(this.id, this.name, this.state, this.code, this.lat, this.lng,
+      {this.busEnabled = true, this.friendlyRideEnabled = true, this.localRideEnabled = true});
   final int id;
   final String name;
   final String state;
@@ -220,6 +221,14 @@ class City {
   final double lat;
   final double lng;
 
+  /// Admin > Cities switches ("BookTheBus on", "FriendlyRide on", "LocalRide on"). Missing in the answer = on.
+  final bool busEnabled;
+  final bool friendlyRideEnabled;
+  final bool localRideEnabled;
+
   factory City.fromJson(Map<String, dynamic> j) =>
-      City(toInt(j['id']), '${j['name']}', '${j['state'] ?? ''}', '${j['code'] ?? ''}', toDouble(j['latitude']), toDouble(j['longitude']));
+      City(toInt(j['id']), '${j['name']}', '${j['state'] ?? ''}', '${j['code'] ?? ''}', toDouble(j['latitude']), toDouble(j['longitude']),
+          busEnabled: j['busEnabled'] != false,
+          friendlyRideEnabled: j['friendlyRideEnabled'] != false,
+          localRideEnabled: j['localRideEnabled'] != false);
 }

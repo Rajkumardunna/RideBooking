@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { API_BASE, newIdempotencyKey } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useServices } from '../lib/data';
 import { bookingTicketLink, date, dateTime, label, money, ticketLink, time, whatsappBookingUrl, whatsappTicketUrl } from '../lib/format';
 import { Async, Empty, errorText, Modal, PaymentDialog, PaymentView, StatusBadge, toast, useAsync } from '../ui/components';
 import { Icon } from '../ui/Icon';
@@ -22,12 +23,17 @@ const TABS = [['bus', 'Bus tickets', 'bus'], ['local', 'Local rides', 'bike'], [
 
 export function TripsPage() {
   const [sp, setSp] = useSearchParams();
-  const tab = (sp.get('tab') ?? 'bus') as (typeof TABS)[number][0];
+  const { api } = useAuth();
+  const services = useServices(api);
+  // Bus tickets always show; Local rides and FriendlyRide only while turned on in Admin > Cities.
+  const tabs = TABS.filter(([k]) => k === 'bus' || services[k]);
+  const asked = (sp.get('tab') ?? 'bus') as (typeof TABS)[number][0];
+  const tab = tabs.some(([k]) => k === asked) ? asked : 'bus';
   return (
     <div className="container page">
       <div className="page-head"><div><h1>My trips</h1><p className="muted">Bookings from the website and the mobile app appear here.</p></div></div>
       <div className="tabs" role="tablist">
-        {TABS.map(([k, l, i]) => (
+        {tabs.length > 1 && tabs.map(([k, l, i]) => (
           <button key={k} role="tab" aria-selected={tab === k} className="tab" onClick={() => setSp({ tab: k })}><Icon name={i} size={16} /> {l}</button>
         ))}
       </div>

@@ -2,14 +2,15 @@ import { EnvBadge } from './ui/EnvBadge';
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth, useTheme } from './lib/auth';
+import { useServices } from './lib/data';
 import { Toaster } from './ui/components';
 import { BrandMark, Icon } from './ui/Icon';
 
 const MAIN = [
-  { to: '/bus/search', match: '/bus', label: 'BookTheBus', icon: 'bus' },
-  { to: '/carpool', match: '/carpool', label: 'FriendlyRide', icon: 'car' },
-  { to: '/ride', match: '/ride', label: 'LocalRide', icon: 'bike' },
-];
+  { key: 'bus', to: '/bus/search', match: '/bus', label: 'BookTheBus', icon: 'bus' },
+  { key: 'carpool', to: '/carpool', match: '/carpool', label: 'FriendlyRide', icon: 'car' },
+  { key: 'local', to: '/ride', match: '/ride', label: 'LocalRide', icon: 'bike' },
+] as const;
 
 export function Layout() {
   const { api, user, config } = useAuth();
@@ -19,6 +20,8 @@ export function Layout() {
   useEffect(() => { setMenu(false); window.scrollTo?.(0, 0); }, [loc.pathname]);
   const dark = mode === 'DARK' || (mode === 'SYSTEM' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   const first = user?.fullName?.split(' ')[0];
+  const services = useServices(api);
+  const main = MAIN.filter((m) => services[m.key]);
 
   return (
     <div className="site">
@@ -27,7 +30,7 @@ export function Layout() {
         <div className="container head-row">
           <Link to="/" className="logo" aria-label="RideBooking home"><BrandMark size={34} /><span>RideBooking</span></Link>
           <nav className="main-nav" aria-label="Services">
-            {MAIN.map((m) => (
+            {main.map((m) => (
               <NavLink key={m.to} to={m.to} className={() => 'nav-pill' + (loc.pathname.startsWith(m.match) ? ' active' : '')}>
                 <Icon name={m.icon} size={17} />{m.label}
               </NavLink>
@@ -58,7 +61,7 @@ export function Layout() {
         </div>
         {menu && (
           <nav className="mobile-menu container" aria-label="Menu">
-            {MAIN.map((m) => <Link key={m.to} to={m.to}><Icon name={m.icon} />{m.label}</Link>)}
+            {main.map((m) => <Link key={m.to} to={m.to}><Icon name={m.icon} />{m.label}</Link>)}
             {user ? <><Link to="/trips"><Icon name="ticket" />My trips</Link><Link to="/support"><Icon name="chat" />Help & support</Link><Link to="/safety"><Icon name="shield" />Safety & SOS</Link></>
               : <Link to="/register"><Icon name="user" />Create account</Link>}
           </nav>
@@ -74,7 +77,7 @@ export function Layout() {
             <p className="muted small">Bus tickets, shared car rides and local Bike · Auto · Cab rides — one account on web and mobile.</p>
           </div>
           <div className="foot-links">
-            <Link to="/bus/search">BookTheBus</Link><Link to="/carpool">FriendlyRide</Link><Link to="/ride">LocalRide</Link>
+            {main.map((m) => <Link key={m.to} to={m.to}>{m.label}</Link>)}
             {user && <><Link to="/support">Help & support</Link><Link to="/safety">Safety & SOS</Link></>}
           </div>
           <div className="muted small">

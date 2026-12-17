@@ -35,6 +35,7 @@
   "bus": "Bus",
   "bus_location": "Bus at {lat}, {lng} (updated {time})",
   "bus_short": "Intercity buses",
+  "no_services_here": "No services are available in your area yet.",
   "bus_tagline": "Bus tickets with seat selection",
   "camera": "Camera",
   "cancel": "Cancel",
