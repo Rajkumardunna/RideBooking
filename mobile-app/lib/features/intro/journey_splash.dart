@@ -21,8 +21,9 @@ import 'package:provider/provider.dart';
 import '../../app.dart';
 import '../../core/app_state.dart';
 import '../../core/branding.dart';
-import '../../core/l10n.dart';
+import '../../core/splash_messages.dart';
 import '../../ui/theme.dart';
+import 'route_stars_scene.dart';
 
 const _gold = Color(0xFFE7B75F);
 const _mist = Color(0xFFB9C6D8);
@@ -46,7 +47,7 @@ class SplashTimeline {
   /// Traffic fades in while the logo glows.
   static double traffic(double t) => Curves.easeOut.transform((t / 0.3).clamp(0.0, 1.0));
 
-  /// Text fade-in for line [line] (0 = name, 1 = services, 2 = tagline, 3 = devotional, 4 = closing line).
+  /// Text fade-in for line [line] (0 = name, 1 = services, 2 = greeting, 3 = tagline, 4 = blessing, 5 = closing line).
   static double text(int line, double t) => ((t - (0.32 + line * 0.08)) / 0.2).clamp(0.0, 1.0);
 }
 
@@ -98,11 +99,21 @@ class SplashTraffic {
 }
 
 class JourneySplash extends StatefulWidget {
-  const JourneySplash({super.key, this.footer, this.onAnimationDone});
+  const JourneySplash({super.key, this.footer, this.onAnimationDone, this.countLaunch = false, this.tallFooter = false, this.clock});
 
   /// Shown under the closing line (a progress ring, or the welcome screen's quote and Continue button).
   final Widget? footer;
   final VoidCallback? onAnimationDone;
+
+  /// True for the start-up splash: this showing counts as one app open, so the next open gets the next blessing.
+  /// The daily welcome passes false and repeats the blessing the start-up splash just showed.
+  final bool countLaunch;
+
+  /// The footer is tall (welcome screen quote and button): the route map is drawn smaller to leave it room.
+  final bool tallFooter;
+
+  /// Clock for the time-of-day words (tests); the phone's clock when null.
+  final DateTime Function()? clock;
 
   @override
   State<JourneySplash> createState() => _JourneySplashState();
@@ -116,6 +127,10 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
   bool _lowEnd = false;
   bool _timing = false;
   bool _started = false;
+  int _launch = 0;
+
+  /// Seconds the scene keeps moving: the road eases to a stop; the route keeps travelling a little longer.
+  double _driveLimit = SplashTraffic.driveSeconds;
 
   @override
   void initState() {
@@ -127,7 +142,7 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
     _drive = createTicker((elapsed) {
       final s = elapsed.inMicroseconds / 1e6;
       _driveSeconds.value = s;
-      if (s >= SplashTraffic.driveSeconds) _drive.stop();
+      if (s >= _driveLimit) _drive.stop();
     });
   }
 
@@ -136,7 +151,12 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    final cfg = context.read<AppState>().config.splash;
+    final app = context.read<AppState>();
+    final cfg = app.config.splash;
+    final shown = app.prefs.splashLaunches;
+    _launch = widget.countLaunch ? shown : math.max(0, shown - 1);
+    if (widget.countLaunch) app.prefs.setSplashLaunches(shown + 1);
+    if (cfg.scene == SplashSceneStyle.routeStars) _driveLimit = 30;
     final mode = _mode(cfg);
     _c.duration = mode == SplashMode.fade ? const Duration(milliseconds: 450) : cfg.duration;
     if (mode == SplashMode.staticLayout) {
@@ -200,14 +220,19 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
     final lang = s.locale.languageCode;
     final mode = _mode(cfg);
     final accent = s.accent.color;
-    String line(String field) => brand.text(field, lang, (k) => context.tr(k));
-    final showDevotional = brand.showDevotional && s.prefs.faithQuotes;
-    final tagline = line('tagline');
-    final devotional = line('devotional');
-    final closing = line('journeyTagline');
+    // English words (owner's choice): time-of-day greeting, then a blessing that changes on every app open.
+    // Super Admin text from the BRANDING settings still replaces a line.
+    final now = (widget.clock ?? DateTime.now)();
+    final part = dayPartOf(now);
+    final (greeting, dayLine) = splashGreetingFor(now);
+    final tagline = brand.override('tagline', lang) ?? dayLine;
+    final showDevotional = brand.showDevotional;
+    final devotional = brand.override('devotional', lang) ?? splashBlessingFor(_launch, includeFaith: s.prefs.faithQuotes);
+    final closing = brand.override('journeyTagline', lang) ?? 'YOUR JOURNEY. YOUR DESTINATION.';
+    final route = cfg.scene == SplashSceneStyle.routeStars;
 
     return Semantics(
-      label: [brand.appName, brand.servicesLine, tagline, if (showDevotional) devotional, closing].join('. '),
+      label: [brand.appName, brand.servicesLine, greeting, tagline, if (showDevotional) devotional, closing].join('. '),
       child: ExcludeSemantics(
         child: Container(
           key: const Key('journey_splash'),
@@ -215,8 +240,13 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
           child: LayoutBuilder(builder: (context, box) {
             final size = Size(box.maxWidth, box.maxHeight);
             final scene = SplashScene.of(size);
-            final logo = (size.shortestSide * 0.22).clamp(72.0, 112.0);
-            final centre = Offset(size.width / 2, size.height * 0.2 + logo * 0.25);
+            final logo = route ? (size.shortestSide * 0.2).clamp(64.0, 96.0) : (size.shortestSide * 0.22).clamp(72.0, 112.0);
+            final centre = route
+                ? Offset(size.width / 2, size.height * 0.1 + logo * 0.5)
+                : Offset(size.width / 2, size.height * 0.2 + logo * 0.25);
+            final mapTop = widget.tallFooter ? 0.54 : 0.56;
+            final mapBottom = widget.tallFooter ? 0.68 : 0.83;
+            final textBottom = route ? size.height * (mapTop - 0.05) : scene.textBottom;
             return AnimatedBuilder(
               animation: _c,
               builder: (context, _) {
@@ -237,6 +267,15 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
                   SplashMode.fade => t,
                   SplashMode.staticLayout => 1.0,
                 };
+                final closingColor = route ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF8FA0B8);
+                Widget closingLine(String text) => Column(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 36, height: 2, color: _gold),
+                      const SizedBox(height: 10),
+                      Text(text,
+                          key: const Key('splash_journey_tagline'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: closingColor, fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700)),
+                    ]);
                 Widget fade(int i, Widget child) {
                   final v = textIn(i);
                   return Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 10 * (1 - v)), child: child));
@@ -247,7 +286,19 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
                     child: RepaintBoundary(
                       child: CustomPaint(
                         key: const Key('splash_scene'),
-                        painter: JourneyPainter(
+                        painter: route
+                            ? RouteStarsPainter(
+                                seconds: _driveSeconds,
+                                part: part,
+                                mapTop: mapTop,
+                                mapBottom: mapBottom,
+                                centre: centre,
+                                logo: logo,
+                                glow: glow,
+                                reveal: traffic,
+                                rich: mode == SplashMode.full,
+                              )
+                            : JourneyPainter(
                           seconds: _driveSeconds,
                           vehicles: cfg.vehicles,
                           style: cfg.routeStyle,
@@ -270,6 +321,7 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(logo * 0.28),
                           boxShadow: [
+                            if (route) BoxShadow(color: routeGlow.withValues(alpha: 0.35 * glow), blurRadius: logo * 0.5 * glow),
                             BoxShadow(color: accent.withValues(alpha: 0.45 * glow), blurRadius: logo * 0.45 * glow, spreadRadius: logo * 0.04 * glow),
                             BoxShadow(color: _gold.withValues(alpha: 0.18 * glow), blurRadius: logo * 0.8 * glow),
                           ],
@@ -282,7 +334,7 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
                     left: 24,
                     right: 24,
                     top: centre.dy + logo / 2 + 18,
-                    bottom: size.height - scene.textBottom,
+                    bottom: size.height - textBottom,
                     child: SingleChildScrollView(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         fade(0, Text(brand.appName,
@@ -294,32 +346,42 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
                             key: const Key('splash_services'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: _mist, fontSize: 13.5, letterSpacing: 0.2))),
-                        const SizedBox(height: 18),
-                        fade(2, Text(tagline,
+                        const SizedBox(height: 22),
+                        fade(2, Text(greeting,
+                            key: const Key('splash_greeting'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Color(0xFFFFD36B), fontSize: 26, height: 1.25, fontWeight: FontWeight.w800))),
+                        const SizedBox(height: 6),
+                        fade(3, Text(tagline,
                             key: const Key('splash_tagline'),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFFF1E9DA), fontSize: 18, height: 1.35, fontWeight: FontWeight.w600))),
+                            style: const TextStyle(color: Color(0xFFF1E9DA), fontSize: 17, height: 1.35, fontWeight: FontWeight.w600))),
                         if (showDevotional) ...[
-                          const SizedBox(height: 8),
-                          fade(3, Text(devotional,
+                          const SizedBox(height: 10),
+                          fade(4, Text(devotional,
                               key: const Key('splash_devotional'),
                               textAlign: TextAlign.center,
                               style: const TextStyle(color: _gold, fontSize: 15, height: 1.4, fontStyle: FontStyle.italic))),
                         ],
-                        const SizedBox(height: 16),
-                        fade(4, Column(children: [
-                          Container(width: 36, height: 2, color: _gold),
-                          const SizedBox(height: 10),
-                          Text(closing,
-                              key: const Key('splash_journey_tagline'),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Color(0xFF8FA0B8), fontSize: 12, letterSpacing: 2, fontWeight: FontWeight.w700)),
-                        ])),
-                        if (widget.footer != null) ...[const SizedBox(height: 22), widget.footer!],
+                        if (!route) ...[
+                          const SizedBox(height: 16),
+                          fade(5, closingLine(closing)),
+                          if (widget.footer != null) ...[const SizedBox(height: 22), widget.footer!],
+                        ],
                         const SizedBox(height: 12),
                       ]),
                     ),
                   ),
+                  if (route)
+                    Positioned(
+                      left: 24,
+                      right: 24,
+                      bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        fade(5, closingLine(closing)),
+                        if (widget.footer != null) ...[const SizedBox(height: 18), widget.footer!],
+                      ]),
+                    ),
                 ]);
               },
             );

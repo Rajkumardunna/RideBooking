@@ -67,6 +67,7 @@ class SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: RbColors.ink,
         body: JourneySplash(
+          countLaunch: true,
           footer: Semantics(
             label: context.tr('splash_loading'),
             child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF8FA0B8))),

@@ -4,12 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:ridebokking/core/branding.dart';
+import 'package:ridebokking/core/journey_quotes.dart';
 import 'package:ridebokking/core/models.dart';
+import 'package:ridebokking/core/splash_messages.dart';
 import 'package:ridebokking/features/intro/journey_splash.dart';
+import 'package:ridebokking/features/intro/route_stars_scene.dart';
 
 import 'helpers.dart';
 
-Widget _splash() => const Scaffold(body: JourneySplash());
+final _morning = DateTime(2026, 12, 17, 7, 30);
+Widget _splash({bool countLaunch = false}) =>
+    Scaffold(body: JourneySplash(clock: () => _morning, countLaunch: countLaunch));
 
 String _text(WidgetTester t, String key) => t.widget<Text>(find.byKey(Key(key))).data!;
 
@@ -102,7 +107,77 @@ void main() {
       expect(SplashTimeline.text(0, 0.3), 0);
       expect(SplashTimeline.text(0, 0.6), 1);
       expect(SplashTimeline.text(1, 0.45), lessThan(SplashTimeline.text(0, 0.45)));
-      expect(SplashTimeline.text(4, 1.0), 1);
+      expect(SplashTimeline.text(5, 1.0), 1);
+    });
+
+    test('scene: Route of stars by default, the earlier road on request', () {
+      expect(const SplashConfig().scene, SplashSceneStyle.routeStars);
+      expect(SplashConfig.fromJson({'scene': 'ROAD'}).scene, SplashSceneStyle.road);
+      expect(SplashConfig.fromJson({'scene': 'ROUTE_STARS'}).scene, SplashSceneStyle.routeStars);
+      expect(SplashConfig.fromJson({'scene': 'PLANE'}).scene, SplashSceneStyle.routeStars);
+    });
+
+    test('route of stars: cities inside the map box, route head loops with a pause', () {
+      final p = RouteStarsPainter(
+          seconds: ValueNotifier(0), part: DayPart.night, mapTop: 0.56, mapBottom: 0.83,
+          centre: const Offset(200, 120), logo: 80, glow: 1, reveal: 1);
+      const size = Size(400, 800);
+      for (var i = 0; i < routeCities.length; i++) {
+        final c = p.city(i, size);
+        expect(c.dx, inInclusiveRange(20, 380));
+        expect(c.dy, inInclusiveRange(800 * 0.56, 800 * 0.83));
+      }
+      expect(p.pointAt(0, size), p.city(routeOrder.first, size));
+      expect((p.pointAt(1, size) - p.city(routeOrder.last, size)).distance, lessThan(0.001));
+      expect(routeProgress(0), 0);
+      expect(routeProgress(5), closeTo(0.6, 1e-9));
+      expect(routeProgress(1.15 / 0.12), closeTo(0, 1e-9)); // starts again
+      expect(routeSky.keys, unorderedEquals(DayPart.values));
+    });
+  });
+
+  group('splash words', () {
+    test('time of day: morning 5-11, afternoon 11-16, evening 16-20, night 20-5', () {
+      DayPart at(int h) => dayPartOf(DateTime(2026, 12, 17, h, 10));
+      expect(at(4), DayPart.night);
+      expect(at(5), DayPart.morning);
+      expect(at(10), DayPart.morning);
+      expect(at(11), DayPart.afternoon);
+      expect(at(15), DayPart.afternoon);
+      expect(at(16), DayPart.evening);
+      expect(at(19), DayPart.evening);
+      expect(at(20), DayPart.night);
+      expect(at(23), DayPart.night);
+      expect(splashGreetingFor(DateTime(2026, 1, 1, 7)).$1, 'Good morning!');
+      expect(splashGreetingFor(DateTime(2026, 1, 1, 21)).$1, 'Travelling tonight?');
+    });
+
+    test('blessing changes on every open; none repeats until all are shown; never twice in a row', () {
+      final all = journeyQuotes['en']!;
+      final firstRound = [for (var i = 0; i < all.length; i++) splashBlessingFor(i)];
+      expect(firstRound.toSet(), hasLength(all.length));
+      String? last;
+      for (var i = 0; i < all.length * 4; i++) {
+        final b = splashBlessingFor(i);
+        expect(b, isNot(last), reason: 'open $i');
+        last = b;
+      }
+      final faithFree = [for (var i = 0; i < 200; i++) splashBlessingFor(i, includeFaith: false)];
+      for (final f in faithQuoteIndexes) {
+        expect(faithFree, isNot(contains(all[f])));
+      }
+    });
+
+    test('words are English only and never name the server environment', () {
+      final words = [
+        for (final g in splashGreetings.values) ...[g.$1, g.$2],
+        ...journeyQuotes['en']!,
+        ...routeCities.map((c) => c.$1),
+      ];
+      for (final w in words) {
+        expect(RegExp(r'^[\x20-\x7E]+$').hasMatch(w), isTrue, reason: w);
+        expect(RegExp(r'\b(DEV|TEST|TESTING|Testing|Test|Sandbox)\b').hasMatch(w), isFalse, reason: w);
+      }
     });
   });
 
@@ -138,10 +213,13 @@ void main() {
       final s = await makeState(prefs: {'language': 'en'});
       await tester.pumpWidget(wrap(s, _splash()));
       await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('splash_scene')), findsOneWidget);
+      expect(tester.widget<CustomPaint>(find.byKey(const Key('splash_scene'))).painter, isA<RouteStarsPainter>());
       expect(_text(tester, 'splash_brand_name'), 'RideBooking');
       expect(_text(tester, 'splash_services'), 'BookTheBus · FriendlyRide · LocalRide');
-      expect(_text(tester, 'splash_tagline'), 'Every journey has a purpose.');
-      expect(_text(tester, 'splash_devotional'), "May God's blessings travel with you.");
+      expect(_text(tester, 'splash_greeting'), 'Good morning!');
+      expect(_text(tester, 'splash_tagline'), 'A fresh road, a fresh start.');
+      expect(_text(tester, 'splash_devotional'), splashBlessingFor(0));
       expect(_text(tester, 'splash_journey_tagline'), 'YOUR JOURNEY. YOUR DESTINATION.');
       expect(_opacityOf(tester, 'splash_tagline'), lessThan(0.01)); // text comes after the logo glow
       await tester.pump(const Duration(milliseconds: 2600));
@@ -168,12 +246,49 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
     });
 
-    testWidgets('Telugu built-in text; devotional line follows the faith-quotes setting', (tester) async {
+    testWidgets('English words in every app language; blessing follows the faith-quotes setting', (tester) async {
       final s = await makeState(prefs: {'language': 'te', 'faithQuotes': false});
       await tester.pumpWidget(wrap(s, _splash()));
       await tester.pump(const Duration(milliseconds: 3000));
-      expect(_text(tester, 'splash_tagline'), 'ప్రతి ప్రయాణానికి ఒక ఉద్దేశం ఉంది.');
-      expect(find.byKey(const Key('splash_devotional')), findsNothing);
+      expect(_text(tester, 'splash_greeting'), 'Good morning!');
+      expect(_text(tester, 'splash_tagline'), 'A fresh road, a fresh start.');
+      expect(_text(tester, 'splash_devotional'), splashBlessingFor(0, includeFaith: false));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('each start-up splash counts as one app open, so the next open shows the next blessing', (tester) async {
+      final s = await makeState(prefs: {'language': 'en'});
+      await tester.pumpWidget(wrap(s, _splash(countLaunch: true)));
+      await tester.pump();
+      expect(_text(tester, 'splash_devotional'), splashBlessingFor(0));
+      expect(s.prefs.splashLaunches, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(wrap(s, _splash(countLaunch: true)));
+      await tester.pump();
+      expect(_text(tester, 'splash_devotional'), splashBlessingFor(1));
+      expect(s.prefs.splashLaunches, 2);
+      // The daily welcome repeats the line the start-up splash just showed and does not count.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(wrap(s, _splash()));
+      await tester.pump();
+      expect(_text(tester, 'splash_devotional'), splashBlessingFor(1));
+      expect(s.prefs.splashLaunches, 2);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('the earlier road scene is still there when the server asks for it', (tester) async {
+      final s = await makeState(prefs: {'language': 'en'}, client: fakeServer((r) async {
+        if (r.url.path == '/api/public/app-config') {
+          return http.Response(jsonEncode({'splash': {'scene': 'ROAD', 'enabled': false}}), 200,
+              headers: {'content-type': 'application/json; charset=utf-8'});
+        }
+        return null;
+      }));
+      await s.loadConfig();
+      await tester.pumpWidget(wrap(s, _splash()));
+      await tester.pump();
+      expect(tester.widget<CustomPaint>(find.byKey(const Key('splash_scene'))).painter, isA<JourneyPainter>());
+      expect(_text(tester, 'splash_greeting'), 'Good morning!');
     });
 
     testWidgets('Super Admin text from app-config replaces the built-in text', (tester) async {

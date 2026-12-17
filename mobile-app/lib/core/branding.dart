@@ -15,6 +15,10 @@ enum SplashVehicle { car, bus, bike, auto }
 
 enum RouteStyle { dashed, solid, glow }
 
+/// The picture behind the splash text: ROUTE_STARS (glowing route between cities under a starry sky, default
+/// since 17-Dec-2026) or ROAD (the earlier evening city road with traffic).
+enum SplashSceneStyle { routeStars, road }
+
 /// What to show when the phone asks for less motion.
 enum ReducedMotion { staticLayout, fade }
 
@@ -38,6 +42,7 @@ class SplashConfig {
     this.routeStyle = RouteStyle.dashed,
     this.reducedMotion = ReducedMotion.staticLayout,
     this.lowEndFallback = LowEndFallback.simple,
+    this.scene = SplashSceneStyle.routeStars,
   });
 
   final bool enabled;
@@ -46,6 +51,7 @@ class SplashConfig {
   final RouteStyle routeStyle;
   final ReducedMotion reducedMotion;
   final LowEndFallback lowEndFallback;
+  final SplashSceneStyle scene;
 
   factory SplashConfig.fromJson(Object? j) {
     if (j is! Map) return const SplashConfig();
@@ -65,6 +71,8 @@ class SplashConfig {
           {'STATIC': ReducedMotion.staticLayout}),
       lowEndFallback: _enumFrom(LowEndFallback.values, j['lowEndFallback'], LowEndFallback.simple,
           {'STATIC': LowEndFallback.staticLayout}),
+      scene: _enumFrom(SplashSceneStyle.values, j['scene'], SplashSceneStyle.routeStars,
+          {'ROUTE_STARS': SplashSceneStyle.routeStars}),
     );
   }
 }
@@ -94,6 +102,13 @@ class BrandingConfig {
   };
 
   String get servicesLine => services.join(' · ');
+
+  /// Super Admin text for [field] in [lang] (language value first, then all languages), or null when not set.
+  String? override(String field, String lang) {
+    final o = overrides[field];
+    final v = o?[lang] ?? o?['*'];
+    return v != null && v.trim().isNotEmpty ? v.trim() : null;
+  }
 
   /// The text to show for [field] in [lang]: server override for the language, then for all languages,
   /// then the built-in translation via [translate].

@@ -57,6 +57,7 @@ class _IntroScreenState extends State<IntroScreen> {
         behavior: HitTestBehavior.opaque,
         onTap: _finish,
         child: JourneySplash(
+          tallFooter: true,
           footer: Column(children: [
             _TodaysQuote(quote: todaysQuote(context)),
             const SizedBox(height: 22),

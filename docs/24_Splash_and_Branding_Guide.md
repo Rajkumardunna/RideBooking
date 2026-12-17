@@ -1,5 +1,28 @@
 # 24 – Splash Animation and Branding Text
 
+## 0. Update 17-Dec-2026: "Route of stars" splash, English words that change
+
+Chosen by the owner from animated samples. What changed in the Android app:
+
+- **Picture:** a starry sky whose colours follow the phone's clock (morning violet-pink, afternoon teal, evening
+  plum, night deep navy). A glowing green route travels between Hyderabad, Warangal, Vizag, Vijayawada, Tirupati and
+  Kurnool; each city glows and pulses. Code: `mobile-app/lib/features/intro/route_stars_scene.dart`.
+  The earlier evening road scene is kept: the server can ask for it with `splash.scene = ROAD` (no setting row yet;
+  default is `ROUTE_STARS`).
+- **Words are English in every app language** (owner's choice). Code: `mobile-app/lib/core/splash_messages.dart`.
+  - Greeting + line by time of day: morning 5–11 "Good morning! / A fresh road, a fresh start.", afternoon 11–16
+    "Good afternoon! / Stay cool, ride easy. We will get you there.", evening 16–20 "Good evening! / Someone at home
+    is waiting for you.", night 20–5 "Travelling tonight? / Rest easy and travel safe."
+  - Blessing line: a new one on **every app open** (the 28 English journey quotes, none repeated until all are shown,
+    never the same twice in a row). Faith-inspired lines follow the user's faith-quotes setting. The open count is
+    kept on the phone (`splashLaunches`); the daily welcome repeats the line the start-up splash just showed.
+  - Why it never changed before: the splash showed two fixed texts (`brand_tagline`, `brand_devotional`); only the
+    daily welcome had changing quotes, and those changed once a day.
+- Super Admin BRANDING text (`branding.tagline`, `branding.devotional`, `branding.journey_tagline`) still replaces
+  the line, as before; `branding.devotional.enabled=false` hides the blessing line.
+- Tests: `mobile-app/test/splash_test.dart` (time of day, blessing rotation, open counter, scene choice, English only).
+
+
 Simple English. Written 14-Dec-2026 (app 0.3.0 build 6). Android app only (the web portals do not have a splash).
 
 ## 1. What the user sees ("Journey Begins", premium road scene, redesigned 14-Dec-2026)

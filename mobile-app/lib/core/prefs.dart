@@ -47,6 +47,10 @@ class Prefs {
   String? get brandingCache => _p.getString('brandingCache');
   Future<void> setBrandingCache(String v) => _p.setString('brandingCache', v);
 
+  /// How many times the start-up splash has been shown (picks the next splash blessing).
+  int get splashLaunches => _p.getInt('splashLaunches') ?? 0;
+  Future<void> setSplashLaunches(int v) => _p.setInt('splashLaunches', v);
+
   bool get faithQuotes => _p.getBool('faithQuotes') ?? true;
   Future<void> setFaithQuotes(bool v) => _p.setBool('faithQuotes', v);
 
