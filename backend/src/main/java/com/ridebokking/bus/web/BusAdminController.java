@@ -120,6 +120,15 @@ public class BusAdminController {
         return operators.setBaseCity(id, r.cityId(), r.reason(), CurrentUser.id());
     }
 
+    public record CommissionRequest(java.math.BigDecimal percent, String reason) {}
+
+    /** Super Admin: this operator's own commission % (null = system rate bus.commission.percent). */
+    @PutMapping("/operators/{id}/commission")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public BusOperator operatorCommission(@PathVariable Long id, @RequestBody CommissionRequest r) {
+        return business.setCommission(id, r.percent(), r.reason(), CurrentUser.id());
+    }
+
     private BusOperator operatorOrThrow(Long id) {
         return operatorRepo.findById(id).orElseThrow(() -> ApiException.notFound("Operator"));
     }

@@ -27,6 +27,8 @@ public class SeatQuotaService {
     private final TripSeatRepository seats;
     private final WaitlistService waitlist;
     private final AuditService audit;
+    @org.springframework.beans.factory.annotation.Autowired
+    private OutsideSeatSaleRepository outsideSales;
 
     public SeatQuotaService(BusRepository buses, LayoutSeatRepository layoutSeats, TripRepository trips, TripSeatRepository seats,
                             WaitlistService waitlist, AuditService audit) {
@@ -149,11 +151,27 @@ public class SeatQuotaService {
             if (!TripSeat.AVAILABLE.equals(s.getStatus()) && !expiredLock && !s.heldByOperator()) taken.add(s.getSeatNumber());
         }
         if (!taken.isEmpty()) throw ApiException.conflict("SEAT_NOT_FREE", "Already booked or on hold on RideBooking: " + String.join(", ", taken));
+        Set<String> alreadyOutside = new HashSet<>();
+        for (OutsideSeatSale o : outsideSales.open(tripId, rows.stream().map(TripSeat::getSeatNumber).toList())) {
+            if (reason.equals(TripSeat.BY_OUTSIDE)) { alreadyOutside.add(o.getSeatNumber()); o.setOutsideRef(ref); }
+            else o.setReleasedAt(now); // now kept, not sold outside
+            outsideSales.save(o);
+        }
         for (TripSeat s : rows) {
             s.release();
             s.setStatus(TripSeat.BLOCKED);
             s.setBlockedBy(reason);
             s.setOutsideRef(ref);
+            if (reason.equals(TripSeat.BY_OUTSIDE) && !alreadyOutside.contains(s.getSeatNumber())) {
+                OutsideSeatSale o = new OutsideSeatSale();
+                o.setOperatorId(operatorId);
+                o.setTripId(tripId);
+                o.setSeatNumber(s.getSeatNumber());
+                o.setOutsideRef(ref);
+                o.setChannel(channel.length() > 30 ? channel.substring(0, 30) : channel);
+                o.setDepartureAt(t.getDepartureAt());
+                outsideSales.save(o);
+            }
         }
         seats.saveAll(rows);
         List<String> nums = rows.stream().map(TripSeat::getSeatNumber).toList();
@@ -165,12 +183,21 @@ public class SeatQuotaService {
     @Transactional
     public HoldResult release(Long operatorId, Long tripId, SeatsRequest r, Long actorId, String channel) {
         BusTrip t = ownTrip(operatorId, tripId);
-        if (BusTrip.CANCELLED.equals(t.getStatus()) || BusTrip.ARRIVED.equals(t.getStatus())) throw ApiException.conflict("TRIP_CLOSED", "Seats of this trip can no longer be changed");
+        // Only before the bus leaves: a seat sold outside stays chargeable once the trip has departed.
+        if (!BusTrip.SCHEDULED.equals(t.getStatus()) && !BusTrip.BOARDING.equals(t.getStatus()) && !BusTrip.DELAYED.equals(t.getStatus())
+                || !t.getDepartureAt().isAfter(Instant.now())) {
+            throw ApiException.conflict("TRIP_CLOSED", "Seats of this trip can no longer be changed");
+        }
         List<TripSeat> rows = lockChosen(tripId, r.seats());
         List<String> bad = rows.stream().filter(s -> !s.heldByOperator()).map(TripSeat::getSeatNumber).toList();
         if (!bad.isEmpty()) throw ApiException.conflict("SEAT_NOT_HELD", "These seats are not kept or sold outside by you: " + String.join(", ", bad));
         rows.forEach(TripSeat::release);
         seats.saveAll(rows);
+        Instant now = Instant.now();
+        for (OutsideSeatSale o : outsideSales.open(tripId, rows.stream().map(TripSeat::getSeatNumber).toList())) {
+            o.setReleasedAt(now); // sale cancelled before the trip: no fee
+            outsideSales.save(o);
+        }
         waitlist.onSeatsReleased(tripId);
         List<String> nums = rows.stream().map(TripSeat::getSeatNumber).toList();
         audit.record(actorId, "BUS_SEATS_RELEASED", "BUS_TRIP", tripId, null, channel + " " + nums, null);

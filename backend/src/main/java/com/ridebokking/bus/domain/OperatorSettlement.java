@@ -21,6 +21,10 @@ public class OperatorSettlement {
     private BigDecimal commissionAmount;
     private BigDecimal refundAmount;
     private BigDecimal netAmount;
+    private BigDecimal commissionPercent;
+    private int outsideSeats;
+    private BigDecimal outsideSeatFee = BigDecimal.ZERO;
+    private BigDecimal apiFee = BigDecimal.ZERO;
     private String status = "PENDING";
     private String note;
     private Instant createdAt = Instant.now();

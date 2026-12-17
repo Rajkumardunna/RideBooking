@@ -28,6 +28,10 @@ public class BusBusinessService {
     private final UserRepository users;
     private final SettingsService settings;
     private final AuditService audit;
+    @org.springframework.beans.factory.annotation.Autowired
+    private OutsideSeatSaleRepository outsideSales;
+    @org.springframework.beans.factory.annotation.Autowired
+    private OperatorApiKeyRepository apiKeys;
 
     public BusBusinessService(BusStatsRepository stats, OperatorRepository operators, SettlementRepository settlements,
                               CorporateAccountRepository corpAccounts, CorporateMemberRepository corpMembers, BookingRepository bookings,
@@ -91,7 +95,7 @@ public class BusBusinessService {
     public OperatorSettlement generate(Long operatorId, LocalDate from, LocalDate to, Long actorId) {
         if (from == null || to == null || to.isBefore(from)) throw ApiException.badRequest("VALIDATION_FAILED", "Valid from/to dates are required");
         if (!to.isBefore(LocalDate.now(PricingService.IST))) throw ApiException.badRequest("PERIOD_NOT_OVER", "Settle only periods that have ended");
-        operators.findById(operatorId).orElseThrow(() -> ApiException.notFound("Operator"));
+        BusOperator op = operators.findById(operatorId).orElseThrow(() -> ApiException.notFound("Operator"));
         if (settlements.findByOperatorIdAndPeriodStartAndPeriodEnd(operatorId, from, to).isPresent()) {
             throw ApiException.conflict("SETTLEMENT_EXISTS", "This period is already settled");
         }
@@ -100,7 +104,12 @@ public class BusBusinessService {
         BigDecimal gross = stats.grossPaid(operatorId, s, e);
         BigDecimal refunds = stats.refunds(operatorId, s, e);
         BigDecimal kept = gross.subtract(refunds);
-        BigDecimal commission = kept.multiply(settings.getDecimal("bus.commission.percent", BigDecimal.TEN)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        Fees fees = fees(op);
+        BigDecimal commission = kept.multiply(fees.commissionPercent()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        long outside = outsideSales.chargeable(operatorId, s, e);
+        BigDecimal outsideFee = fees.outsideSeatFee().multiply(BigDecimal.valueOf(outside)).setScale(2, RoundingMode.HALF_UP);
+        long apiDays = apiKeyDays(operatorId, from, to);
+        BigDecimal apiFee = fees.monthlyApiFee().multiply(BigDecimal.valueOf(apiDays)).divide(BigDecimal.valueOf(30), 2, RoundingMode.HALF_UP);
         OperatorSettlement st = new OperatorSettlement();
         st.setOperatorId(operatorId);
         st.setPeriodStart(from);
@@ -108,10 +117,51 @@ public class BusBusinessService {
         st.setGrossAmount(gross);
         st.setRefundAmount(refunds);
         st.setCommissionAmount(commission);
-        st.setNetAmount(kept.subtract(commission));
+        st.setCommissionPercent(fees.commissionPercent());
+        st.setOutsideSeats((int) outside);
+        st.setOutsideSeatFee(outsideFee);
+        st.setApiFee(apiFee);
+        // Negative = the operator owes RideBooking (it sold more outside than on RideBooking).
+        st.setNetAmount(kept.subtract(commission).subtract(outsideFee).subtract(apiFee));
         settlements.save(st);
         audit.record(actorId, "OPERATOR_SETTLEMENT_CREATED", "OPERATOR_SETTLEMENT", st.getId(), null, "net=" + st.getNetAmount(), null);
         return st;
+    }
+
+    /** What an operator pays RideBooking: commission % on RideBooking sales, a fee per seat sold outside, a monthly API fee. */
+    public record Fees(BigDecimal commissionPercent, boolean ownCommission, BigDecimal outsideSeatFee, BigDecimal monthlyApiFee) {}
+
+    public Fees fees(BusOperator op) {
+        BigDecimal system = settings.getDecimal("bus.commission.percent", BigDecimal.TEN);
+        return new Fees(op.getCommissionPercent() != null ? op.getCommissionPercent() : system, op.getCommissionPercent() != null,
+                settings.getDecimal("bus.partner.outside_seat_fee", BigDecimal.ZERO), settings.getDecimal("bus.partner.monthly_fee", BigDecimal.ZERO));
+    }
+
+    /** Days of the period on which the operator had at least one active Partner API key. */
+    long apiKeyDays(Long operatorId, LocalDate from, LocalDate to) {
+        List<OperatorApiKey> keys = apiKeys.findByOperatorIdOrderByCreatedAtDesc(operatorId);
+        long days = 0;
+        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+            Instant ds = d.atStartOfDay(PricingService.IST).toInstant(), de = d.plusDays(1).atStartOfDay(PricingService.IST).toInstant();
+            if (keys.stream().anyMatch(k -> k.getCreatedAt().isBefore(de) && (k.getRevokedAt() == null || k.getRevokedAt().isAfter(ds)))) days++;
+        }
+        return days;
+    }
+
+    /** Super Admin: this operator's own commission %, or null for the system rate. Applies to settlements made from now on. */
+    @Transactional
+    public BusOperator setCommission(Long operatorId, BigDecimal percent, String reason, Long actorId) {
+        if (reason == null || reason.isBlank()) throw ApiException.badRequest("REASON_REQUIRED", "Please give a reason for this change");
+        if (percent != null && (percent.signum() < 0 || percent.compareTo(BigDecimal.valueOf(50)) > 0)) {
+            throw ApiException.badRequest("VALIDATION_FAILED", "Commission must be between 0 and 50 %");
+        }
+        BusOperator op = operators.findById(operatorId).orElseThrow(() -> ApiException.notFound("Operator"));
+        BigDecimal old = op.getCommissionPercent();
+        op.setCommissionPercent(percent == null ? null : percent.setScale(2, RoundingMode.HALF_UP));
+        operators.save(op);
+        audit.record(actorId, "OPERATOR_COMMISSION_SET", "BUS_OPERATOR", operatorId, old == null ? "system" : old.toPlainString(),
+                percent == null ? "system" : op.getCommissionPercent().toPlainString(), reason);
+        return op;
     }
 
     @Transactional

@@ -28,6 +28,8 @@ public class BusOperator {
     private Long ownerUserId;
     /** City the operator is based in. A City Admin of this city may approve or reject the operator. */
     private Long baseCityId;
+    /** Commission on RideBooking ticket sales for this operator; null = the system setting bus.commission.percent. */
+    private java.math.BigDecimal commissionPercent;
     private Instant createdAt = Instant.now();
     private Instant approvedAt;
 }

@@ -330,4 +330,12 @@ public final class BusRepositories {
             """)
         List<BookingPassenger> changedSince(Long op, Instant since, Pageable page);
     }
+
+    public interface OutsideSeatSaleRepository extends JpaRepository<OutsideSeatSale, Long> {
+        @Query("select o from OutsideSeatSale o where o.tripId = :tripId and o.seatNumber in :seats and o.releasedAt is null")
+        List<OutsideSeatSale> open(Long tripId, Collection<String> seats);
+
+        @Query("select count(o) from OutsideSeatSale o where o.operatorId = :op and o.releasedAt is null and o.departureAt >= :start and o.departureAt < :end and o.tripId in (select t.id from BusTrip t where t.status <> 'CANCELLED')")
+        long chargeable(Long op, Instant start, Instant end);
+    }
 }

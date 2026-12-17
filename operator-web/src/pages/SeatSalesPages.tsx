@@ -147,6 +147,7 @@ export function PartnerApiPage() {
     try { await api.del(`/api/operator/api-keys/${k.id}`); toast('Key revoked. It stops working now.'); reload(); } catch (e) { toast(errorText(e), true); }
   };
   const base = `${API_BASE}/api/partner/v1`;
+  const { data: fees } = useAsync(() => api.get<{ commissionPercent: number; outsideSeatFee: number; monthlyApiFee: number }>('/api/operator/fees'), []);
   return (
     <>
       <PageHeader title="Website & API" subtitle="Already sell tickets on your own website or booking software? Connect it, so a seat sold in one place is never sold again in the other." />
@@ -159,6 +160,11 @@ export function PartnerApiPage() {
           <li><b>Connect your website (API)</b> – your website marks its sales here automatically and reads RideBooking's sales. Give your developer a key
             from below and this guide.</li>
         </ol>
+        {fees && <div className="alert alert-info small" style={{ margin: 0 }}>
+          <b>RideBooking charges:</b> {Number(fees.commissionPercent)}% commission on tickets sold on RideBooking
+          {Number(fees.outsideSeatFee) > 0 && <> · ₹{Number(fees.outsideSeatFee)} for each seat you mark sold outside (no charge if you give it back before the bus leaves)</>}
+          {Number(fees.monthlyApiFee) > 0 && <> · ₹{Number(fees.monthlyApiFee)} a month while you have an active API key</>}.
+          These are taken from your settlement.</div>}
       </div>
       <div className="card card-pad stack">
         <h2>API keys</h2>

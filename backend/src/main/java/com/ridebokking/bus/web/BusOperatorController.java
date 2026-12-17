@@ -264,6 +264,10 @@ public class BusOperatorController {
         return business.analytics(ctx(OperatorAccess.MANAGE).operatorId(), from, to);
     }
 
+    /** What RideBooking charges this operator (shown in the portal, so there are no surprises). */
+    @GetMapping("/fees")
+    public BusBusinessService.Fees fees() { return business.fees(ctx(OperatorAccess.ANY).operator()); }
+
     @GetMapping("/settlements")
     public List<OperatorSettlement> settlements() { return business.settlements(ctx(OperatorAccess.MANAGE).operatorId()); }
 }

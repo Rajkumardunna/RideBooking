@@ -12,6 +12,8 @@ export interface BusOperator {
   supportsTransfer: boolean; ratingAvg: number; ratingCount: number; ownerUserId: number; createdAt: string; approvedAt?: string;
   /** City the operator is based in; a City Admin of this city may approve or reject it. */
   baseCityId?: number | null;
+  /** Own commission % on RideBooking ticket sales; null = system rate (bus.commission.percent). */
+  commissionPercent?: number | null;
 }
 interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo: string; boardedAt?: string; refundAmount?: number; listedForResale: boolean }
 export interface BookingView {
@@ -21,7 +23,8 @@ export interface BookingView {
 }
 interface RoutePerf { routeId: number; from: string; to: string; trips: number; ticketsSold: number; revenue: number }
 interface Analytics { operatorId: number; operatorName: string; bookings: number; revenue: number; cancelledTickets: number; refunds: number; netRevenue: number; ratingAvg: number; ratingCount: number; occupancyPercent: number; onTimePercent: number; departedTrips: number; routes: RoutePerf[] }
-interface OperatorSettlement { id: number; operatorId: number; periodStart: string; periodEnd: string; grossAmount: number; commissionAmount: number; refundAmount: number; netAmount: number; status: string; note?: string; processedAt?: string }
+interface OperatorSettlement { id: number; operatorId: number; periodStart: string; periodEnd: string; grossAmount: number; commissionAmount: number; refundAmount: number; netAmount: number; status: string; note?: string; processedAt?: string;
+  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number }
 
 export function useOperators() {
   const { api } = useAuth();
@@ -74,6 +77,7 @@ function OperatorList() {
           { key: 'city', header: 'Base city', render: (o) => cityName(o.baseCityId) ?? <span className="small muted">Not set</span> },
           { key: 'gst', header: 'GST', render: (o) => <span className="mono small">{o.gstNumber ?? '—'}</span> },
           { key: 'status', header: 'Status', render: (o) => <><StatusBadge value={o.status} />{o.statusReason && <div className="small muted">{o.statusReason}</div>}</> },
+          { key: 'commission', header: 'Commission', render: (o) => o.commissionPercent != null ? <b>{Number(o.commissionPercent)}% (own)</b> : <span className="small muted">System rate</span> },
           { key: 'resale', header: 'Resale', render: (o) => <BoolBadge value={o.supportsTransfer} yes="Allowed" no="No" /> },
           { key: 'rating', header: 'Rating', render: (o) => `${Number(o.ratingAvg ?? 0).toFixed(1)} (${o.ratingCount})` },
           { key: 'created', header: 'Registered', render: (o) => dateTime(o.createdAt) },
@@ -86,6 +90,10 @@ function OperatorList() {
             {isSuper && <FormButton label={o.baseCityId ? 'Change city' : 'Set city'} small title={'Base city of ' + o.name} fields={cityFields} reason
               initial={o.baseCityId ? { cityId: String(o.baseCityId) } : {}}
               onSubmit={(p, reason) => api.put(`/api/admin/bus/operators/${o.id}/city`, { cityId: Number(p.cityId), reason })} onDone={reload} />}
+            {isSuper && <FormButton label="Commission" small title={'Commission of ' + o.name} reason
+              fields={[{ name: 'percent', label: 'Commission % on RideBooking sales (empty = system rate)', type: 'number', min: 0, max: 50, step: '0.01' }]}
+              initial={o.commissionPercent != null ? { percent: String(o.commissionPercent) } : {}}
+              onSubmit={(p, reason) => api.put(`/api/admin/bus/operators/${o.id}/commission`, { percent: p.percent === '' || p.percent == null ? null : Number(p.percent), reason })} onDone={reload} />}
           </div> },
         ]} />
       {staffOf && <OperatorStaff op={staffOf} onClose={() => setStaffOf(null)} />}
@@ -430,8 +438,12 @@ export function OperatorSettlements() {
         columns={[
           { key: 'op', header: 'Operator', render: (s) => opName(s.operatorId) },
           { key: 'period', header: 'Period', render: (s) => `${dateOnly(s.periodStart)} – ${dateOnly(s.periodEnd)}` },
-          { key: 'gross', header: 'Sales', render: (s) => money(s.grossAmount) }, { key: 'comm', header: 'Commission', render: (s) => money(s.commissionAmount) },
-          { key: 'ref', header: 'Refunds', render: (s) => money(s.refundAmount) }, { key: 'net', header: 'Net', render: (s) => <b>{money(s.netAmount)}</b> },
+          { key: 'gross', header: 'Sales', render: (s) => money(s.grossAmount) },
+          { key: 'ref', header: 'Refunds', render: (s) => money(s.refundAmount) },
+          { key: 'comm', header: 'Commission', render: (s) => <>{money(s.commissionAmount)}{s.commissionPercent != null && <div className="small muted">{Number(s.commissionPercent)}%</div>}</> },
+          { key: 'fees', header: 'Outside seats + API fee', render: (s) => <>{money(Number(s.outsideSeatFee ?? 0) + Number(s.apiFee ?? 0))}<div className="small muted">{s.outsideSeats ?? 0} seats · API {money(s.apiFee ?? 0)}</div></> },
+          { key: 'earn', header: 'RideBooking earns', render: (s) => <b>{money(Number(s.commissionAmount) + Number(s.outsideSeatFee ?? 0) + Number(s.apiFee ?? 0))}</b> },
+          { key: 'net', header: 'Pay operator', render: (s) => Number(s.netAmount) < 0 ? <b style={{ color: "var(--bad)" }}>Operator owes {money(-Number(s.netAmount))}</b> : <b>{money(s.netAmount)}</b> },
           { key: 'status', header: 'Status', render: (s) => <><StatusBadge value={s.status} />{s.note && <div className="small muted">{s.note}</div>}</> },
           { key: 'act', header: '', render: (s) => isSuper && s.status !== 'COMPLETED' && <FormButton label="Update" small title="Settlement status"
             fields={[{ name: 'status', label: 'Status', type: 'select', required: true, options: ['PROCESSING', 'COMPLETED', 'FAILED'].map((x) => ({ value: x, label: x })) },
