@@ -216,10 +216,14 @@ public class BusOperatorController {
     }
 
     // ---- boarding ----
-    public record ScanRequest(Long tripId, String qr) {}
+    /**
+     * seats + preview are for a booking QR only: preview=true lists the seats without boarding anyone (staff then picks);
+     * seats = seat numbers to board now (null or empty = every valid seat, the default).
+     */
+    public record ScanRequest(Long tripId, String qr, java.util.List<String> seats, Boolean preview) {}
 
     @PostMapping("/boarding/scan")
-    public TripOpsService.ScanResult scan(@RequestBody ScanRequest r) { return tripOps.scan(ctx(OperatorAccess.BOARDING), r.tripId(), r.qr()); }
+    public TripOpsService.ScanResult scan(@RequestBody ScanRequest r) { return tripOps.scan(ctx(OperatorAccess.BOARDING), r.tripId(), r.qr(), r.seats(), Boolean.TRUE.equals(r.preview())); }
 
     // ---- bookings ----
     @GetMapping("/bookings")

@@ -696,5 +696,11 @@
   "chat_q_driver_where": "మీరు సరిగ్గా ఎక్కడ ఉన్నారు?",
   "chat_q_customer_coming": "నేను వస్తున్నాను",
   "chat_q_customer_here": "నేను పికప్ పాయింట్ దగ్గర ఉన్నాను",
-  "chat_q_customer_wait": "దయచేసి 2 నిమిషాలు ఆగండి"
+  "chat_q_customer_wait": "దయచేసి 2 నిమిషాలు ఆగండి",
+  "online_keepalive_title": "RideBooking: మీరు ఆన్‌లైన్‌లో ఉన్నారు",
+  "online_keepalive_text": "ఫోన్ లాక్‌లో ఉన్నా రైడ్ రిక్వెస్ట్‌లు రింగ్ అవుతాయి.",
+  "chat_translated": "అనువాదం",
+  "chat_show_original": "అసలు సందేశం చూపు",
+  "chat_show_translation": "అనువాదం చూపు",
+  "banner_ad": "ప్రకటన"
 }

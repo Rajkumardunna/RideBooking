@@ -33,4 +33,11 @@ void main() {
     final s = await makeState(client: fakeServer((r) async => http.Response('{}', 500)));
     expect(await registerPushToken(s.api, source: const _Fixed('tok-2')), isFalse);
   });
+
+  test('without the RB_FIREBASE_* build values push stays off and nothing starts', () async {
+    expect(firebaseConfigured, isFalse);
+    var called = false;
+    expect(await initPush(onToken: () async => called = true), isFalse);
+    expect(called, isFalse);
+  });
 }

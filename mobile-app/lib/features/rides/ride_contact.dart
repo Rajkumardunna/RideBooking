@@ -91,6 +91,11 @@ class _RideChatScreenState extends State<RideChatScreen> {
   Timer? _timer;
   bool _canSend = true;
   bool _sending = false;
+  // Messages shown as typed instead of translated (tapped "Show original").
+  final Set<Object?> _showOriginal = {};
+
+  String _shown(Map<String, dynamic> m) =>
+      '${_showOriginal.contains(m['id']) && m['original'] != null ? m['original'] : m['text']}';
   bool _loaded = false;
   Object? _error;
 
@@ -191,7 +196,23 @@ class _RideChatScreenState extends State<RideChatScreen> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                              Text('${m['text']}', style: TextStyle(color: mine ? cs.onPrimary : cs.onSurface, fontSize: 16)),
+                              Text(_shown(m), style: TextStyle(color: mine ? cs.onPrimary : cs.onSurface, fontSize: 16)),
+                              // Auto-translated into my app language: tap to see what was typed.
+                              if (m['translated'] == true && m['original'] != null)
+                                InkWell(
+                                  key: Key('chat_orig_${m['id']}'),
+                                  onTap: () => setState(() {
+                                    final id = m['id'];
+                                    if (!_showOriginal.remove(id)) _showOriginal.add(id);
+                                  }),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      '${context.tr('chat_translated')} · ${context.tr(_showOriginal.contains(m['id']) ? 'chat_show_translation' : 'chat_show_original')}',
+                                      style: TextStyle(fontSize: 11, decoration: TextDecoration.underline, color: cs.onSurface.withValues(alpha: 0.75)),
+                                    ),
+                                  ),
+                                ),
                               const SizedBox(height: 2),
                               Text(Fmt.time(toDate(m['at'])),
                                   style: TextStyle(fontSize: 11, color: (mine ? cs.onPrimary : cs.onSurface).withValues(alpha: 0.7))),

@@ -344,6 +344,12 @@ jobs:
           RB_KEY_ALIAS: ${{ secrets.RB_KEY_ALIAS }}
           RB_KEY_PASSWORD: ${{ secrets.RB_KEY_PASSWORD }}
           RB_DEV_API_URL: ${{ vars.RB_DEV_API_URL }}
+          # Push notifications (optional): the 4 values of the Firebase Android app (Firebase console > Project
+          # settings > Your apps). Empty = the APK works without push.
+          RB_FIREBASE_API_KEY: ${{ vars.RB_FIREBASE_API_KEY }}
+          RB_FIREBASE_APP_ID: ${{ vars.RB_FIREBASE_APP_ID }}
+          RB_FIREBASE_SENDER_ID: ${{ vars.RB_FIREBASE_SENDER_ID }}
+          RB_FIREBASE_PROJECT_ID: ${{ vars.RB_FIREBASE_PROJECT_ID }}
         run: |
           set -euo pipefail
 
@@ -372,7 +378,11 @@ jobs:
             --build-number="$GITHUB_RUN_NUMBER" \
             --dart-define=RB_BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
             --dart-define=RB_API_BASE="$RB_DEV_API_URL" \
-            --dart-define=RB_ENV=DEV
+            --dart-define=RB_ENV=DEV \
+            --dart-define=RB_FIREBASE_API_KEY="${RB_FIREBASE_API_KEY:-}" \
+            --dart-define=RB_FIREBASE_APP_ID="${RB_FIREBASE_APP_ID:-}" \
+            --dart-define=RB_FIREBASE_SENDER_ID="${RB_FIREBASE_SENDER_ID:-}" \
+            --dart-define=RB_FIREBASE_PROJECT_ID="${RB_FIREBASE_PROJECT_ID:-}"
 
           rm -f "$RUNNER_TEMP/rb-testing.jks"
 

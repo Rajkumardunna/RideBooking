@@ -1,5 +1,6 @@
 import React from 'react';
 import { InsurancePage, OffersPage, OperatorsPage } from './pages/BusPages';
+import { BannersPage } from './pages/BannersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { BonusesPage, DriversPage, SubscriptionsPage, VehiclesPage } from './pages/DriverPages';
 import { CitiesPage, ServiceAreasPage } from './pages/GeoPages';
@@ -35,6 +36,7 @@ export const ROUTES: Record<string, React.ComponentType> = {
   '/subscriptions': SubscriptionsPage,
   '/bonuses': BonusesPage,
   '/offers': OffersPage,
+  '/banners': BannersPage,
   '/insurance': InsurancePage,
   '/languages': LanguagesPage,
   '/notifications': NotificationsPage,

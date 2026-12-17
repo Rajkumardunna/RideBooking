@@ -144,7 +144,10 @@ public class MatchingService {
         rides.save(ride);
         notifications.notify(c.driverId(), "RIDE_UPDATE", AuthService.params("message",
                 "New " + ride.getVehicleType() + " ride request " + String.format("%.1f", c.distanceKm()) + " km away. Fare about Rs "
-                        + ride.getEstFare() + "."), "New ride request", "{message}");
+                        + ride.getEstFare() + "."), "New ride request", "{message}",
+                // Push data: the driver app rings and opens the request even when the phone is locked (Firebase set up)
+                java.util.Map.of("type", "RIDE_OFFER", "offerId", String.valueOf(o.getId()), "rideId", String.valueOf(ride.getId()),
+                        "vehicleType", String.valueOf(ride.getVehicleType()), "expiresAt", o.getExpiresAt().toString()));
         return o;
     }
 

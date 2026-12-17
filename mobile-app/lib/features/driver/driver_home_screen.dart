@@ -19,7 +19,9 @@ import '../rides/ride_common.dart';
 import '../rides/ride_contact.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
+import '../../core/push.dart' show pushMessages;
 import 'driver_friendly.dart';
+import 'driver_keep_alive.dart';
 import 'driver_money.dart';
 import 'driver_onboarding.dart';
 
@@ -103,6 +105,9 @@ class _DriverDashboardState extends State<DriverDashboard> {
   // The offer we are ringing for (null = silent). Ringing stops on accept / reject / expiry / leaving the screen.
   Object? _ringingFor;
   Map<String, dynamic>? _myPos;
+  final _keepAlive = DriverKeepAlive();
+  StreamSubscription<Map<String, dynamic>>? _pushSub;
+  DateTime _lastLocSent = DateTime.fromMillisecondsSinceEpoch(0);
 
   Map<String, dynamic> get _p => widget.view['profile'] as Map<String, dynamic>;
   bool get _online => _p['online'] == true;
@@ -110,6 +115,10 @@ class _DriverDashboardState extends State<DriverDashboard> {
   @override
   void initState() {
     super.initState();
+    // A ride request push while the app is open: check for the offer at once instead of waiting for the next poll.
+    _pushSub = pushMessages.stream.listen((d) {
+      if (d['type'] == 'RIDE_OFFER' && mounted) _pollRide();
+    });
     _startLoops();
     _checkProblems();
   }
@@ -122,6 +131,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
 
   @override
   void dispose() {
+    _pushSub?.cancel();
     _stopLoops();
     _stopRing();
     super.dispose();
@@ -149,6 +159,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
     _locTimer?.cancel();
     _tick?.cancel();
     _offerTimer = _locTimer = _tick = null;
+    _keepAlive.stop();
   }
 
   /// While online: send location every 20 s (backend treats location older than 120 s as stale),
@@ -171,6 +182,20 @@ class _DriverDashboardState extends State<DriverDashboard> {
       }
       setState(() {});
     });
+    // Locked phone / other app open: keep location and ride requests (with ring) working.
+    // (after this frame: the texts need the screen's language, not available inside initState)
+    if (DriverKeepAlive.supported && !_keepAlive.running) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_online) return;
+        _keepAlive.start(
+          title: context.tr('online_keepalive_title'),
+          text: context.tr('online_keepalive_text'),
+          onPosition: (p) {
+            if (DateTime.now().difference(_lastLocSent).inSeconds >= 15) unawaited(_postLocation(p.latitude, p.longitude));
+          },
+        );
+      });
+    }
     _sendLocation();
     _pollRide();
   }
@@ -183,11 +208,23 @@ class _DriverDashboardState extends State<DriverDashboard> {
   }
 
   Future<void> _sendLocation() async {
+    // The keep-alive stream already has a fresh position: no need to ask the GPS again.
+    final streamed = _keepAlive.last;
+    if (streamed != null && DateTime.now().difference(streamed.timestamp).inSeconds < 30) {
+      await _postLocation(streamed.latitude, streamed.longitude);
+      return;
+    }
     final pos = await currentPosition();
     if (pos == null || !mounted) return;
-    setState(() => _myPos = {'lat': pos.latitude, 'lng': pos.longitude});
+    await _postLocation(pos.latitude, pos.longitude);
+  }
+
+  Future<void> _postLocation(double lat, double lng) async {
+    if (!mounted) return;
+    _lastLocSent = DateTime.now();
+    setState(() => _myPos = {'lat': lat, 'lng': lng});
     try {
-      await context.read<AppState>().api.post('/api/driver/location', {'lat': pos.latitude, 'lng': pos.longitude});
+      await context.read<AppState>().api.post('/api/driver/location', {'lat': lat, 'lng': lng});
     } catch (_) {}
   }
 

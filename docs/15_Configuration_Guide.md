@@ -66,5 +66,7 @@ The DEV (Render) values and which are required are in `22_DEV_Runbook_and_Recove
 | Storage | `RB_STORAGE_PROVIDER` (LOCAL / S3), `RB_UPLOAD_DIR`, `RB_STORAGE_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY` |
 | Messages | `RB_SMS_PROVIDER`, `RB_EMAIL_PROVIDER`, `RB_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`, `RB_PUSH_PROVIDER`, `RB_FCM_SERVICE_ACCOUNT_JSON_BASE64` |
 | Maps | `RB_GEOCODER`, `RB_GEOCODER_URL` |
+| Chat translation | `RB_TRANSLATE_PROVIDER` (NONE / GOOGLE / AZURE), `RB_TRANSLATE_API_KEY`, `RB_TRANSLATE_AZURE_REGION` (Azure only). Off = quick replies still translated, typed text shown as typed. Admin switch: setting `chat.auto_translate`. |
+| App push (build, GitHub repository variables) | `RB_FIREBASE_API_KEY`, `RB_FIREBASE_APP_ID`, `RB_FIREBASE_SENDER_ID`, `RB_FIREBASE_PROJECT_ID` (from the Firebase Android app). Empty = APK without push. |
 
 New business settings: the **BRANDING** and **SPLASH** groups (see `10_Admin_Dashboard_Guide.md` and `24_Splash_and_Branding_Guide.md`).

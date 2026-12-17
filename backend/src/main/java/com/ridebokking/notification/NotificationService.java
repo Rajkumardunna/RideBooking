@@ -43,24 +43,42 @@ public class NotificationService {
     /** Never throws: a notification problem must not break a booking or payment. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notify(Long userId, String code, Map<String, ?> params, String fallbackTitle, String fallbackBody) {
+        notify(userId, code, params, fallbackTitle, fallbackBody, Map.of());
+    }
+
+    /**
+     * Same, with data for the app on the PUSH channel (for example type=RIDE_OFFER, rideId). When the code has no
+     * PUSH template but data is given, a push is still sent (a ride request must reach a locked phone).
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void notify(Long userId, String code, Map<String, ?> params, String fallbackTitle, String fallbackBody,
+                       Map<String, String> data) {
         try {
             User user = users.findById(userId).orElse(null);
             if (user == null || User.DELETED.equals(user.getStatus())) return;
             List<NotificationTemplate> list = templates.findByCodeAndLanguageCodeAndActiveTrue(code, user.getPreferredLanguage());
             if (list.isEmpty()) list = templates.findByCodeAndLanguageCodeAndActiveTrue(code, "en");
             if (list.isEmpty()) {
-                save(user, code, "IN_APP", render(fallbackTitle, params), render(fallbackBody, params));
+                save(user, code, "IN_APP", render(fallbackTitle, params), render(fallbackBody, params), data);
+                if (data != null && !data.isEmpty() && senders.containsKey("PUSH")) {
+                    save(user, code, "PUSH", render(fallbackTitle, params), render(fallbackBody, params), data);
+                }
                 return;
             }
+            boolean pushed = false;
             for (NotificationTemplate t : list) {
-                save(user, code, t.getChannel(), render(t.getTitle(), params), render(t.getBody(), params));
+                save(user, code, t.getChannel(), render(t.getTitle(), params), render(t.getBody(), params), data);
+                pushed |= "PUSH".equals(t.getChannel());
+            }
+            if (!pushed && data != null && !data.isEmpty() && senders.containsKey("PUSH")) {
+                save(user, code, "PUSH", render(fallbackTitle, params), render(fallbackBody, params), data);
             }
         } catch (RuntimeException e) {
             log.warn("Notification {} for user {} failed: {}", code, userId, e.getMessage());
         }
     }
 
-    private void save(User user, String code, String channel, String title, String body) {
+    private void save(User user, String code, String channel, String title, String body, Map<String, String> data) {
         Notification n = new Notification();
         n.setUserId(user.getId());
         n.setCode(code);
@@ -79,7 +97,8 @@ public class NotificationService {
             } else {
                 n.setProvider(s.providerName());
                 try {
-                    s.send(user, title, body);
+                    if (data == null || data.isEmpty()) s.send(user, title, body);
+                    else s.send(user, title, body, data);
                     // A log-only test sender delivers nothing: say so instead of claiming SENT.
                     n.setStatus(TEST_PROVIDER.equals(s.providerName()) ? "TEST_ONLY" : "SENT");
                     n.setSentAt(Instant.now());

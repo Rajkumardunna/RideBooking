@@ -696,5 +696,11 @@
   "chat_q_driver_where": "आप ठीक कहाँ हैं?",
   "chat_q_customer_coming": "मैं आ रहा हूँ",
   "chat_q_customer_here": "मैं पिकअप पॉइंट पर हूँ",
-  "chat_q_customer_wait": "कृपया 2 मिनट रुकें"
+  "chat_q_customer_wait": "कृपया 2 मिनट रुकें",
+  "online_keepalive_title": "RideBooking: आप ऑनलाइन हैं",
+  "online_keepalive_text": "फ़ोन लॉक होने पर भी राइड रिक्वेस्ट की घंटी बजेगी।",
+  "chat_translated": "अनुवाद",
+  "chat_show_original": "मूल संदेश दिखाएँ",
+  "chat_show_translation": "अनुवाद दिखाएँ",
+  "banner_ad": "विज्ञापन"
 }

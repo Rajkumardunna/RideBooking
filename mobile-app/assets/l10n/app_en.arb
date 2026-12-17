@@ -696,5 +696,11 @@
   "chat_q_driver_where": "Where are you exactly?",
   "chat_q_customer_coming": "I am coming",
   "chat_q_customer_here": "I am at the pickup point",
-  "chat_q_customer_wait": "Please wait 2 minutes"
+  "chat_q_customer_wait": "Please wait 2 minutes",
+  "online_keepalive_title": "RideBooking: you are online",
+  "online_keepalive_text": "Ride requests will ring even when the phone is locked.",
+  "chat_translated": "Translated",
+  "chat_show_original": "Show original",
+  "chat_show_translation": "Show translation",
+  "banner_ad": "Ad"
 }

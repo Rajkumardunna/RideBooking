@@ -69,16 +69,23 @@ public class FcmPushSender implements ChannelSender {
 
     @Override public String providerName() { return "FCM"; }
 
+    /** Android notification channel of the app for ride requests (rings with the alarm-style sound, see push.dart). */
+    public static final String RIDE_OFFER_CHANNEL = "ride_offers";
+    public static final String GENERAL_CHANNEL = "general";
+
     @Override
     public void send(User user, String title, String body) {
+        send(user, title, body, Map.of());
+    }
+
+    @Override
+    public void send(User user, String title, String body, Map<String, String> data) {
         List<String> tokens = user.getId() == null ? List.of() : sessions.activePushTokens(user.getId());
         if (tokens.isEmpty()) throw new IllegalStateException("No device registered for push");
         int ok = 0;
         String last = null;
         for (String t : tokens) {
-            Map<String, Object> msg = Map.of("message", Map.of("token", t,
-                    "notification", Map.of("title", title == null ? "" : title, "body", body == null ? "" : body),
-                    "android", Map.of("priority", "high")));
+            Map<String, Object> msg = Map.of("message", message(t, title, body, data));
             HttpResponse<String> r = post(fcmBase + "/v1/projects/" + projectId + "/messages:send", "application/json",
                     json.writeValueAsString(msg), true);
             if (r.statusCode() / 100 == 2) ok++;
@@ -91,6 +98,33 @@ public class FcmPushSender implements ChannelSender {
             }
         }
         if (ok == 0) throw new IllegalStateException("Push not delivered (" + last + ")");
+    }
+
+    /**
+     * FCM v1 message. A ride offer is sent with high priority on the app's ringing channel, a short time-to-live (an
+     * old request is useless) and the data the app needs to open it; other pushes use the general channel.
+     */
+    static Map<String, Object> message(String token, String title, String body, Map<String, String> data) {
+        Map<String, String> d = data == null ? Map.of() : data;
+        boolean offer = "RIDE_OFFER".equals(d.get("type"));
+        Map<String, Object> androidNotification = new java.util.LinkedHashMap<>();
+        androidNotification.put("channel_id", offer ? RIDE_OFFER_CHANNEL : GENERAL_CHANNEL);
+        androidNotification.put("sound", "default");
+        if (offer) {
+            androidNotification.put("notification_priority", "PRIORITY_MAX");
+            androidNotification.put("visibility", "PUBLIC");
+            androidNotification.put("default_vibrate_timings", true);
+        }
+        Map<String, Object> android = new java.util.LinkedHashMap<>();
+        android.put("priority", "high");
+        if (offer) android.put("ttl", "40s");
+        android.put("notification", androidNotification);
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("token", token);
+        m.put("notification", Map.of("title", title == null ? "" : title, "body", body == null ? "" : body));
+        if (!d.isEmpty()) m.put("data", d);
+        m.put("android", android);
+        return m;
     }
 
     private synchronized String accessToken() {

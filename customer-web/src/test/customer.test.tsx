@@ -7,6 +7,7 @@ import { AuthProvider, staffPortal } from '../lib/auth';
 import { addDays, bookingTicketLink, ladiesViolations, MAX_SEATS, neighbourViolations, Seat, seatSelectable, seatTotal, ticketLink, toggleSeat, whatsappBookingUrl, whatsappTicketUrl } from '../lib/format';
 import { safeNext } from '../pages/AuthPages';
 import { project, unproject } from '../ui/TileMap';
+import { bannerTarget, visibleBanners } from '../ui/BannerAds';
 
 class MemStorage implements Storage {
   m = new Map<string, string>();
@@ -31,6 +32,10 @@ function fakeServer(calls: { url: string; auth?: string }[]) {
     if (url.includes('/api/public/app-config')) return json({ environment: 'TESTING', paymentSandbox: true });
     if (url.includes('/api/public/bus/popular-routes')) return json([{ fromCityId: 1, fromCity: 'Hyderabad', toCityId: 2, toCity: 'Vijayawada' }]);
     if (url.includes('/api/public/bus/offers')) return json([]);
+    if (url.includes('/api/public/banners')) return json([
+      { id: 3, title: 'Sankranti bus sale', imageUrl: 'https://cdn.test/s.jpg', linkUrl: '/bus/search', service: 'BUS' },
+      { id: 4, title: 'Cab ad', imageUrl: 'https://cdn.test/c.jpg', linkUrl: 'https://ads.test/cab', service: 'LOCAL_RIDE' },
+    ]);
     if (url.includes('/api/public/bus/search')) return json([{ tripId: 7, operatorName: 'Test Travels', operatorRating: 4.2, ratingCount: 3, ac: true, seatType: 'SEATER', departureAt: '2030-01-01T01:30:00Z', arrivalAt: '2030-01-01T07:00:00Z', durationMinutes: 330, availableSeats: 20, totalSeats: 40, fromPrice: 650, status: 'SCHEDULED', delayMinutes: 0 }]);
     if (url.includes('/api/public/bus/alternative-dates')) return json([]);
     if (url.includes('/api/auth/login')) return json({ code: 'BAD_CREDENTIALS', message: 'Wrong mobile number or password' }, 401);
@@ -153,5 +158,24 @@ describe('ticket links', () => {
     const s = { seatNumber: 'L5', deck: 'LOWER', row: 1, col: 1, seatType: 'SLEEPER', ladiesOnly: false, status: 'AVAILABLE', lockedByMe: false, price: 500 } as Seat;
     expect(seatSelectable(s)).toBe(true);
     expect(seatSelectable({ ...s, genderOnly: 'NONE' })).toBe(false);
+  });
+});
+
+describe('home banner ads', () => {
+  it('home shows the live banners with an Ad label, linking inside the site', async () => {
+    renderAt('/');
+    const img = await screen.findByAltText('Sankranti bus sale');
+    expect(img.closest('a')?.getAttribute('href')).toBe('/bus/search');
+    expect(screen.getAllByText('Ad').length).toBeGreaterThan(0);
+    const cab = await screen.findByAltText('Cab ad');
+    expect(cab.closest('a')?.getAttribute('rel')).toContain('noopener');
+  });
+  it('hides banners of services that are off and refuses unsafe links', () => {
+    const list = [{ id: 1, title: 'a', imageUrl: 'https://x/a.jpg', service: 'LOCAL_RIDE' }, { id: 2, title: 'b', imageUrl: 'https://x/b.jpg', service: 'ALL' }];
+    expect(visibleBanners(list, { bus: true, carpool: true, local: false }).map((b) => b.id)).toEqual([2]);
+    expect(bannerTarget('javascript:alert(1)')).toEqual({});
+    expect(bannerTarget('//evil.test/x')).toEqual({});
+    expect(bannerTarget('/ride')).toEqual({ internal: '/ride' });
+    expect(bannerTarget('https://ads.test/x')).toEqual({ external: 'https://ads.test/x' });
   });
 });

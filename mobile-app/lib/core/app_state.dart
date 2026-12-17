@@ -58,6 +58,14 @@ class AppState extends ChangeNotifier {
     await _restoreSession();
     ready = true;
     notifyListeners();
+    _startPush();
+  }
+
+  /// Firebase push (only when the build has the Firebase settings). Sends the token for the signed-in login.
+  void _startPush() {
+    unawaited(initPush(onToken: () async {
+      if (loggedIn) await registerPushToken(api);
+    }));
   }
 
   /// "Try again" on the start-up problem screen.
@@ -113,6 +121,9 @@ class AppState extends ChangeNotifier {
       // Offline: keep what we have; the backend still refuses bookings for services that are off.
     }
   }
+
+  double? get lat => _lat;
+  double? get lng => _lng;
 
   /// The phone's position (home screen map). LocalRide and FriendlyRide then follow the nearby city's switches.
   void setServiceLocation(double? lat, double? lng) {
@@ -173,6 +184,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     // Push is optional: no Firebase in this build means nothing is sent (see core/push.dart).
     registerPushToken(api);
+    _startPush();
   }
 
   Map<String, String> device() => {

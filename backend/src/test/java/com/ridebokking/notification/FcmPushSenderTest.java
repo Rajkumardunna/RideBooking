@@ -74,4 +74,21 @@ class FcmPushSenderTest {
             server.stop(0);
         }
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void rideOfferIsSentOnTheRingingChannelWithData() {
+        var m = FcmPushSender.message("tok", "New ride request", "BIKE 1.2 km", java.util.Map.of("type", "RIDE_OFFER", "rideId", "7"));
+        assertThat(m.get("data")).isEqualTo(java.util.Map.of("type", "RIDE_OFFER", "rideId", "7"));
+        var android = (java.util.Map<String, Object>) m.get("android");
+        assertThat(android.get("priority")).isEqualTo("high");
+        assertThat(android.get("ttl")).isEqualTo("40s");
+        assertThat(((java.util.Map<String, Object>) android.get("notification")).get("channel_id")).isEqualTo("ride_offers");
+
+        var plain = FcmPushSender.message("tok", "Ride update", "x", java.util.Map.of());
+        assertThat(plain).doesNotContainKey("data");
+        var a2 = (java.util.Map<String, Object>) plain.get("android");
+        assertThat(a2).doesNotContainKey("ttl");
+        assertThat(((java.util.Map<String, Object>) a2.get("notification")).get("channel_id")).isEqualTo("general");
+    }
 }

@@ -21,6 +21,7 @@ import '../local/local_ride_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/app_update_ui.dart';
+import 'home_banners.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
 
@@ -279,6 +280,9 @@ class _CustomerHomeState extends State<CustomerHome> {
                 ],
               ]),
             ),
+
+          // ---------------- banner ads (Admin > Banner Ads)
+          HomeBanners(key: ValueKey('bn$_refresh')),
 
           // ---------------- live and upcoming trips (signed in)
           if (s.loggedIn) _UpcomingTrips(key: ValueKey('up$_refresh'), onSeeAll: () => widget.onOpenTab?.call(1)),

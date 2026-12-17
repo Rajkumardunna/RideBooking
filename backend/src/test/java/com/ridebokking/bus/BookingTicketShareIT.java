@@ -103,4 +103,42 @@ class BookingTicketShareIT extends BusItSupport {
         booking(t, id).andExpect(jsonPath("$.ticketToken").doesNotExist());
         scanRaw(login(TestAccounts.OPERATOR_BOARDING), trip.getId(), "RBB:" + token).andExpect(jsonPath("$.result").value("INVALID"));
     }
+
+    @Test
+    void staffCanChooseWhichSeatsBoardFromABookingQr() throws Exception {
+        BusTrip trip = newTrip(183);
+        String t = login(TestAccounts.CUSTOMER_3);
+        long id = bookAndPay(t, trip.getId(), pax("U5", "Arjun", 30, "MALE"), pax("U6", "Meena", 28, "FEMALE"), pax("U7", "Kiran", 12, "MALE"));
+        String token = read(booking(t, id), "$.ticketToken");
+        String staffT = login(TestAccounts.OPERATOR_BOARDING);
+
+        // Preview lists the seats and boards nobody
+        postJson("/api/operator/boarding/scan", staffT, Map.of("tripId", trip.getId(), "qr", "RBB:" + token, "preview", true))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("PREVIEW"))
+                .andExpect(jsonPath("$.seats.length()").value(3))
+                .andExpect(jsonPath("$.seats[*].result", containsInAnyOrder("READY", "READY", "READY")));
+        booking(t, id).andExpect(jsonPath("$.passengers[0].boardedAt").doesNotExist());
+
+        // A seat that is not in the booking is refused
+        postJson("/api/operator/boarding/scan", staffT, Map.of("tripId", trip.getId(), "qr", "RBB:" + token, "seats", List.of("U5", "Z99")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SEAT_NOT_IN_BOOKING"));
+
+        // Board only U5 and U7; U6 waits
+        postJson("/api/operator/boarding/scan", staffT, Map.of("tripId", trip.getId(), "qr", "RBB:" + token, "seats", List.of("U5", "U7")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").value("BOARDED"))
+                .andExpect(jsonPath("$.seatNumber").value(org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("U5"),
+                        org.hamcrest.Matchers.containsString("U7"), org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("U6")))))
+                .andExpect(jsonPath("$.seats[?(@.seatNumber=='U6')].result").value(hasItem("NOT_SELECTED")));
+        get("/api/public/booking-tickets/" + token, null).andExpect(jsonPath("$.boardedSeats").value(2));
+
+        // Choosing an already boarded seat again: nothing new boards
+        postJson("/api/operator/boarding/scan", staffT, Map.of("tripId", trip.getId(), "qr", "RBB:" + token, "seats", List.of("U5")))
+                .andExpect(jsonPath("$.result").value("DUPLICATE"));
+        // Later the default scan boards the rest (U6)
+        scanRaw(staffT, trip.getId(), "RBB:" + token).andExpect(jsonPath("$.result").value("BOARDED"))
+                .andExpect(jsonPath("$.seatNumber").value("U6"));
+        get("/api/public/booking-tickets/" + token, null).andExpect(jsonPath("$.boardedSeats").value(3));
+    }
 }

@@ -1,7 +1,7 @@
 import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { query } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { DataTable, KeyValues, Modal, PageHeader, SelectField, StatusBadge, TextField, dateTime, errorText, money, useAsync } from '../ui/components';
+import { Check, DataTable, KeyValues, Modal, PageHeader, SelectField, StatusBadge, TextField, dateTime, errorText, money, useAsync } from '../ui/components';
 import { ApiTable } from '../ui/resource';
 import { Trip } from './TripsPage';
 
@@ -70,7 +70,7 @@ export function BookingDetail({ booking: b, onClose, actions }: { booking: Booki
 
 /** One seat of a booking QR scan (the booking QR boards all seats of the booking at once). */
 interface SeatScan { seatNumber: string; passengerName: string; age: number; gender?: string; assistance?: string; ticketNo?: string; result: string; message: string; boardedAt?: string }
-interface ScanResult { result: 'BOARDED' | 'DUPLICATE' | 'WRONG_TRIP' | 'INVALID' | string; message: string; seatNumber?: string; passengerName?: string; gender?: string; assistance?: string; ticketNo?: string; boardedAt?: string;
+interface ScanResult { result: 'BOARDED' | 'DUPLICATE' | 'WRONG_TRIP' | 'INVALID' | 'PREVIEW' | string; message: string; seatNumber?: string; passengerName?: string; gender?: string; assistance?: string; ticketNo?: string; boardedAt?: string;
   bookingRef?: string; seats?: SeatScan[] | null }
 
 /**
@@ -85,6 +85,8 @@ export function normaliseQr(raw: string): string {
   return /^RBT:/i.test(t) ? 'RBT:' + t.slice(4).trim() : 'RBT:' + t;
 }
 
+export const CHOOSE_SEATS_KEY = 'rb.operator.boarding.chooseSeats';
+
 export function BoardingPage() {
   const { api } = useAuth();
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -97,24 +99,44 @@ export function BoardingPage() {
   const [err, setErr] = useState('');
   const [history, setHistory] = useState<(ScanResult & { at: string })[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Option: for a booking QR, first show the seats and let staff tick who boards now (default: board all at once).
+  const [choose, setChooseState] = useState(() => { try { return localStorage.getItem(CHOOSE_SEATS_KEY) === '1'; } catch { return false; } });
+  const setChoose = (v: boolean) => { setChooseState(v); try { localStorage.setItem(CHOOSE_SEATS_KEY, v ? '1' : '0'); } catch { /* private mode */ } };
+  const [pending, setPending] = useState<{ qr: string; result: ScanResult; picked: string[] } | null>(null);
 
-  const scan = async (raw: string) => {
-    const qr = normaliseQr(raw);
-    if (!qr || qr === 'RBT:') { setErr('Scan or type the ticket QR code'); return; }
+  const send = async (qr: string, extra: { preview?: boolean; seats?: string[] }) => {
     setBusy(true); setErr('');
     try {
-      const r = await api.post<ScanResult>('/api/operator/boarding/scan', { tripId: tripId ? Number(tripId) : null, qr });
-      setLast(r);
-      setHistory((h) => [{ ...r, at: new Date().toISOString() }, ...h].slice(0, 20));
+      const r = await api.post<ScanResult>('/api/operator/boarding/scan', { tripId: tripId ? Number(tripId) : null, qr, ...extra });
+      const ready = (r.seats ?? []).filter((x) => x.result === 'READY').map((x) => x.seatNumber);
+      if (r.result === 'PREVIEW' && ready.length > 0) {
+        setPending({ qr, result: r, picked: ready });
+        setLast(null);
+      } else {
+        setPending(null);
+        setLast(r);
+        setHistory((h) => [{ ...r, at: new Date().toISOString() }, ...h].slice(0, 20));
+      }
       setCode('');
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); inputRef.current?.focus(); }
   };
+  const scan = async (raw: string) => {
+    const qr = normaliseQr(raw);
+    if (!qr || qr === 'RBT:') { setErr('Scan or type the ticket QR code'); return; }
+    await send(qr, choose ? { preview: true } : {});
+  };
+  const boardPicked = () => {
+    if (!pending) return;
+    if (pending.picked.length === 0) { setErr('Tick at least one seat'); return; }
+    void send(pending.qr, { seats: pending.picked });
+  };
+  const togglePick = (seat: string, on: boolean) => setPending((p) => p && { ...p, picked: on ? [...p.picked, seat] : p.picked.filter((x) => x !== seat) });
   const submit = (e: FormEvent) => { e.preventDefault(); void scan(code); };
   const tone = last?.result === 'BOARDED' ? 'alert-ok' : last?.result === 'DUPLICATE' ? 'alert-warn' : 'alert-bad';
 
   return (
     <>
-      <PageHeader title="Boarding Scan" subtitle="Scan the passenger's ticket QR. A booking QR (all seats) boards every valid seat of that booking at once. A ticket can board only once; resold tickets' old QR codes are refused." />
+      <PageHeader title="Boarding Scan" subtitle="Scan the passenger's ticket QR. A booking QR (all seats) boards every valid seat of that booking at once, or only the seats you tick when the choose option is on. A ticket can board only once; resold tickets' old QR codes are refused." />
       <div className="grid grid-2">
         <form className="card card-pad stack" onSubmit={submit}>
           <SelectField label="Trip (recommended)" value={tripId} onChange={setTripId}
@@ -123,6 +145,8 @@ export function BoardingPage() {
           <label className="field"><span>Ticket QR code</span>
             <input ref={inputRef} className="input mono" autoFocus value={code} onChange={(e) => setCode(e.target.value)} placeholder="RBT:… (USB/Bluetooth scanners type here)" aria-describedby="qr-help" /></label>
           <span id="qr-help" className="small muted">Most QR scanners work like a keyboard and press Enter by themselves.</span>
+          <Check label="Booking QR: let me choose which seats board now" checked={choose} onChange={setChoose} />
+          <span className="small muted">Off (default): one scan of a booking QR boards every valid seat. On: you see the seats first and tick who is boarding; the others can board later with the same QR.</span>
           {err && <div className="alert alert-bad" role="alert">{err}</div>}
           <div className="row">
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Checking…' : 'Check ticket'}</button>
@@ -130,7 +154,24 @@ export function BoardingPage() {
           </div>
         </form>
         <div className="card card-pad stack" aria-live="polite">
-          {last ? (
+          {pending ? (
+            <>
+              <div className="alert alert-warn" style={{ fontSize: 18, fontWeight: 700 }}>Choose seats – {pending.result.message}</div>
+              <KeyValues data={{ Booking: pending.result.bookingRef, Assistance: pending.result.assistance }} />
+              <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend className="small muted">Tick the passengers who are boarding now</legend>
+                {(pending.result.seats ?? []).map((x) => x.result === 'READY'
+                  ? <Check key={x.seatNumber} label={`Seat ${x.seatNumber} – ${x.passengerName} (${x.age}${x.gender ? ', ' + x.gender.toLowerCase() : ''})${x.assistance ? ' · ' + x.assistance : ''}`}
+                      checked={pending.picked.includes(x.seatNumber)} onChange={(on) => togglePick(x.seatNumber, on)} />
+                  : <div key={x.seatNumber} className="small muted">Seat {x.seatNumber} – {x.passengerName}: {x.message}</div>)}
+              </fieldset>
+              <div className="row">
+                <button type="button" className="btn btn-primary" disabled={busy || pending.picked.length === 0} onClick={boardPicked}>
+                  {busy ? 'Boarding…' : `Board ${pending.picked.length} selected`}</button>
+                <button type="button" className="btn" disabled={busy} onClick={() => { setPending(null); inputRef.current?.focus(); }}>Cancel</button>
+              </div>
+            </>
+          ) : last ? (
             <>
               <div className={'alert ' + tone} style={{ fontSize: 18, fontWeight: 700 }}>{last.result.replace('_', ' ')} – {last.message}</div>
               {last.seats?.length ? (

@@ -49,6 +49,27 @@ void main() {
     await tester.pumpWidget(const SizedBox()); // stop the poll timer
   });
 
+  testWidgets('translated message shows in my language and can show the original', (tester) async {
+    final s = await makeState(prefs: {'language': 'te'}, client: fakeServer((r) async {
+      if (!r.url.path.startsWith('/api/driver/localride/rides/7/messages')) return null;
+      final items = r.url.queryParameters['after'] == '0'
+          ? [{'id': 1, 'from': 'CUSTOMER', 'mine': false, 'text': 'నేను పికప్ పాయింట్ దగ్గర ఉన్నాను', 'original': 'I am at the pickup point',
+              'translated': true, 'at': '2026-12-17T09:59:00Z'}]
+          : <Map<String, Object>>[];
+      return http.Response(jsonEncode({'items': items, 'canSend': true, 'rideStatus': 'ACCEPTED', 'language': 'te'}), 200,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+    }));
+    await tester.pumpWidget(wrap(s, const RideChatScreen(rideId: 7, name: 'Nissy', driverSide: true)));
+    await tester.pumpAndSettle();
+    expect(find.text('నేను పికప్ పాయింట్ దగ్గర ఉన్నాను'), findsOneWidget);
+    expect(find.text('అనువాదం · అసలు సందేశం చూపు'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat_orig_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('I am at the pickup point'), findsOneWidget);
+    expect(find.text('అనువాదం · అనువాదం చూపు'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('chat after the ride: history only, no input', (tester) async {
     final s = await makeState(prefs: {'language': 'en'}, client: fakeServer((r) async {
       if (!r.url.path.startsWith('/api/localride/rides/7/messages')) return null;

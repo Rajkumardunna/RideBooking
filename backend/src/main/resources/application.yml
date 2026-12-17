@@ -80,6 +80,12 @@ rb:
       from: ${RB_SMTP_FROM:}
     fcm:
       service-account-json-base64: ${RB_FCM_SERVICE_ACCOUNT_JSON_BASE64:}
+  translate:
+    # LocalRide chat auto-translation of typed messages: NONE | GOOGLE (Cloud Translation API key) | AZURE (Translator key
+    # + region). Quick replies are translated without any service. Missing key = original text is shown.
+    provider: ${RB_TRANSLATE_PROVIDER:NONE}
+    api-key: ${RB_TRANSLATE_API_KEY:}
+    azure-region: ${RB_TRANSLATE_AZURE_REGION:}
   geocoding:
     # Address search for pickup/drop: "none" = only places RideBooking knows; "nominatim" = also OpenStreetMap (free, no key).
     provider: ${RB_GEOCODER:none}

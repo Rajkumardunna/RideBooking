@@ -66,12 +66,24 @@ public class TripOpsService {
      */
     @Transactional
     public ScanResult scan(OperatorAccess.Ctx ctx, Long tripId, String qrData) {
+        return scan(ctx, tripId, qrData, null, false);
+    }
+
+    /**
+     * Booking QR options: preview=true only lists the seats (result PREVIEW, nothing boarded, nothing logged) so the
+     * staff can choose; onlySeats boards just those seat numbers (the others stay NOT_SELECTED and can board on a later
+     * scan). Without them every valid seat boards at once. A seat ticket QR ignores both.
+     */
+    @Transactional
+    public ScanResult scan(OperatorAccess.Ctx ctx, Long tripId, String qrData, List<String> onlySeats, boolean preview) {
         TicketQr.Scanned sc = TicketQr.parse(qrData);
         String token = sc.token();
-        if (sc.kind() == TicketQr.Kind.BOOKING) return scanBooking(ctx, tripId, token);
+        java.util.Set<String> chosen = onlySeats == null ? java.util.Set.of()
+                : onlySeats.stream().filter(Objects::nonNull).map(String::strip).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.toSet());
+        if (sc.kind() == TicketQr.Kind.BOOKING) return scanBooking(ctx, tripId, token, chosen, preview);
         BookingPassenger p = token == null ? null : passengers.findByQrToken(token).orElse(null);
         // A booking token typed without its "RBB:" prefix
-        if (p == null && token != null && !token.isBlank() && bookings.findByTicketToken(token).isPresent()) return scanBooking(ctx, tripId, token);
+        if (p == null && token != null && !token.isBlank() && bookings.findByTicketToken(token).isPresent()) return scanBooking(ctx, tripId, token, chosen, preview);
         if (p == null) return record(null, tripId, ctx.userId(), "INVALID", "This QR code is not a RideBooking ticket", null);
         p = passengers.lockByIds(List.of(p.getId())).get(0);
         BusTrip trip = trips.findById(p.getTripId()).orElseThrow();
@@ -94,7 +106,7 @@ public class TripOpsService {
      * Booking QR: boards every valid, not yet boarded seat of the booking at once. Seats are locked, so two scans at
      * the same moment board each seat only once. Cancelled or resold seats are listed but not boarded.
      */
-    private ScanResult scanBooking(OperatorAccess.Ctx ctx, Long tripId, String token) {
+    private ScanResult scanBooking(OperatorAccess.Ctx ctx, Long tripId, String token, java.util.Set<String> chosen, boolean preview) {
         BusBooking b = token == null || token.isBlank() ? null : bookings.findByTicketToken(token).orElse(null);
         if (b == null) return record(null, tripId, ctx.userId(), "INVALID", "This QR code is not a RideBooking ticket", null);
         BusTrip trip = trips.findById(b.getTripId()).orElseThrow();
@@ -105,17 +117,22 @@ public class TripOpsService {
         String overall;
         String msg;
         List<SeatScan> rows = new ArrayList<>();
+        if (!chosen.isEmpty()) {
+            java.util.Set<String> known = pax.stream().map(BookingPassenger::getSeatNumber).collect(java.util.stream.Collectors.toSet());
+            List<String> unknown = chosen.stream().filter(x -> !known.contains(x)).sorted().toList();
+            if (!unknown.isEmpty()) throw ApiException.badRequest("SEAT_NOT_IN_BOOKING", "Seat " + String.join(", ", unknown) + " is not in this booking");
+        }
         if (tripId != null && !tripId.equals(b.getTripId())) {
             overall = "WRONG_TRIP";
             msg = "This booking is for another trip";
-            for (BookingPassenger p : pax) { rows.add(seatRow(p, "WRONG_TRIP", msg)); saveScan(p.getId(), tripId, ctx.userId(), "WRONG_TRIP"); }
+            for (BookingPassenger p : pax) { rows.add(seatRow(p, "WRONG_TRIP", msg)); if (!preview) saveScan(p.getId(), tripId, ctx.userId(), "WRONG_TRIP"); }
         } else if (BusTrip.CANCELLED.equals(trip.getStatus())) {
             overall = "INVALID";
             msg = "This trip is cancelled";
-            for (BookingPassenger p : pax) { rows.add(seatRow(p, "INVALID", msg)); saveScan(p.getId(), b.getTripId(), ctx.userId(), "INVALID"); }
+            for (BookingPassenger p : pax) { rows.add(seatRow(p, "INVALID", msg)); if (!preview) saveScan(p.getId(), b.getTripId(), ctx.userId(), "INVALID"); }
         } else {
             Instant now = Instant.now();
-            int boarded = 0, already = 0, invalid = 0;
+            int boarded = 0, already = 0, invalid = 0, ready = 0, skipped = 0;
             for (BookingPassenger p : pax) {
                 String r;
                 String m;
@@ -127,6 +144,14 @@ public class TripOpsService {
                     r = "DUPLICATE";
                     m = "Already boarded";
                     already++;
+                } else if (preview) {
+                    r = "READY";
+                    m = "Can board";
+                    ready++;
+                } else if (!chosen.isEmpty() && !chosen.contains(p.getSeatNumber())) {
+                    r = "NOT_SELECTED";
+                    m = "Not boarded now (can board later)";
+                    skipped++;
                 } else {
                     p.setBoardedAt(now);
                     p.setBoardedBy(ctx.userId());
@@ -136,13 +161,22 @@ public class TripOpsService {
                     boarded++;
                 }
                 rows.add(seatRow(p, r, m));
-                saveScan(p.getId(), b.getTripId(), ctx.userId(), r);
+                if (!preview && !"NOT_SELECTED".equals(r)) saveScan(p.getId(), b.getTripId(), ctx.userId(), r);
             }
-            if (boarded > 0) {
+            if (preview) {
+                overall = "PREVIEW";
+                msg = ready > 0 ? ready + (ready == 1 ? " seat can" : " seats can") + " board. Choose who is boarding now."
+                        + (already > 0 ? " (" + already + " already boarded)" : "")
+                        : already > 0 ? "All valid seats of this booking are already boarded" : "No valid tickets in this booking";
+            } else if (boarded > 0) {
                 overall = "BOARDED";
                 msg = "Boarded " + boarded + (boarded == 1 ? " seat" : " seats") + ": "
                         + rows.stream().filter(x -> "BOARDED".equals(x.result())).map(SeatScan::seatNumber).collect(java.util.stream.Collectors.joining(", "))
-                        + (already > 0 ? " (" + already + " already boarded)" : "") + (invalid > 0 ? " (" + invalid + " not valid)" : "");
+                        + (already > 0 ? " (" + already + " already boarded)" : "") + (invalid > 0 ? " (" + invalid + " not valid)" : "")
+                        + (skipped > 0 ? " (" + skipped + " not boarded now)" : "");
+            } else if (!chosen.isEmpty() && skipped > 0) {
+                overall = "DUPLICATE";
+                msg = "The chosen seats are already boarded or not valid";
             } else if (already > 0) {
                 overall = "DUPLICATE";
                 msg = "All valid seats of this booking are already boarded";

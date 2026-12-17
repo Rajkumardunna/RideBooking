@@ -4,6 +4,7 @@ import { useAuth, staffPortal } from '../lib/auth';
 import { recentSearches, useServices } from '../lib/data';
 import { date as fmtDate, money, today } from '../lib/format';
 import { useAsync } from '../ui/components';
+import { BannerAds, HomeBanner, visibleBanners } from '../ui/BannerAds';
 import { Icon } from '../ui/Icon';
 import { BusSearchForm, CarpoolSearchForm } from './SearchForms';
 
@@ -23,6 +24,7 @@ export function HomePage() {
   const tab: Tab | undefined = tabs.some(([k]) => k === picked) ? picked : tabs[0]?.[0];
   const routes = useAsync(() => api.pub<RouteOption[]>('GET', '/api/public/bus/popular-routes'), [api]);
   const offers = useAsync(() => api.pub<Offer[]>('GET', '/api/public/bus/offers'), [api]);
+  const banners = useAsync(() => api.pub<HomeBanner[]>('GET', '/api/public/banners').catch(() => [] as HomeBanner[]), [api]);
   const recent = recentSearches();
   const portal = user ? staffPortal(user.roles) : null;
   const hour = new Date().getHours();
@@ -71,6 +73,8 @@ export function HomePage() {
         {user?.roles.includes('DRIVER') && (
           <div className="alert alert-info">Driver tools (going online, ride requests, earnings) are in the RideBooking mobile app.</div>
         )}
+
+        <BannerAds api={api} banners={visibleBanners(banners.data ?? [], services)} />
 
         <section className="services" aria-label="Services">
           {services.bus && <ServiceCard to="/bus/search" icon="bus" tone="bus" title="BookTheBus" text="Compare operators, pick seats, choose boarding points and get an e-ticket." />}
