@@ -410,3 +410,22 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .env-offline { background: #fecaca; color: #7f1d1d; }
 .notice { padding: 10px 0; background: none; border: 0; color: inherit; display: grid; gap: 2px; }
 .notice-unread { font-weight: 800; }
+
+/* Start intro: "Route of stars" (SplashIntro.tsx) */
+.splash { position: fixed; inset: 0; z-index: 1000; color: #fff; background: #071028; transition: opacity .45s ease; cursor: pointer; overflow: hidden; }
+.splash-out { opacity: 0; pointer-events: none; }
+.splash-sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.splash-text { position: absolute; left: 0; right: 0; top: 9vh; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 24px; text-shadow: 0 2px 14px rgba(0,0,0,.45); }
+.splash-logo { width: clamp(64px, 18vw, 92px); height: auto; border-radius: 26%; box-shadow: 0 0 44px rgba(51,240,181,.45), 0 8px 24px rgba(0,0,0,.4); animation: splash-pop .8s cubic-bezier(.2,1.4,.4,1) both; }
+.splash-name { font-size: clamp(30px, 8vw, 44px); font-weight: 800; letter-spacing: -.02em; margin-top: 16px; line-height: 1.05; }
+.splash-svc { font-size: 13px; font-weight: 600; color: #c9d3e3; margin-top: 8px; }
+.splash-greet { font-size: clamp(24px, 6.5vw, 32px); font-weight: 800; color: #ffd36b; margin-top: 24px; line-height: 1.2; }
+.splash-line { font-size: 17px; font-weight: 600; color: #f1e9da; margin-top: 6px; }
+.splash-bless { font-size: 15px; font-style: italic; color: #e7b75f; margin-top: 10px; max-width: 420px; }
+.splash-foot { position: absolute; left: 0; right: 0; bottom: 6vh; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .2em; color: rgba(255,255,255,.78); }
+.splash-skip { position: absolute; top: 16px; right: 16px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.25); color: #fff; font: 600 14px var(--font); cursor: pointer; }
+.splash .s1, .splash .s2, .splash .s3, .splash .s4, .splash .s5 { animation: splash-up .7s ease-out both; }
+.splash .s1 { animation-delay: .35s; } .splash .s2 { animation-delay: .55s; } .splash .s3 { animation-delay: .8s; } .splash .s4 { animation-delay: 1s; } .splash .s5 { animation-delay: 1.25s; }
+@keyframes splash-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes splash-up { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .splash, .splash * { animation: none !important; transition: none !important; } }

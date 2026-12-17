@@ -12,6 +12,7 @@ import { AccountPage, SupportPage, VerifyEmailPage } from './pages/AccountPages'
 import { ForgotPage, LoginPage, RegisterPage } from './pages/AuthPages';
 import { SafetyPage } from './pages/SafetyPages';
 import { BookingTicketPage, NotificationsPage, SharedTripPage, TicketPage } from './pages/MorePages';
+import { SplashIntro } from './ui/SplashIntro';
 
 /** Pages that need a signed-in customer. Guests are sent to sign in and come back here afterwards. */
 export function Protected({ children }: { children: JSX.Element }) {
@@ -54,6 +55,7 @@ export function App() {
   const api = useMemo(() => new ApiClient({ storageKey: 'rb.web' }), []);
   return (
     <AuthProvider api={api}>
+      <SplashIntro />
       <BrowserRouter>
         <AppRoutes />
       </BrowserRouter>
