@@ -532,6 +532,7 @@
   "update_no_link": "The download link is not ready yet. Please contact support.",
   "update_open_failed": "Could not open the download link",
   "update_ready": "Version {version} is ready to download",
+  "update_required_body": "This version can no longer be used. Please download and install the new version to continue.",
   "update_required_title": "Please update RideBooking",
   "update_title": "Update available",
   "update_whats_new": "What is new",

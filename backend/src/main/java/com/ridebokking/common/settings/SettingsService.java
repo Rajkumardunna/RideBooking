@@ -89,6 +89,9 @@ public class SettingsService {
             case "app.latest_version", "app.min_supported_version" -> {
                 if (!v.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")) throw ApiException.badRequest("INVALID_VERSION", "Use a version like 0.2.0");
             }
+            case "app.latest_build", "app.min_build" -> {
+                if (!v.matches("\\d{1,9}")) throw ApiException.badRequest("INVALID_BUILD", "Use a whole build number like 25 (0 or more)");
+            }
             case "app.apk_url" -> {
                 if (!v.equals("-") && !v.matches("https?://[^\\s]+")) throw ApiException.badRequest("INVALID_URL", "Use a full link starting with https://");
             }

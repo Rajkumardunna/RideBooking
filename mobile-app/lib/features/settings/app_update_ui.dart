@@ -20,51 +20,62 @@ Future<void> maybeShowUpdateNotice(BuildContext context) async {
 Future<void> showUpdateDialog(BuildContext context, ReleaseInfo r, {required bool required}) async {
   final s = context.read<AppState>();
   final uri = r.downloadUri;
+  // A required update (force update) cannot be closed while there is a link to download it.
+  final blocking = required && uri != null;
   await showDialog<void>(
     context: context,
     barrierDismissible: !required,
-    builder: (ctx) => AlertDialog(
-      key: const Key('update_dialog'),
-      icon: Icon(required ? Icons.system_update_alt_rounded : Icons.new_releases_outlined, size: 36),
-      title: Text(ctx.tr(required ? 'update_required_title' : 'update_title')),
-      content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(ctx.tr('update_body', {'version': r.version, 'current': appVersion})),
-          if (r.notes != null) ...[
+    builder: (ctx) => PopScope(
+      canPop: !blocking,
+      child: AlertDialog(
+        key: const Key('update_dialog'),
+        icon: Icon(required ? Icons.system_update_alt_rounded : Icons.new_releases_outlined, size: 36),
+        title: Text(ctx.tr(required ? 'update_required_title' : 'update_title')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(ctx.tr('update_body', {'version': '${r.version} (${r.build})', 'current': '$appVersion ($appBuild)'})),
+            if (required) ...[
+              const SizedBox(height: 8),
+              Text(ctx.tr('update_required_body'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+            if (r.notes != null) ...[
+              const SizedBox(height: 12),
+              Text(ctx.tr('update_whats_new'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(r.notes!),
+            ],
             const SizedBox(height: 12),
-            Text(ctx.tr('update_whats_new'), style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(r.notes!),
-          ],
-          const SizedBox(height: 12),
-          Text(ctx.tr(uri == null ? 'update_no_link' : 'update_how'), style: Theme.of(ctx).textTheme.bodySmall),
-          if (r.sha256 != null) ...[
-            const SizedBox(height: 8),
-            SelectableText('SHA-256: ${r.sha256}', style: Theme.of(ctx).textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
-          ],
-        ]),
-      ),
-      actions: [
-        TextButton(
-          key: const Key('update_later'),
-          onPressed: () {
-            if (!required) s.prefs.setUpdateDismissedBuild(r.build);
-            Navigator.pop(ctx);
-          },
-          child: Text(ctx.tr('update_later')),
+            Text(ctx.tr(uri == null ? 'update_no_link' : 'update_how'), style: Theme.of(ctx).textTheme.bodySmall),
+            if (r.sha256 != null) ...[
+              const SizedBox(height: 8),
+              SelectableText('SHA-256: ${r.sha256}', style: Theme.of(ctx).textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+            ],
+          ]),
         ),
-        if (uri != null)
-          FilledButton(
-            key: const Key('update_download'),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              // Opens the browser, which downloads the file. Android then asks the user to install it.
-              final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-              if (!ok && context.mounted) showInfo(context, context.tr('update_open_failed'));
-            },
-            child: Text(ctx.tr('update_download')),
-          ),
-      ],
+        actions: [
+          if (!blocking)
+            TextButton(
+              key: const Key('update_later'),
+              onPressed: () {
+                if (!required) s.prefs.setUpdateDismissedBuild(r.build);
+                Navigator.pop(ctx);
+              },
+              child: Text(ctx.tr('update_later')),
+            ),
+          if (uri != null)
+            FilledButton(
+              key: const Key('update_download'),
+              onPressed: () async {
+                // A required update keeps the notice open, so the old app cannot be used after coming back.
+                if (!blocking) Navigator.pop(ctx);
+                // Opens the browser, which downloads the file. Android then asks the user to install it.
+                final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+                if (!ok && context.mounted) showInfo(context, context.tr('update_open_failed'));
+              },
+              child: Text(ctx.tr('update_download')),
+            ),
+        ],
+      ),
     ),
   );
 }

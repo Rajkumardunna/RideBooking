@@ -76,21 +76,26 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
         // only Super Admin may publish a release
         putJson("/api/admin/settings/app.latest_version", login(TestAccounts.CITY_ADMIN_HYD), Map.of("value", "0.2.0", "reason", "IT"))
                 .andExpect(status().isForbidden());
+        putJson("/api/admin/settings/app.min_build", admin, Map.of("value", "-3", "reason", "IT"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_BUILD"));
+        get("/api/public/app-config", null).andExpect(jsonPath("$.latestRelease.minBuild").value(0));
         String sha = "a".repeat(64);
         try {
             putJson("/api/admin/settings/app.latest_version", admin, Map.of("value", "0.2.0", "reason", "IT")).andExpect(status().isOk());
             putJson("/api/admin/settings/app.latest_build", admin, Map.of("value", "2", "reason", "IT")).andExpect(status().isOk());
+            putJson("/api/admin/settings/app.min_build", admin, Map.of("value", "2", "reason", "IT")).andExpect(status().isOk());
             putJson("/api/admin/settings/app.release_notes", admin, Map.of("value", "Faster search", "reason", "IT")).andExpect(status().isOk());
             putJson("/api/admin/settings/app.apk_url", admin, Map.of("value", "https://example.org/rb.apk", "reason", "IT")).andExpect(status().isOk());
             putJson("/api/admin/settings/app.apk_sha256", admin, Map.of("value", sha, "reason", "IT")).andExpect(status().isOk());
             get("/api/public/app-config", null)
                     .andExpect(jsonPath("$.latestRelease.version").value("0.2.0"))
                     .andExpect(jsonPath("$.latestRelease.build").value(2))
+                    .andExpect(jsonPath("$.latestRelease.minBuild").value(2))
                     .andExpect(jsonPath("$.latestRelease.releaseNotes").value("Faster search"))
                     .andExpect(jsonPath("$.latestRelease.apkUrl").value("https://example.org/rb.apk"))
                     .andExpect(jsonPath("$.latestRelease.sha256").value(sha));
         } finally {
-            for (var e : Map.of("app.latest_version", "0.1.0", "app.latest_build", "1", "app.release_notes", "-",
+            for (var e : Map.of("app.latest_version", "0.1.0", "app.latest_build", "1", "app.min_build", "0", "app.release_notes", "-",
                     "app.apk_url", "-", "app.apk_sha256", "-").entrySet()) {
                 putJson("/api/admin/settings/" + e.getKey(), admin, Map.of("value", e.getValue(), "reason", "IT restore")).andExpect(status().isOk());
             }

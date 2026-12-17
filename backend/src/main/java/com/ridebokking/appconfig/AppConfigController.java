@@ -115,6 +115,8 @@ public class AppConfigController {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("version", settings.getString("app.latest_version", "0.1.0"));
         r.put("build", settings.getInt("app.latest_build", 1));
+        // Apps below this build number must update (force update); 0 = none.
+        r.put("minBuild", Math.max(0, settings.getInt("app.min_build", 0)));
         r.put("channel", props.environmentLabel());
         String notes = settings.getString("app.release_notes", "-");
         if (!"-".equals(notes)) r.put("releaseNotes", notes);

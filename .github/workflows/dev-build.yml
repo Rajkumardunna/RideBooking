@@ -364,8 +364,13 @@ jobs:
               ;;
           esac
 
+          # Build number = this workflow's run number, so every new APK is higher than the last one.
+          # The app reads it (RB_BUILD_NUMBER) to compare with the Super Admin setting app.latest_build
+          # and show the "Update available" notice; Android uses it as versionCode.
           flutter build apk \
             --release \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define=RB_BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
             --dart-define=RB_API_BASE="$RB_DEV_API_URL" \
             --dart-define=RB_ENV=DEV
 
@@ -384,7 +389,7 @@ jobs:
 
           full=$(grep -m1 '^version:' mobile-app/pubspec.yaml | awk '{print $2}')
           version=${full%%+*}
-          build_number=${full#*+}
+          build_number="$GITHUB_RUN_NUMBER"
 
           apk="mobile-app/build/app/outputs/flutter-apk/app-release.apk"
 
@@ -435,6 +440,28 @@ jobs:
             "$bt/apksigner" verify --print-certs "out/$name" |
               grep -E 'certificate (DN|SHA-256)'
           } | tee out/SHA256.txt
+
+          sha=$(sha256sum "out/$name" | awk '{print $1}')
+          {
+            echo ""
+            echo "In-app update: after uploading this APK (a public https link), set in Admin > System Configuration (APP):"
+            echo "  app.latest_version = $version"
+            echo "  app.latest_build   = $build_number"
+            echo "  app.apk_url        = <https link of the uploaded APK>"
+            echo "  app.apk_sha256     = $sha"
+            echo "  app.min_build      = $build_number   (only to force every older app to update; else leave it)"
+          } | tee -a out/SHA256.txt
+
+          {
+            echo "## In-app update values for this APK"
+            echo "| Setting | Value |"
+            echo "|---|---|"
+            echo "| app.latest_version | \`$version\` |"
+            echo "| app.latest_build | \`$build_number\` |"
+            echo "| app.apk_sha256 | \`$sha\` |"
+            echo "| app.apk_url | https link where you uploaded $name |"
+            echo "| app.min_build (optional, force update) | \`$build_number\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # --------------------------------------------------
       # 15. Upload DEV APK artifact

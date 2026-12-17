@@ -8,7 +8,11 @@ library;
 
 /// Keep in step with `version:` in pubspec.yaml (a unit test checks this).
 const appVersion = '0.3.0';
-const appBuild = 6;
+
+/// The build number of this APK. The DEV build workflow passes its run number with
+/// `--build-number` (Android versionCode) and `--dart-define=RB_BUILD_NUMBER`, so every APK it builds
+/// has a higher number than the last one. A local build without the define uses the pubspec number.
+const appBuild = int.fromEnvironment('RB_BUILD_NUMBER', defaultValue: 6);
 
 /// Compares "1.2.3" style versions. Missing or non-numeric parts count as 0.
 int compareVersions(String a, String b) {
@@ -22,10 +26,13 @@ int compareVersions(String a, String b) {
 }
 
 class ReleaseInfo {
-  const ReleaseInfo({required this.version, required this.build, required this.channel, this.notes, this.apkUrl, this.sha256});
+  const ReleaseInfo({required this.version, required this.build, required this.channel, this.minBuild = 0, this.notes, this.apkUrl, this.sha256});
 
   final String version;
   final int build;
+
+  /// Apps with a lower build number must update (Super Admin setting app.min_build; 0 = none).
+  final int minBuild;
   final String channel;
   final String? notes;
   final String? apkUrl;
@@ -36,10 +43,12 @@ class ReleaseInfo {
     final v = j['version'];
     if (v is! String || v.isEmpty) return null;
     final b = j['build'];
+    final mb = j['minBuild'];
     String? text(Object? o) => o is String && o.trim().isNotEmpty ? o.trim() : null;
     return ReleaseInfo(
       version: v,
       build: b is int ? b : int.tryParse('$b') ?? 0,
+      minBuild: mb is int ? mb : int.tryParse('${mb ?? ''}') ?? 0,
       channel: text(j['channel']) ?? 'TESTING',
       notes: text(j['releaseNotes']),
       apkUrl: text(j['apkUrl']),
@@ -62,8 +71,9 @@ class ReleaseInfo {
 
 enum UpdateStatus { upToDate, available, required }
 
-/// [minSupported] comes from the backend: older apps must update to keep working well.
+/// [minSupported] (version) and [ReleaseInfo.minBuild] come from the backend: older apps must update.
 UpdateStatus updateStatus(ReleaseInfo? latest, String minSupported, {String version = appVersion, int build = appBuild}) {
   if (latest == null || !latest.isNewerThan(version, build)) return UpdateStatus.upToDate;
-  return compareVersions(version, minSupported) < 0 ? UpdateStatus.required : UpdateStatus.available;
+  final tooOld = compareVersions(version, minSupported) < 0 || build < latest.minBuild;
+  return tooOld ? UpdateStatus.required : UpdateStatus.available;
 }
