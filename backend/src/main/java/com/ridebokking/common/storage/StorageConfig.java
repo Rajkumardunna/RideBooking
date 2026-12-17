@@ -33,6 +33,15 @@ public class StorageConfig {
             log.warn("Document storage is LOCAL disk on a {} server: uploaded documents are LOST at the next redeploy. "
                     + "Set RB_STORAGE_PROVIDER=S3 with a private bucket.", props.environmentLabel());
         }
-        return new LocalObjectStore(Path.of(props.upload().dir()));
+        Path dir = Path.of(props.upload().dir()).toAbsolutePath().normalize();
+        try {
+            java.nio.file.Files.createDirectories(dir);
+            if (!java.nio.file.Files.isWritable(dir)) throw new java.io.IOException("not writable");
+        } catch (java.io.IOException | RuntimeException e) {
+            log.error("Document upload folder {} cannot be written ({}): driver/vehicle document uploads will fail. "
+                    + "Give the app user write access, set RB_UPLOAD_DIR to a writable folder, or use RB_STORAGE_PROVIDER=S3.",
+                    dir, e.toString());
+        }
+        return new LocalObjectStore(dir);
     }
 }

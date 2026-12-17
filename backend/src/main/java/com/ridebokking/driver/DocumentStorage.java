@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import com.ridebokking.common.storage.ObjectStore;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -23,6 +25,8 @@ public class DocumentStorage {
     public record Stored(String storedName, String contentType, long size) {}
 
     static final String FOLDER = "driver-docs";
+
+    private static final Logger log = LoggerFactory.getLogger(DocumentStorage.class);
 
     private final ObjectStore store;
     private final long maxBytes;
@@ -60,6 +64,8 @@ public class DocumentStorage {
         try {
             store.put(FOLDER + "/" + name, data, type);
         } catch (RuntimeException e) {
+            // The user sees a friendly message; the real cause (folder not writable, bucket keys wrong ...) goes to the log.
+            log.error("Document storage ({}) could not save {}: {}", store.provider(), name, e.toString(), e);
             throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE",
                     "The document could not be saved right now. Please try again.");
         }

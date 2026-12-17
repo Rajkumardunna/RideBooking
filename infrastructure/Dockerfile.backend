@@ -15,6 +15,9 @@ RUN apt-get update \
     && useradd --system --uid 10001 ridebokking
 WORKDIR /app
 COPY --from=build /src/target/ridebokking-backend-*.jar app.jar
+# Driver/vehicle documents (RB_STORAGE_PROVIDER=LOCAL, RB_UPLOAD_DIR=uploads -> /app/uploads). /app belongs to root,
+# so the app user could not create this folder and every upload failed with "could not be saved right now".
+RUN mkdir -p /app/uploads && chown -R ridebokking:ridebokking /app/uploads
 USER ridebokking
 ENV SPRING_PROFILES_ACTIVE=production
 EXPOSE 8080
