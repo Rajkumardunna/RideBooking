@@ -205,6 +205,7 @@ function LayoutEditor({ onClose, onSaved }: { onClose: () => void; onSaved: () =
 
 // ---------------- Routes & stops ----------------
 
+const inIndia = (lat: number, lng: number) => lat >= 6 && lat <= 37.6 && lng >= 68 && lng <= 97.5;
 interface StopDraft { name: string; address: string; latitude: string; longitude: string; stopType: 'BOARDING' | 'DROPPING'; minutesFromStart: string }
 const emptyStop = (t: StopDraft['stopType'], m: string): StopDraft => ({ name: '', address: '', latitude: '', longitude: '', stopType: t, minutesFromStart: m });
 
@@ -255,6 +256,7 @@ export function checkRoute(r: { fromCityId: string; toCityId: string; distanceKm
     const m = Number(s.minutesFromStart);
     if (s.minutesFromStart === '' || isNaN(m) || m < 0) e.push(`Stop ${i + 1}: minutes from start must be 0 or more`);
     if ((s.latitude && isNaN(Number(s.latitude))) || (s.longitude && isNaN(Number(s.longitude)))) e.push(`Stop ${i + 1}: location must be numbers`);
+    else if ((s.latitude || s.longitude) && !inIndia(Number(s.latitude), Number(s.longitude))) e.push(`Stop ${i + 1}: location must be in India (latitude 6 to 37.6, longitude 68 to 97.5)`);
   });
   return e;
 }

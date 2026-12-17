@@ -15,6 +15,14 @@ public final class GeoUtils {
     }
 
     /**
+     * True when the point is inside India's bounding box (with a small margin). RideBooking serves India only,
+     * so a place outside it is a typing mistake (for example latitude 0, longitude 20).
+     */
+    public static boolean inIndia(Double lat, Double lng) {
+        return lat != null && lng != null && lat >= 6.0 && lat <= 37.6 && lng >= 68.0 && lng <= 97.5;
+    }
+
+    /**
      * Rough road distance estimate from straight-line distance, used only until a Maps provider
      * is configured. The factor (default 1.3) is an Admin setting.
      */

@@ -182,6 +182,9 @@ public class InventoryService {
         List<RouteStop> saved = new ArrayList<>();
         for (StopSpec s : r.stops()) {
             if (!"BOARDING".equals(s.stopType()) && !"DROPPING".equals(s.stopType())) throw ApiException.badRequest("VALIDATION_FAILED", "Stop type must be BOARDING or DROPPING");
+            if ((s.latitude() != null || s.longitude() != null) && !com.ridebokking.common.GeoUtils.inIndia(s.latitude(), s.longitude())) {
+                throw ApiException.badRequest("INVALID_LOCATION", "Location of stop " + s.name() + " is not in India. Please check latitude and longitude, or leave them empty.");
+            }
             RouteStop st = new RouteStop();
             st.setRouteId(route.getId());
             st.setCityId(s.cityId() == null ? ("BOARDING".equals(s.stopType()) ? r.fromCityId() : r.toCityId()) : s.cityId());

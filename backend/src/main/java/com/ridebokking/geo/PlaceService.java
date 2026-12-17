@@ -23,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Address search for pickup and drop points.
  * 1. Places RideBooking already knows (cities and bus boarding/dropping points) – always available, offline.
+ *    Places whose saved location is outside India are skipped (a wrong location must never be offered).
  * 2. OpenStreetMap Nominatim (free, no key) when rb.geocoding.provider=nominatim. Its usage policy allows at most
  *    one request per second and asks for caching and a clear User-Agent; this class does both. A Live service with
  *    many users needs its own Nominatim server or a paid geocoding provider (needs the owner's approval).
@@ -117,7 +118,7 @@ public class PlaceService {
         Map<Long, String> cityNames = new HashMap<>();
         for (City c : cities.findByActiveTrueOrderByNameAsc()) {
             cityNames.put(c.getId(), c.getName());
-            if (c.getLatitude() == null || c.getLongitude() == null) continue;
+            if (!GeoUtils.inIndia(c.getLatitude() == null ? null : c.getLatitude().doubleValue(), c.getLongitude() == null ? null : c.getLongitude().doubleValue())) continue;
             if (needle.isEmpty() || c.getName().toLowerCase(Locale.ROOT).contains(needle)) {
                 out.add(new Place(c.getName(), c.getName() + ", " + c.getState(), c.getLatitude().doubleValue(), c.getLongitude().doubleValue(), "RIDEBOKKING"));
             }
@@ -131,7 +132,8 @@ public class PlaceService {
         all.sort(Comparator.comparingInt((RouteStop s) -> s.getName() == null ? Integer.MAX_VALUE : s.getName().length()));
         List<Place> stopsOut = new ArrayList<>();
         for (RouteStop s : all) {
-            if (s.getLatitude() == null || s.getLongitude() == null || s.getName() == null) continue;
+            // A stop saved with a wrong location (outside India, e.g. 0, 20) is never suggested: it sent riders abroad.
+            if (!GeoUtils.inIndia(s.getLatitude(), s.getLongitude()) || s.getName() == null) continue;
             String city = cityNames.getOrDefault(s.getCityId(), "");
             String hay = (s.getName() + " " + Objects.toString(s.getAddress(), "") + " " + city).toLowerCase(Locale.ROOT);
             if (!needle.isEmpty() && !hay.contains(needle)) continue;

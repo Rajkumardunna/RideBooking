@@ -15,6 +15,36 @@ import org.junit.jupiter.api.Test;
 /** Address search, saved places, next-available bus date, fare rates and phone (Wi-Fi) access to the websites. */
 class PlacesAndAccessIT extends IntegrationTestBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void aStopSavedWithALocationOutsideIndiaIsNeverSuggested() throws Exception {
+        // DEV had a stop "KPHB" saved at 0, 20 (Africa): it came first for "kphb", so the drop landed abroad
+        // and LocalRide said the drop was outside the city.
+        Long route = jdbc.queryForObject("select r.id from bus_routes r where r.active = true order by r.id limit 1", Long.class);
+        Long city = jdbc.queryForObject("select city_id from route_stops where route_id = ? limit 1", Long.class, route);
+        jdbc.update("insert into route_stops (route_id, city_id, name, address, latitude, longitude, stop_type) values (?, ?, 'Zqxw Bad Stop', 'test', 0, 20, 'DROPPING')", route, city);
+        jdbc.update("insert into route_stops (route_id, city_id, name, address, latitude, longitude, stop_type) values (?, ?, 'Zqxw Good Stop', 'test', 17.4939, 78.4008, 'DROPPING')", route, city);
+        try {
+            List<String> names = read(get("/api/public/places/search?q=zqxw", null).andExpect(status().isOk()), "$[*].name");
+            assertEquals(List.of("Zqxw Good Stop"), names);
+        } finally {
+            jdbc.update("delete from route_stops where name like 'Zqxw%'");
+        }
+    }
+
+    @Test
+    void anOperatorCannotSaveAStopOutsideIndia() throws Exception {
+        String owner = login(TestAccounts.OPERATOR_OWNER);
+        List<Long> ids = jdbc.queryForList("select id from cities where active = true order by id limit 2", Long.class);
+        Map<String, Object> bad = new java.util.HashMap<>(Map.of("name", "KPHB", "latitude", 0, "longitude", 20, "stopType", "DROPPING", "minutesFromStart", 60));
+        Map<String, Object> board = Map.of("name", "Start", "stopType", "BOARDING", "minutesFromStart", 0);
+        postJson("/api/operator/routes", owner, Map.of("fromCityId", ids.get(0), "toCityId", ids.get(1), "distanceKm", 100,
+                "durationMinutes", 120, "stops", List.of(board, bad)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_LOCATION"));
+    }
+
     @Test
     void addressSearchFindsKnownPlacesWithoutTheInternet() throws Exception {
         var r = get("/api/public/places/search?q=benz&lat=16.5&lng=80.64", null).andExpect(status().isOk());
