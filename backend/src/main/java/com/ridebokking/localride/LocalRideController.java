@@ -30,9 +30,12 @@ public class LocalRideController {
     private final FareConfigRepository fares;
     private final AdminScope scope;
     private final AuditService audit;
+    private final RideChatService chat;
 
     public LocalRideController(LocalRideService service, LocalRideRepository rides, RideOfferRepository offers,
-                               RideLocationPointRepository points, FareConfigRepository fares, AdminScope scope, AuditService audit) {
+                               RideLocationPointRepository points, FareConfigRepository fares, AdminScope scope, AuditService audit,
+                               RideChatService chat) {
+        this.chat = chat;
         this.service = service;
         this.rides = rides;
         this.offers = offers;
@@ -48,6 +51,7 @@ public class LocalRideController {
     public record ReasonRequest(String reason) {}
     public record PayRequest(@NotBlank String method) {}
     public record OtpRequest(@NotBlank String otp) {}
+    public record ChatRequest(@NotBlank @Size(max = 500) String text) {}
     public record FareRequest(@NotNull Long cityId, @NotBlank String vehicleType, @NotNull @DecimalMin("0") BigDecimal baseFare,
                               @NotNull @DecimalMin("0") BigDecimal perKm, @NotNull @DecimalMin("0") BigDecimal perMinute,
                               @NotNull @DecimalMin("0") BigDecimal minimumFare, @DecimalMin("0") BigDecimal bookingFee,
@@ -90,6 +94,18 @@ public class LocalRideController {
     @PostMapping("/api/localride/rides/{id}/pay")
     public Payment pay(@PathVariable Long id, @Valid @RequestBody PayRequest r, @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         return service.payOnline(CurrentUser.id(), id, r.method(), key);
+    }
+
+    // ---------------- in-ride chat (customer and driver of the ride) ----------------
+
+    @GetMapping({"/api/localride/rides/{id}/messages", "/api/driver/localride/rides/{id}/messages"})
+    public Map<String, Object> messages(@PathVariable Long id, @RequestParam(required = false) Long after) {
+        return chat.list(CurrentUser.id(), id, after);
+    }
+
+    @PostMapping({"/api/localride/rides/{id}/messages", "/api/driver/localride/rides/{id}/messages"})
+    public Map<String, Object> sendMessage(@PathVariable Long id, @Valid @RequestBody ChatRequest r) {
+        return chat.send(CurrentUser.id(), id, r.text());
     }
 
     // ---------------- driver ----------------

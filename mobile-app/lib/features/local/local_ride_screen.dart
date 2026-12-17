@@ -15,6 +15,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../payment/payment_screens.dart';
 import '../rides/ride_common.dart';
+import '../rides/ride_contact.dart';
 import '../support/sos_screen.dart';
 import 'place_search.dart';
 
@@ -651,6 +652,10 @@ class _LocalRideTrackScreenState extends State<LocalRideTrackScreen> {
                 subtitle: veh == null ? null : Text('${veh['registrationNumber']} · ${veh['model']} · ${veh['color']}'),
                 trailing: _view!['etaMinutes'] == null ? null : Text(context.tr('eta_min', {'min': _view!['etaMinutes']})),
               ),
+            if (person != null && const {'ACCEPTED', 'ARRIVED', 'STARTED'}.contains(st)) ...[
+              RideContactBar(rideId: widget.rideId, phone: person['phone'] as String?, name: '${person['name'] ?? ''}', driverSide: false),
+              const SizedBox(height: 8),
+            ],
             KeyValueRow(context.tr('estimated_fare'), Fmt.money(toDouble(r['estFare']))),
             if (r['finalFare'] != null) KeyValueRow(context.tr('final_fare'), Fmt.money(toDouble(r['finalFare'])), bold: true),
             if (toDouble(r['cancellationFee']) > 0) KeyValueRow(context.tr('cancellation_fee'), Fmt.money(toDouble(r['cancellationFee']))),

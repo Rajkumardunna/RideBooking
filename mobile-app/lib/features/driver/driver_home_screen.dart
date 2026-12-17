@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -10,7 +14,9 @@ import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../local/local_ride_screen.dart' show osmTiles, pin, vehicleIcon;
 import '../rides/ride_common.dart';
+import '../rides/ride_contact.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
 import 'driver_friendly.dart';
@@ -94,6 +100,9 @@ class _DriverDashboardState extends State<DriverDashboard> {
   bool _busy = false;
   List<String> _problems = const [];
   int _todayKey = 0;
+  // The offer we are ringing for (null = silent). Ringing stops on accept / reject / expiry / leaving the screen.
+  Object? _ringingFor;
+  Map<String, dynamic>? _myPos;
 
   Map<String, dynamic> get _p => widget.view['profile'] as Map<String, dynamic>;
   bool get _online => _p['online'] == true;
@@ -114,7 +123,25 @@ class _DriverDashboardState extends State<DriverDashboard> {
   @override
   void dispose() {
     _stopLoops();
+    _stopRing();
     super.dispose();
+  }
+
+  /// New ride request: play the phone's ringtone (looping) and vibrate until the driver answers or it expires.
+  void _updateRing() {
+    final id = _offer?['offerId'];
+    if (id == _ringingFor) return;
+    _stopRing();
+    if (id == null) return;
+    _ringingFor = id;
+    unawaited(FlutterRingtonePlayer().playRingtone(looping: true, volume: 1.0, asAlarm: false).catchError((_) {}));
+    HapticFeedback.vibrate();
+  }
+
+  void _stopRing() {
+    if (_ringingFor == null) return;
+    _ringingFor = null;
+    unawaited(FlutterRingtonePlayer().stop().catchError((_) {}));
   }
 
   void _stopLoops() {
@@ -135,7 +162,14 @@ class _DriverDashboardState extends State<DriverDashboard> {
     _locTimer ??= Timer.periodic(const Duration(seconds: 20), (_) => _sendLocation());
     _offerTimer ??= Timer.periodic(const Duration(seconds: 3), (_) => _pollRide());
     _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_offer != null && mounted) setState(() {});
+      if (_offer == null || !mounted) return;
+      final left = toDate(_offer!['expiresAt'])?.difference(DateTime.now()).inSeconds ?? 0;
+      if (left <= 0) {
+        _stopRing();
+      } else if (left % 2 == 0) {
+        HapticFeedback.vibrate();
+      }
+      setState(() {});
     });
     _sendLocation();
     _pollRide();
@@ -151,6 +185,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
   Future<void> _sendLocation() async {
     final pos = await currentPosition();
     if (pos == null || !mounted) return;
+    setState(() => _myPos = {'lat': pos.latitude, 'lng': pos.longitude});
     try {
       await context.read<AppState>().api.post('/api/driver/location', {'lat': pos.latitude, 'lng': pos.longitude});
     } catch (_) {}
@@ -166,6 +201,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
         _current = cur.isEmpty ? null : cur;
         _offer = off.isEmpty ? null : off;
       });
+      _updateRing();
     } catch (_) {}
   }
 
@@ -189,6 +225,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
   }
 
   Future<void> _act(String path, [Object? body]) async {
+    _stopRing();
     try {
       await context.read<AppState>().api.post(path, body);
       await _pollRide();
@@ -446,7 +483,28 @@ class _DriverDashboardState extends State<DriverDashboard> {
           ],
         ]),
         const SizedBox(height: 12),
+        _tripMap(r, person),
+        const SizedBox(height: 8),
+        _routeLine(Icons.radio_button_checked_rounded, RbColors.success, context.tr('pickup'), '${r['pickupAddress'] ?? ''}', ''),
+        _routeLine(Icons.location_on_rounded, RbColors.danger, context.tr('drop'), '${r['dropAddress'] ?? ''}', ''),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 48,
+          child: FilledButton.tonalIcon(
+            key: const Key('driver_navigate'),
+            onPressed: () => st == 'STARTED'
+                ? navigateTo(context, toDouble(r['dropLat']), toDouble(r['dropLng']))
+                : navigateTo(context, toDouble(r['pickupLat']), toDouble(r['pickupLng'])),
+            icon: const Icon(Icons.navigation_rounded),
+            label: Text(context.tr(st == 'STARTED' ? 'navigate_to_drop' : 'navigate_to_pickup')),
+          ),
+        ),
+        const SizedBox(height: 12),
         if (person != null) KeyValueRow(context.tr('customer'), '${person['name'] ?? ''}'),
+        if (person != null) ...[
+          const SizedBox(height: 4),
+          RideContactBar(rideId: toInt(id), phone: person['phone'] as String?, name: '${person['name'] ?? ''}', driverSide: true),
+        ],
         if (person?['userId'] != null)
           Align(
             alignment: AlignmentDirectional.centerEnd,
@@ -496,6 +554,43 @@ class _DriverDashboardState extends State<DriverDashboard> {
             child: Text(context.tr('cancel_ride_penalty')),
           ),
       ]),
+    );
+  }
+
+  /// Small live map: the driver (this phone), pickup and drop.
+  Widget _tripMap(Map<String, dynamic> r, Map<String, dynamic>? person) {
+    final pickup = LatLng(toDouble(r['pickupLat']), toDouble(r['pickupLng']));
+    final drop = LatLng(toDouble(r['dropLat']), toDouble(r['dropLng']));
+    LatLng? me;
+    if (_myPos != null) {
+      me = LatLng(toDouble(_myPos!['lat']), toDouble(_myPos!['lng']));
+    } else if (person?['driverLat'] != null) {
+      me = LatLng(toDouble(person!['driverLat']), toDouble(person['driverLng']));
+    }
+    final started = r['status'] == 'STARTED';
+    final pts = [?me, started ? drop : pickup];
+    final fit = pts.length > 1 && (pts[0].latitude != pts[1].latitude || pts[0].longitude != pts[1].longitude);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        height: 200,
+        child: FlutterMap(
+          key: ValueKey('trip_map_${r['id']}_${r['status']}'),
+          options: MapOptions(
+            initialCenter: me ?? pickup,
+            initialZoom: 15,
+            initialCameraFit: fit ? CameraFit.coordinates(coordinates: pts, padding: const EdgeInsets.all(40), maxZoom: 17) : null,
+          ),
+          children: [
+            osmTiles(),
+            MarkerLayer(markers: [
+              pin(pickup, RbColors.success, Icons.trip_origin_rounded, context.tr('pickup')),
+              pin(drop, RbColors.danger, Icons.place_rounded, context.tr('drop')),
+              if (me != null) pin(me, Theme.of(context).colorScheme.primary, vehicleIcon('${r['vehicleType']}'), context.tr('you')),
+            ]),
+          ],
+        ),
+      ),
     );
   }
 

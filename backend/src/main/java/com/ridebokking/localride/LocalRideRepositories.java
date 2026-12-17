@@ -51,4 +51,8 @@ public final class LocalRideRepositories {
     public interface RideLocationPointRepository extends JpaRepository<RideLocationPoint, Long> {
         List<RideLocationPoint> findByRideIdOrderByRecordedAtAsc(Long rideId);
     }
+
+    public interface RideMessageRepository extends JpaRepository<RideMessage, Long> {
+        List<RideMessage> findTop200ByRideIdAndIdGreaterThanOrderByIdAsc(Long rideId, Long afterId);
+    }
 }

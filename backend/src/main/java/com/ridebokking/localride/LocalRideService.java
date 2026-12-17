@@ -217,6 +217,13 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
                 person.put("userId", r.getCustomerUserId()); // for Report / Block
             }
             boolean live = Set.of(LocalRide.ACCEPTED, LocalRide.ARRIVED, LocalRide.STARTED).contains(r.getStatus());
+            // Phone of the other person, only while the ride is live, so the driver and customer can call each other.
+            if (live) {
+                Map<String, Object> who = person;
+                users.findById(forCustomer ? r.getDriverUserId() : r.getCustomerUserId())
+                        .map(User::getPhone).filter(ph -> ph != null && !ph.isBlank())
+                        .ifPresent(ph -> who.put("phone", ph));
+            }
             if (p != null && live && p.getCurrentLat() != null) {
                 person.put("driverLat", p.getCurrentLat());
                 person.put("driverLng", p.getCurrentLng());

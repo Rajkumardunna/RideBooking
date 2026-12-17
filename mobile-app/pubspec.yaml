@@ -49,6 +49,8 @@ dependencies:
   url_launcher: ^6.3.1
   # Razorpay Standard Checkout (hosted DEV: TEST keys only, enforced by the server).
   razorpay_flutter: ^1.4.7
+  # Rings the phone's ringtone (and vibrates) when a new LocalRide request reaches the driver.
+  flutter_ringtone_player: ^4.0.0+4
 
 dev_dependencies:
   flutter_test:

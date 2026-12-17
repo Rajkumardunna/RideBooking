@@ -218,6 +218,61 @@ class LocalRideIT extends RideITBase {
     }
 
     @Test
+    void inRideChatAndPhonesOnlyForParticipantsWhileLive() throws Exception {
+        // Zone: north-east (17.52, 78.62)
+        double lat = 17.52, lng = 78.62;
+        var driver = eligible("BIKE", lat + 0.001, lng);
+        var customer = newUser("IT Customer chat");
+        String cTok = login(customer.phone());
+        String dTok = login(driver.phone());
+        long rideId = book(cTok, "BIKE", lat, lng, lat + 0.02, lng + 0.02);
+
+        // Searching: no driver yet, chat is closed
+        postJson("/api/localride/rides/" + rideId + "/messages", cTok, Map.of("text", "hello"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));
+
+        long offerId = readLong(get("/api/driver/localride/offer", dTok).andExpect(status().isOk()), "$.offerId");
+        postJson("/api/driver/localride/offers/" + offerId + "/accept", dTok, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.person.phone").value(customer.phone()));
+        get("/api/localride/rides/" + rideId, cTok).andExpect(jsonPath("$.person.phone").value(driver.phone()));
+        get("/api/driver/localride/current", dTok).andExpect(jsonPath("$.ride.pickupLat").value(lat))
+                .andExpect(jsonPath("$.person.phone").value(customer.phone()));
+
+        long first = readLong(postJson("/api/localride/rides/" + rideId + "/messages", cTok, Map.of("text", "  Near the gate  "))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.text").value("Near the gate"))
+                .andExpect(jsonPath("$.mine").value(true)), "$.id");
+        postJson("/api/driver/localride/rides/" + rideId + "/messages", dTok, Map.of("text", "Coming in 2 min")).andExpect(status().isOk());
+        postJson("/api/driver/localride/rides/" + rideId + "/messages", dTok, Map.of("text", " "))
+                .andExpect(status().isBadRequest());
+
+        get("/api/driver/localride/rides/" + rideId + "/messages", dTok).andExpect(status().isOk())
+                .andExpect(jsonPath("$.canSend").value(true))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].from").value("CUSTOMER"))
+                .andExpect(jsonPath("$.items[0].mine").value(false))
+                .andExpect(jsonPath("$.items[1].mine").value(true));
+        get("/api/localride/rides/" + rideId + "/messages?after=" + first, cTok)
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].text").value("Coming in 2 min"));
+
+        // A stranger can neither read nor write
+        String other = login(TestAccounts.CUSTOMER_FEMALE);
+        get("/api/localride/rides/" + rideId + "/messages", other).andExpect(status().isNotFound());
+        postJson("/api/localride/rides/" + rideId + "/messages", other, Map.of("text", "x")).andExpect(status().isNotFound());
+
+        // After the ride: history stays readable, sending is closed, phones are hidden
+        String otp = rides.findById(rideId).orElseThrow().getRideOtp();
+        postJson("/api/driver/localride/rides/" + rideId + "/arrived", dTok, null).andExpect(status().isOk());
+        postJson("/api/driver/localride/rides/" + rideId + "/start", dTok, Map.of("otp", otp)).andExpect(status().isOk());
+        postJson("/api/driver/localride/rides/" + rideId + "/complete", dTok, null).andExpect(status().isOk());
+        get("/api/localride/rides/" + rideId + "/messages", cTok)
+                .andExpect(jsonPath("$.canSend").value(false)).andExpect(jsonPath("$.items.length()").value(2));
+        postJson("/api/localride/rides/" + rideId + "/messages", cTok, Map.of("text", "thanks"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHAT_CLOSED"));
+        get("/api/localride/rides/" + rideId, cTok).andExpect(jsonPath("$.person.phone").doesNotExist());
+    }
+
+    @Test
     void cancellationFeeRules() throws Exception {
         // Zone: east (17.40, 78.62)
         double lat = 17.40, lng = 78.62;

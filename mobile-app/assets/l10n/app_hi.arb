@@ -682,5 +682,19 @@
   "bus_tickets": "बस टिकट",
   "could_not_open": "इस फ़ोन पर नहीं खुल सका।",
   "bus_ticket": "बस टिकट",
-  "bus_location_updated": "बस की लोकेशन {time} पर अपडेट हुई। नक्शा अपने आप रीफ़्रेश होता है।"
+  "bus_location_updated": "बस की लोकेशन {time} पर अपडेट हुई। नक्शा अपने आप रीफ़्रेश होता है।",
+  "call": "कॉल",
+  "chat": "चैट",
+  "phone_not_available": "फ़ोन नंबर उपलब्ध नहीं है।",
+  "navigate_to_pickup": "पिकअप तक रास्ता दिखाएँ",
+  "navigate_to_drop": "ड्रॉप तक रास्ता दिखाएँ",
+  "chat_empty": "अभी कोई मैसेज नहीं। हैलो कहें!",
+  "chat_closed": "चैट केवल राइड के दौरान उपलब्ध है।",
+  "chat_type_message": "मैसेज लिखें",
+  "chat_q_driver_coming": "मैं आ रहा हूँ",
+  "chat_q_driver_arrived": "मैं पिकअप पर पहुँच गया हूँ",
+  "chat_q_driver_where": "आप ठीक कहाँ हैं?",
+  "chat_q_customer_coming": "मैं आ रहा हूँ",
+  "chat_q_customer_here": "मैं पिकअप पॉइंट पर हूँ",
+  "chat_q_customer_wait": "कृपया 2 मिनट रुकें"
 }
