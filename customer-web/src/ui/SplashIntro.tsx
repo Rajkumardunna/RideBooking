@@ -20,6 +20,10 @@ const HORIZON: Record<DayPart, [string, number]> = { morning: MOONLIGHT, afterno
  *  visitor's own state (lib/routePlaces.ts). */
 export const SLOTS: [number, number][] = [[0.5, 0], [0.8, 0.24], [0.68, 0.62], [0.52, 1], [0.22, 0.7], [0.26, 0.24]];
 export const ORDER = [0, 1, 2, 3, 4, 5, 0];
+/** Eight stops (the default before the state is known): Pothavaram on top, then clockwise. */
+export const SLOTS8: [number, number][] = [[0.5, 0], [0.78, 0.12], [0.88, 0.45], [0.74, 0.8], [0.5, 1], [0.26, 0.8], [0.12, 0.45], [0.22, 0.12]];
+export const slotsFor = (count: number) => (count >= 8 ? SLOTS8 : SLOTS);
+export const orderFor = (count: number) => [...slotsFor(count).map((_, i) => i), 0];
 const SKIP_PATHS = /^\/(t|b|share|verify-email)(\/|$)/;
 const SEEN_KEY = 'rb.splash.seen';
 const COUNT_KEY = 'rb.splash.visits';
@@ -75,11 +79,12 @@ function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, par
     cx.fillStyle = rg; cx.fillRect(x - r, y - r, r * 2, r * 2);
   };
   // Map box: wide screens keep it centred and not too wide.
+  const slots = slotsFor(places.length), order = orderFor(places.length);
   const mw = Math.min(W, 560), mx = (W - mw) / 2, top = H * 0.58, mh = H * 0.25;
-  const pt = (i: number): [number, number] => [mx + mw * SLOTS[i][0], top + mh * SLOTS[i][1]];
+  const pt = (i: number): [number, number] => [mx + mw * slots[i][0], top + mh * slots[i][1]];
   const at = (s: number): [number, number] => {
-    const n = ORDER.length - 1, f = Math.min(1, Math.max(0, s)) * n, i = Math.min(n - 1, Math.floor(f)), k = f - i;
-    const a = pt(ORDER[i]), b = pt(ORDER[i + 1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - H * 0.05], u = 1 - k;
+    const n = order.length - 1, f = Math.min(1, Math.max(0, s)) * n, i = Math.min(n - 1, Math.floor(f)), k = f - i;
+    const a = pt(order[i]), b = pt(order[i + 1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - H * 0.05], u = 1 - k;
     return [u * u * a[0] + 2 * u * k * m[0] + k * k * b[0], u * u * a[1] + 2 * u * k * m[1] + k * k * b[1]];
   };
   cx.fillStyle = 'rgba(255,255,255,.07)';
@@ -96,7 +101,7 @@ function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, par
   if (prog < 1) { const [x, y] = at(hd); glow(x, y, 40, '255,220,140', 0.9); }
   cx.restore();
   cx.textAlign = 'center';
-  SLOTS.forEach((_, i) => {
+  slots.forEach((_, i) => {
     // Pothavaram (the start) is gold and larger, with its name above the dot so it reads first.
     const [x, y] = pt(i), pu = (t * 0.8 + i) % 2, start = i === 0, col = start ? '255,220,140' : '51,240,181';
     glow(x, y, start ? 34 : 26, col, start ? 0.5 : 0.35);

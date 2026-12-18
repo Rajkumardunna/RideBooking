@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blessingFor, BLESSINGS, dayPartOf, GREETINGS, splashWordsFrom } from '../lib/splashWords';
-import { ORDER, shouldShowSplash, SLOTS, SplashIntro, SPLASH_MS } from '../ui/SplashIntro';
+import { ORDER, orderFor, shouldShowSplash, SLOTS, SLOTS8, slotsFor, SplashIntro, SPLASH_MS } from '../ui/SplashIntro';
 import { rememberSplashStateAt, ROUTE_START, routePlacesFor, STATE_PLACES, stateNear } from '../lib/routePlaces';
 
 describe('start intro words', () => {
@@ -41,18 +41,20 @@ describe('route of stars places', () => {
     expect(ROUTE_START).toBe('Pothavaram');
     expect(ORDER[0]).toBe(0);
     expect(ORDER[ORDER.length - 1]).toBe(0);
-    for (const s of SLOTS.slice(1)) expect(s[1]).toBeGreaterThan(SLOTS[0][1]);
+    for (const sl of [SLOTS, SLOTS8]) for (const s of sl.slice(1)) expect(s[1]).toBeGreaterThan(sl[0][1]);
+    expect(orderFor(8)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0]);
     for (const st of [null, 'Gujarat', 'Telangana', 'Andhra Pradesh', 'Nowhere']) {
       const p = routePlacesFor(st);
       expect(p[0]).toBe('Pothavaram');
-      expect(p).toHaveLength(SLOTS.length);
+      expect(p).toHaveLength(slotsFor(p.length).length);
+      expect(p.length).toBe(st === null || st === 'Nowhere' ? 8 : 6);
     }
   });
 
   it("places follow the visitor's state; unknown state shows Vizag first after Pothavaram", () => {
     expect(routePlacesFor('Gujarat')).toEqual(['Pothavaram', 'Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar']);
     expect(routePlacesFor('telangana')[1]).toBe('Hyderabad');
-    expect(routePlacesFor(null)).toEqual(['Pothavaram', 'Vizag', 'Hyderabad', 'Vijayawada', 'Warangal', 'Tirupati']);
+    expect(routePlacesFor(null)).toEqual(['Pothavaram', 'Vizag', 'Hyderabad', 'Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai']);
     expect(stateNear(23.03, 72.58)).toBe('Gujarat');
     expect(stateNear(17.44, 78.38)).toBe('Telangana');
     expect(stateNear(17.72, 83.3)).toBe('Andhra Pradesh');

@@ -140,13 +140,18 @@ void main() {
     test('route of stars: always starts and ends at Pothavaram, the top stop', () {
       expect(routeOrder.first, 0);
       expect(routeOrder.last, 0);
-      for (final c in routeSlots.skip(1)) {
-        expect(c.$2, greaterThan(routeSlots.first.$2));
+      for (final slots in [routeSlots, routeSlots8]) {
+        for (final c in slots.skip(1)) {
+          expect(c.$2, greaterThan(slots.first.$2));
+        }
       }
+      expect(routeOrderFor(8), [0, 1, 2, 3, 4, 5, 6, 7, 0]);
+      expect(routeOrderFor(6), routeOrder);
       for (final st in [null, 'Gujarat', 'Telangana', 'Andhra Pradesh', 'Nowhere']) {
         final p = routePlacesFor(st);
         expect(p.first, 'Pothavaram', reason: '$st');
-        expect(p, hasLength(routeSlots.length), reason: '$st');
+        expect(p, hasLength(routeSlotsFor(p.length).length), reason: '$st');
+        expect(p.length, st == 'Nowhere' || st == null ? 8 : 6, reason: '$st');
       }
       expect(RouteStarsPainter(seconds: ValueNotifier(0), part: DayPart.night, mapTop: 0.5, mapBottom: 0.8,
               centre: Offset.zero, logo: 80, glow: 0, reveal: 1).places.first, 'Pothavaram');
@@ -156,7 +161,7 @@ void main() {
       expect(routePlacesFor('Gujarat'), ['Pothavaram', 'Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar']);
       expect(routePlacesFor('TELANGANA').skip(1).first, 'Hyderabad');
       expect(routePlacesFor('Orissa').skip(1).first, 'Bhubaneswar');
-      expect(routePlacesFor(null), ['Pothavaram', 'Vizag', 'Hyderabad', 'Vijayawada', 'Warangal', 'Tirupati']);
+      expect(routePlacesFor(null), ['Pothavaram', 'Vizag', 'Hyderabad', 'Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai']);
       expect(stateNear(23.03, 72.58), 'Gujarat'); // Ahmedabad
       expect(stateNear(17.44, 78.38), 'Telangana'); // Hyderabad, Hitec City
       expect(stateNear(17.72, 83.30), 'Andhra Pradesh'); // Vizag

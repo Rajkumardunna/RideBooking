@@ -46,8 +46,29 @@ const routeSlots = <(double, double)>[
   (0.26, 0.24),
 ];
 
+/// Eight stops (the default before the user's state is known): Pothavaram on top, then clockwise.
+const routeSlots8 = <(double, double)>[
+  (0.50, 0.0),
+  (0.78, 0.12),
+  (0.88, 0.45),
+  (0.74, 0.80),
+  (0.50, 1.0),
+  (0.26, 0.80),
+  (0.12, 0.45),
+  (0.22, 0.12),
+];
+
 /// The order the route visits the stops: from Pothavaram round the loop and back to Pothavaram.
 const routeOrder = [0, 1, 2, 3, 4, 5, 0];
+
+/// Stop positions for [count] places (8 for the default route, otherwise 6).
+List<(double, double)> routeSlotsFor(int count) => count >= 8 ? routeSlots8 : routeSlots;
+
+/// Visiting order for [count] places: 0, 1, ..., last, back to 0.
+List<int> routeOrderFor(int count) {
+  final n = routeSlotsFor(count).length;
+  return [for (var i = 0; i < n; i++) i, 0];
+}
 
 /// Where the glowing head of the route is: 0..1 along the loop, then a short pause before it starts again.
 double routeProgress(double seconds) => (seconds * 0.12) % 1.15;
@@ -67,8 +88,11 @@ class RouteStarsPainter extends CustomPainter {
   })  : places = places ?? routePlacesFor(null),
         super(repaint: seconds);
 
-  /// Stop names, one per [routeSlots] entry; the first is always Pothavaram.
+  /// Stop names, one per slot; the first is always Pothavaram.
   final List<String> places;
+
+  late final List<(double, double)> _slots = routeSlotsFor(places.length);
+  late final List<int> _order = routeOrderFor(places.length);
 
   final ValueListenable<double> seconds;
   final DayPart part;
@@ -95,18 +119,18 @@ class RouteStarsPainter extends CustomPainter {
 
   /// City [i] in screen coordinates.
   Offset city(int i, Size size) {
-    final c = routeSlots[i];
+    final c = _slots[i];
     final top = size.height * mapTop, h = size.height * (mapBottom - mapTop);
     return Offset(size.width * c.$1, top + h * c.$2);
   }
 
   /// Point at [s] (0..1) along the route loop: curved hops between cities.
   Offset pointAt(double s, Size size) {
-    final n = routeOrder.length - 1;
+    final n = _order.length - 1;
     final f = s.clamp(0.0, 1.0) * n;
     final i = math.min(n - 1, f.floor());
     final k = f - i;
-    final a = city(routeOrder[i], size), b = city(routeOrder[i + 1], size);
+    final a = city(_order[i], size), b = city(_order[i + 1], size);
     final m = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2 - size.height * 0.05);
     final u = 1 - k;
     return a * (u * u) + m * (2 * u * k) + b * (k * k);
@@ -208,7 +232,7 @@ class RouteStarsPainter extends CustomPainter {
     }
 
     // Places: soft light, a ring pulsing out, a bright dot and the name. Pothavaram (the start) is gold and larger.
-    for (var i = 0; i < routeSlots.length; i++) {
+    for (var i = 0; i < _slots.length; i++) {
       final c = city(i, size);
       final start = i == 0;
       final col = start ? _cometGold : routeGlow;

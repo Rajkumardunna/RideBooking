@@ -4,11 +4,11 @@
  * - The route ALWAYS starts at Pothavaram (the owner's home village), at the top of the map, in every state.
  * - The other five stops are well-known places of the visitor's state (Gujarat: Ahmedabad, Surat...).
  * - The state comes from the browser's location, read only when the visitor already allowed location for this
- *   site (the intro never asks). Until a state is known, Vizag, Hyderabad, Vijayawada, Warangal and Tirupati are shown.
+ *   site (the intro never asks). Until a state is known: Vizag, Hyderabad, Delhi, Mumbai, Bengaluru, Kolkata, Chennai.
  */
 export const ROUTE_START = 'Pothavaram';
-/** Unknown state: Telugu-state places, Vizag right after Pothavaram (owner's choice, 18-Dec-2026). */
-export const NEUTRAL_PLACES = ['Vizag', 'Hyderabad', 'Vijayawada', 'Warangal', 'Tirupati'];
+/** Unknown state: after Pothavaram come Vizag, Hyderabad, then big cities across India (owner's choice, 18-Dec-2026). 8 stops. */
+export const NEUTRAL_PLACES = ['Vizag', 'Hyderabad', 'Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai'];
 const STATE_KEY = 'rb.splash.state';
 
 /** State, its five route places, and points [lat, lng] inside it used to find the state from a location. */
@@ -69,11 +69,11 @@ export function stateNear(lat: number, lng: number): string | null {
   return bestD <= 2.25 * 2.25 ? best : null;
 }
 
-/** The six stops: Pothavaram first, then the state's five places (or the all-India five). */
+/** Pothavaram first, then the state's five places (6 stops), or the default seven when the state is unknown (8 stops). */
 export function routePlacesFor(state: string | null | undefined): string[] {
   const s = canonicalState(state);
-  const five = s ? STATE_PLACES.find(([n]) => n === s)![1] : NEUTRAL_PLACES;
-  return [ROUTE_START, ...five.filter((p) => p !== ROUTE_START).slice(0, 5)];
+  if (!s) return [ROUTE_START, ...NEUTRAL_PLACES];
+  return [ROUTE_START, ...STATE_PLACES.find(([n]) => n === s)![1].filter((p) => p !== ROUTE_START).slice(0, 5)];
 }
 
 export function savedSplashState(): string | null {

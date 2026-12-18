@@ -3,16 +3,16 @@
 /// - The other five stops are well-known places of the state the phone is in, so someone in Gujarat sees
 ///   Ahmedabad, Surat... and someone in Telangana sees Hyderabad, Warangal...
 /// - The state comes from the phone's last known location, read only when location permission was already
-///   given (the splash never asks for it). Until a state is known, Vizag, Hyderabad, Vijayawada, Warangal and Tirupati are shown.
+///   given (the splash never asks for it). Until a state is known: Vizag, Hyderabad, Delhi, Mumbai, Bengaluru, Kolkata, Chennai.
 library;
 
 import 'dart:math' as math;
 
 const splashRouteStart = 'Pothavaram';
 
-/// Shown when the state is not known yet (first open, no location permission, or outside India): Telugu-state
-/// places, Vizag right after Pothavaram (owner's choice, 18-Dec-2026).
-const neutralRoutePlaces = ['Vizag', 'Hyderabad', 'Vijayawada', 'Warangal', 'Tirupati'];
+/// Shown after Pothavaram when the state is not known yet (first open, no location permission, outside India):
+/// Vizag, Hyderabad, then the big cities across India (owner's choice, 18-Dec-2026). Seven places, 8 stops.
+const neutralRoutePlaces = ['Vizag', 'Hyderabad', 'Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai'];
 
 /// State, its five route places, and points (lat, lng) inside it used to find the state from a location.
 const statePlaces = <(String, List<String>, List<(double, double)>)>[
@@ -305,9 +305,11 @@ String? stateNear(double lat, double lng) {
   return bestD <= 2.25 * 2.25 ? best : null;
 }
 
-/// The six route stops for [state]: Pothavaram first, then the state's five places (or the all-India five).
+/// The route stops for [state]: Pothavaram first, then the state's five places (6 stops), or the default
+/// seven when the state is not known (8 stops).
 List<String> routePlacesFor(String? state) {
   final s = canonicalState(state);
-  final five = s == null ? neutralRoutePlaces : statePlaces.firstWhere((e) => e.$1 == s).$2;
+  if (s == null) return [splashRouteStart, ...neutralRoutePlaces];
+  final five = statePlaces.firstWhere((e) => e.$1 == s).$2;
   return [splashRouteStart, ...five.where((p) => p != splashRouteStart).take(5)];
 }
