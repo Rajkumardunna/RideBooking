@@ -17,21 +17,22 @@ const routeGlow = Color(0xFF33F0B5);
 const _cometGold = Color(0xFFFFDC8C);
 
 /// Sky colours (top, middle, bottom) for each part of the day.
-/// Richer, deeper skies (18-Dec-2026): a dawn sky with a sunrise glow, a bright teal afternoon, a sunset evening
-/// and a deep blue night with a moonlit haze.
+/// The deep blue night sky with a moonlit haze, at every time of day (owner picked the night look on 18-Dec-2026).
+const _nightSky = [Color(0xFF01030F), Color(0xFF0A1744), Color(0xFF1D3275)];
 const routeSky = <DayPart, List<Color>>{
-  DayPart.morning: [Color(0xFF140F52), Color(0xFF5A2D8C), Color(0xFFF2875E)],
-  DayPart.afternoon: [Color(0xFF052A4D), Color(0xFF0A6C8C), Color(0xFF22B3A0)],
-  DayPart.evening: [Color(0xFF16072E), Color(0xFF6A1B5C), Color(0xFFE0584A)],
-  DayPart.night: [Color(0xFF01030F), Color(0xFF0A1744), Color(0xFF1D3275)],
+  DayPart.morning: _nightSky,
+  DayPart.afternoon: _nightSky,
+  DayPart.evening: _nightSky,
+  DayPart.night: _nightSky,
 };
 
-/// Warm (or moonlit) light rising from the horizon at the bottom of the sky, and how strong it is.
+/// Moonlit light rising from the horizon at the bottom of the sky, and how strong it is (same at every time).
+const _moonlight = (Color(0xFF5B7CFF), 0.35);
 const routeHorizon = <DayPart, (Color, double)>{
-  DayPart.morning: (Color(0xFFFFC56E), 0.55),
-  DayPart.afternoon: (Color(0xFF8CF5DC), 0.30),
-  DayPart.evening: (Color(0xFFFF9E57), 0.55),
-  DayPart.night: (Color(0xFF5B7CFF), 0.35),
+  DayPart.morning: _moonlight,
+  DayPart.afternoon: _moonlight,
+  DayPart.evening: _moonlight,
+  DayPart.night: _moonlight,
 };
 
 /// Where the six stops sit inside the map box (0..1 across, 0..1 down). The first slot, top centre, is always
@@ -145,8 +146,8 @@ class RouteStarsPainter extends CustomPainter {
     _glow(canvas, Offset(size.width / 2, size.height * 1.05), math.max(size.width, size.height) * 0.6, hc, ha);
     _glow(canvas, Offset(size.width * 0.8, size.height * 0.18), size.width * 0.6, sky[1], 0.45);
 
-    // Stars (fewer and fainter in the afternoon).
-    final starAlpha = part == DayPart.afternoon ? 0.45 : 0.9;
+    // Stars (the same night sky at every time of day).
+    const starAlpha = 0.9;
     final star = Paint();
     for (final s in rich ? _stars : _stars.take(70)) {
       final tw = 0.5 + 0.5 * math.sin(sec * s.$5 + s.$4);

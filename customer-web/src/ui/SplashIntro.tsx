@@ -10,16 +10,12 @@ import { dayPartOf, splashWordsFrom, type DayPart, type SplashText } from '../li
  * - Not shown on ticket, booking-ticket, shared-trip and email-check links (people open those to check something fast).
  * - Reduced motion: a still picture for a shorter time.
  */
-export const SKY: Record<DayPart, [string, string, string]> = {
-  morning: ['#140f52', '#5a2d8c', '#f2875e'],
-  afternoon: ['#052a4d', '#0a6c8c', '#22b3a0'],
-  evening: ['#16072e', '#6a1b5c', '#e0584a'],
-  night: ['#01030f', '#0a1744', '#1d3275'],
-};
-/** Light rising from the horizon (r,g,b and strength): sunrise, bright teal, sunset, moonlit haze. */
-const HORIZON: Record<DayPart, [string, number]> = {
-  morning: ['255,197,110', 0.55], afternoon: ['140,245,220', 0.3], evening: ['255,158,87', 0.55], night: ['91,124,255', 0.35],
-};
+/** The deep blue night sky at every time of day (owner picked the night look on 18-Dec-2026). */
+const NIGHT_SKY: [string, string, string] = ['#01030f', '#0a1744', '#1d3275'];
+export const SKY: Record<DayPart, [string, string, string]> = { morning: NIGHT_SKY, afternoon: NIGHT_SKY, evening: NIGHT_SKY, night: NIGHT_SKY };
+/** Moonlit light rising from the horizon (r,g,b and strength). */
+const MOONLIGHT: [string, number] = ['91,124,255', 0.35];
+const HORIZON: Record<DayPart, [string, number]> = { morning: MOONLIGHT, afternoon: MOONLIGHT, evening: MOONLIGHT, night: MOONLIGHT };
 /** Where the six stops sit in the map box. Slot 0, top centre, is always Pothavaram; the names follow the
  *  visitor's own state (lib/routePlaces.ts). */
 export const SLOTS: [number, number][] = [[0.5, 0], [0.8, 0.24], [0.68, 0.62], [0.52, 1], [0.22, 0.7], [0.26, 0.24]];
@@ -68,7 +64,7 @@ function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, par
   };
   haze(W / 2, H * 1.05, Math.max(W, H) * 0.6, HORIZON[part][0], HORIZON[part][1]);
   haze(W * 0.8, H * 0.18, W * 0.6, hexRgb(sky[1]), 0.45);
-  const sa = part === 'afternoon' ? 0.45 : 0.9;
+  const sa = 0.9;
   for (const [x, y, r, p, s] of stars) {
     cx.fillStyle = `rgba(255,255,255,${sa * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * s + p)))})`;
     cx.beginPath(); cx.arc(x * W, y * H, r, 0, 7); cx.fill();
