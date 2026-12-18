@@ -3,15 +3,16 @@
 /// - The other five stops are well-known places of the state the phone is in, so someone in Gujarat sees
 ///   Ahmedabad, Surat... and someone in Telangana sees Hyderabad, Warangal...
 /// - The state comes from the phone's last known location, read only when location permission was already
-///   given (the splash never asks for it). Until a state is known, five big cities across India are shown.
+///   given (the splash never asks for it). Until a state is known, Vizag, Hyderabad, Vijayawada, Warangal and Tirupati are shown.
 library;
 
 import 'dart:math' as math;
 
 const splashRouteStart = 'Pothavaram';
 
-/// Shown when the state is not known yet (first open, no location permission, or outside India).
-const neutralRoutePlaces = ['Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai'];
+/// Shown when the state is not known yet (first open, no location permission, or outside India): Telugu-state
+/// places, Vizag right after Pothavaram (owner's choice, 18-Dec-2026).
+const neutralRoutePlaces = ['Vizag', 'Hyderabad', 'Vijayawada', 'Warangal', 'Tirupati'];
 
 /// State, its five route places, and points (lat, lng) inside it used to find the state from a location.
 const statePlaces = <(String, List<String>, List<(double, double)>)>[

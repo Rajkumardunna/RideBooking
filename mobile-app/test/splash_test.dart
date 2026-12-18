@@ -152,11 +152,11 @@ void main() {
               centre: Offset.zero, logo: 80, glow: 0, reveal: 1).places.first, 'Pothavaram');
     });
 
-    test('route places follow the user\'s state: Gujarat sees Gujarat places, unknown sees all-India places', () {
+    test('route places follow the user\'s state: Gujarat sees Gujarat places, unknown sees Vizag first after Pothavaram', () {
       expect(routePlacesFor('Gujarat'), ['Pothavaram', 'Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar']);
       expect(routePlacesFor('TELANGANA').skip(1).first, 'Hyderabad');
       expect(routePlacesFor('Orissa').skip(1).first, 'Bhubaneswar');
-      expect(routePlacesFor(null), ['Pothavaram', 'Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai']);
+      expect(routePlacesFor(null), ['Pothavaram', 'Vizag', 'Hyderabad', 'Vijayawada', 'Warangal', 'Tirupati']);
       expect(stateNear(23.03, 72.58), 'Gujarat'); // Ahmedabad
       expect(stateNear(17.44, 78.38), 'Telangana'); // Hyderabad, Hitec City
       expect(stateNear(17.72, 83.30), 'Andhra Pradesh'); // Vizag

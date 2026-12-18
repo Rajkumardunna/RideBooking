@@ -4,10 +4,11 @@
  * - The route ALWAYS starts at Pothavaram (the owner's home village), at the top of the map, in every state.
  * - The other five stops are well-known places of the visitor's state (Gujarat: Ahmedabad, Surat...).
  * - The state comes from the browser's location, read only when the visitor already allowed location for this
- *   site (the intro never asks). Until a state is known, five big cities across India are shown.
+ *   site (the intro never asks). Until a state is known, Vizag, Hyderabad, Vijayawada, Warangal and Tirupati are shown.
  */
 export const ROUTE_START = 'Pothavaram';
-export const NEUTRAL_PLACES = ['Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai'];
+/** Unknown state: Telugu-state places, Vizag right after Pothavaram (owner's choice, 18-Dec-2026). */
+export const NEUTRAL_PLACES = ['Vizag', 'Hyderabad', 'Vijayawada', 'Warangal', 'Tirupati'];
 const STATE_KEY = 'rb.splash.state';
 
 /** State, its five route places, and points [lat, lng] inside it used to find the state from a location. */

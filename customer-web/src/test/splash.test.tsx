@@ -49,10 +49,10 @@ describe('route of stars places', () => {
     }
   });
 
-  it("places follow the visitor's state; unknown state shows all-India places", () => {
+  it("places follow the visitor's state; unknown state shows Vizag first after Pothavaram", () => {
     expect(routePlacesFor('Gujarat')).toEqual(['Pothavaram', 'Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar']);
     expect(routePlacesFor('telangana')[1]).toBe('Hyderabad');
-    expect(routePlacesFor(null)).toEqual(['Pothavaram', 'Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai']);
+    expect(routePlacesFor(null)).toEqual(['Pothavaram', 'Vizag', 'Hyderabad', 'Vijayawada', 'Warangal', 'Tirupati']);
     expect(stateNear(23.03, 72.58)).toBe('Gujarat');
     expect(stateNear(17.44, 78.38)).toBe('Telangana');
     expect(stateNear(17.72, 83.3)).toBe('Andhra Pradesh');
