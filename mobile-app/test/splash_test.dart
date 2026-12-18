@@ -7,6 +7,7 @@ import 'package:ridebokking/core/branding.dart';
 import 'package:ridebokking/core/journey_quotes.dart';
 import 'package:ridebokking/core/models.dart';
 import 'package:ridebokking/core/splash_messages.dart';
+import 'package:ridebokking/core/route_places.dart';
 import 'package:ridebokking/features/intro/journey_splash.dart';
 import 'package:ridebokking/features/intro/route_stars_scene.dart';
 
@@ -122,7 +123,7 @@ void main() {
           seconds: ValueNotifier(0), part: DayPart.night, mapTop: 0.56, mapBottom: 0.83,
           centre: const Offset(200, 120), logo: 80, glow: 1, reveal: 1);
       const size = Size(400, 800);
-      for (var i = 0; i < routeCities.length; i++) {
+      for (var i = 0; i < routeSlots.length; i++) {
         final c = p.city(i, size);
         expect(c.dx, inInclusiveRange(20, 380));
         expect(c.dy, inInclusiveRange(800 * 0.56, 800 * 0.83));
@@ -133,6 +134,44 @@ void main() {
       expect(routeProgress(5), closeTo(0.6, 1e-9));
       expect(routeProgress(1.15 / 0.12), closeTo(0, 1e-9)); // starts again
       expect(routeSky.keys, unorderedEquals(DayPart.values));
+      expect(routeHorizon.keys, unorderedEquals(DayPart.values));
+    });
+
+    test('route of stars: always starts and ends at Pothavaram, the top stop', () {
+      expect(routeOrder.first, 0);
+      expect(routeOrder.last, 0);
+      for (final c in routeSlots.skip(1)) {
+        expect(c.$2, greaterThan(routeSlots.first.$2));
+      }
+      for (final st in [null, 'Gujarat', 'Telangana', 'Andhra Pradesh', 'Nowhere']) {
+        final p = routePlacesFor(st);
+        expect(p.first, 'Pothavaram', reason: '$st');
+        expect(p, hasLength(routeSlots.length), reason: '$st');
+      }
+      expect(RouteStarsPainter(seconds: ValueNotifier(0), part: DayPart.night, mapTop: 0.5, mapBottom: 0.8,
+              centre: Offset.zero, logo: 80, glow: 0, reveal: 1).places.first, 'Pothavaram');
+    });
+
+    test('route places follow the user\'s state: Gujarat sees Gujarat places, unknown sees all-India places', () {
+      expect(routePlacesFor('Gujarat'), ['Pothavaram', 'Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar']);
+      expect(routePlacesFor('TELANGANA').skip(1).first, 'Hyderabad');
+      expect(routePlacesFor('Orissa').skip(1).first, 'Bhubaneswar');
+      expect(routePlacesFor(null), ['Pothavaram', 'Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Chennai']);
+      expect(stateNear(23.03, 72.58), 'Gujarat'); // Ahmedabad
+      expect(stateNear(17.44, 78.38), 'Telangana'); // Hyderabad, Hitec City
+      expect(stateNear(17.72, 83.30), 'Andhra Pradesh'); // Vizag
+      expect(stateNear(16.72, 81.10), 'Andhra Pradesh'); // Eluru
+      expect(stateNear(13.05, 80.25), 'Tamil Nadu'); // Chennai
+      expect(stateNear(19.10, 72.90), 'Maharashtra'); // Mumbai
+      expect(stateNear(12.95, 77.60), 'Karnataka'); // Bengaluru
+      expect(stateNear(28.45, 77.05), 'Haryana'); // Gurugram
+      expect(stateNear(40.7, -74.0), isNull); // New York
+      for (final s in statePlaces) {
+        expect(s.$2, hasLength(5), reason: s.$1);
+        for (final n in s.$2) {
+          expect(RegExp(r'^[\x20-\x7E]+$').hasMatch(n), isTrue, reason: n);
+        }
+      }
     });
   });
 
@@ -172,7 +211,7 @@ void main() {
       final words = [
         for (final g in splashGreetings.values) ...[g.$1, g.$2],
         ...journeyQuotes['en']!,
-        ...routeCities.map((c) => c.$1),
+        ...routePlacesFor(null),
       ];
       for (final w in words) {
         expect(RegExp(r'^[\x20-\x7E]+$').hasMatch(w), isTrue, reason: w);
@@ -218,7 +257,7 @@ void main() {
       expect(_text(tester, 'splash_brand_name'), 'RideBooking');
       expect(_text(tester, 'splash_services'), 'BookTheBus · FriendlyRide · LocalRide');
       expect(_text(tester, 'splash_greeting'), 'Good morning!');
-      expect(_text(tester, 'splash_tagline'), 'A fresh road, a fresh start.');
+      expect(_text(tester, 'splash_tagline'), 'Every journey has a purpose.');
       expect(_text(tester, 'splash_devotional'), splashBlessingFor(0));
       expect(_text(tester, 'splash_journey_tagline'), 'YOUR JOURNEY. YOUR DESTINATION.');
       expect(_opacityOf(tester, 'splash_tagline'), lessThan(0.01)); // text comes after the logo glow
@@ -251,7 +290,7 @@ void main() {
       await tester.pumpWidget(wrap(s, _splash()));
       await tester.pump(const Duration(milliseconds: 3000));
       expect(_text(tester, 'splash_greeting'), 'Good morning!');
-      expect(_text(tester, 'splash_tagline'), 'A fresh road, a fresh start.');
+      expect(_text(tester, 'splash_tagline'), 'Every journey has a purpose.');
       expect(_text(tester, 'splash_devotional'), splashBlessingFor(0, includeFaith: false));
       await tester.pumpWidget(const SizedBox());
     });
@@ -289,6 +328,32 @@ void main() {
       await tester.pump();
       expect(tester.widget<CustomPaint>(find.byKey(const Key('splash_scene'))).painter, isA<JourneyPainter>());
       expect(_text(tester, 'splash_greeting'), 'Good morning!');
+    });
+
+    testWidgets('Super Admin splash words per time of day and blessings replace the built-in words', (tester) async {
+      final s = await makeState(prefs: {'language': 'en'}, client: fakeServer((r) async {
+        if (r.url.path == '/api/public/app-config') {
+          return http.Response(jsonEncode({
+            'splash': {
+              'enabled': false,
+              'text': {
+                for (final p in ['morning', 'afternoon', 'evening', 'night']) p: {'greeting': 'Hello $p', 'line': 'Line $p'},
+                'blessings': ['Travel safe'],
+              },
+            },
+          }), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+        }
+        return null;
+      }));
+      await s.loadConfig();
+      const part = 'morning'; // _splash() uses a 7:30 am clock
+      await tester.pumpWidget(wrap(s, _splash()));
+      await tester.pump();
+      expect(_text(tester, 'splash_greeting'), 'Hello $part');
+      expect(_text(tester, 'splash_tagline'), 'Line $part');
+      expect(_text(tester, 'splash_devotional'), 'Travel safe');
+      expect(SplashConfig.fromJson({'text': {'night': {'line': ' '}}}).words[DayPart.night], (null, null));
+      expect(const SplashConfig().blessingFor(3), isNull);
     });
 
     testWidgets('Super Admin text from app-config replaces the built-in text', (tester) async {

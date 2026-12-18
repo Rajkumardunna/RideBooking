@@ -10,6 +10,7 @@ export interface AppConfig {
   paymentSandbox?: boolean;
   emergencyNumber?: string;
   supportPhone?: string;
+  splash?: { text?: import('./splashWords').SplashText };
 }
 
 interface AuthState {
@@ -39,6 +40,11 @@ export function AuthProvider({ api, children }: { api: ApiClient; children: Reac
   const register = useCallback(async (b: Record<string, unknown>) => { const t = await api.register(b); setUser(t.user); return t.user; }, [api]);
   const logout = useCallback(async () => { await api.logout(); setUser(null); }, [api]);
   return <Ctx.Provider value={{ user, config, api, login, loginOtp, register, logout, setUser }}>{children}</Ctx.Provider>;
+}
+
+/** app-config, or {} outside AuthProvider (the start intro can show before or without it). */
+export function useAppConfig(): AppConfig {
+  return useContext(Ctx)?.config ?? {};
 }
 
 export function useAuth(): AuthState {

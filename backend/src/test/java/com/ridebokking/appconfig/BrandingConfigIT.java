@@ -22,6 +22,30 @@ class BrandingConfigIT extends IntegrationTestBase {
         set("branding.tagline.te", "-");
         set("branding.journey_tagline", "-");
         set("splash.animation.vehicles", "CAR,BUS,BIKE,AUTO");
+        set("splash.text.morning.line", "-");
+        set("splash.text.night.greeting", "-");
+        set("splash.text.blessings", "-");
+    }
+
+    @Test
+    void splashWordsPerTimeOfDayAndBlessingsComeFromSuperAdmin() throws Exception {
+        get("/api/public/app-config", null).andExpect(jsonPath("$.splash.text").isEmpty());
+        set("splash.text.morning.line", "Every journey has a purpose.");
+        set("splash.text.night.greeting", "Good night!");
+        set("splash.text.blessings", " Travel safe |  | God bless your journey ");
+        get("/api/public/app-config", null)
+                .andExpect(jsonPath("$.splash.text.morning.line").value("Every journey has a purpose."))
+                .andExpect(jsonPath("$.splash.text.morning.greeting").doesNotExist())
+                .andExpect(jsonPath("$.splash.text.night.greeting").value("Good night!"))
+                .andExpect(jsonPath("$.splash.text.afternoon").doesNotExist())
+                .andExpect(jsonPath("$.splash.text.blessings.length()").value(2))
+                .andExpect(jsonPath("$.splash.text.blessings[1]").value("God bless your journey"));
+        String t = login(TestAccounts.SUPER_ADMIN);
+        putJson("/api/admin/settings/splash.text.evening.line", t, Map.of("value", "<b>x</b>", "reason", "x")).andExpect(status().isBadRequest());
+        putJson("/api/admin/settings/splash.text.blessings", t, Map.of("value", " | ", "reason", "x")).andExpect(status().isBadRequest());
+        putJson("/api/admin/settings/splash.text.blessings", t, Map.of("value", "a | " + "x".repeat(121), "reason", "x")).andExpect(status().isBadRequest());
+        putJson("/api/admin/settings/splash.text.morning.greeting", login(TestAccounts.CITY_ADMIN_HYD), Map.of("value", "Hi", "reason", "x"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

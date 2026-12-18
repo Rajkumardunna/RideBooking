@@ -28,6 +28,9 @@ public class BrandingConfig {
     static final Set<String> REDUCED_MOTION = Set.of("STATIC", "FADE");
     static final Set<String> LOW_END = Set.of("SIMPLE", "STATIC");
     static final int MAX_TEXT = 120;
+    /** Parts of the day for the splash headline and line (Admin: splash.text.<part>.greeting / .line). */
+    static final List<String> DAY_PARTS = List.of("morning", "afternoon", "evening", "night");
+    static final int MAX_BLESSINGS_TEXT = 4000;
 
     private final SettingsService settings;
 
@@ -64,11 +67,37 @@ public class BrandingConfig {
         s.put("routeStyle", oneOf(settings.getString("splash.animation.route_style", "DASHED"), ROUTE_STYLES, "DASHED"));
         s.put("reducedMotion", oneOf(settings.getString("splash.animation.reduced_motion", "STATIC"), REDUCED_MOTION, "STATIC"));
         s.put("lowEndFallback", oneOf(settings.getString("splash.animation.low_end_fallback", "SIMPLE"), LOW_END, "SIMPLE"));
+        // Super Admin splash words; only values that were set ("-" = the app's built-in words).
+        Map<String, Object> words = new LinkedHashMap<>();
+        for (String part : DAY_PARTS) {
+            Map<String, String> p = new LinkedHashMap<>();
+            String g = text("splash.text." + part + ".greeting", null), l = text("splash.text." + part + ".line", null);
+            if (g != null) p.put("greeting", g);
+            if (l != null) p.put("line", l);
+            if (!p.isEmpty()) words.put(part, p);
+        }
+        List<String> blessings = blessings(text("splash.text.blessings", null));
+        if (!blessings.isEmpty()) words.put("blessings", blessings);
+        s.put("text", words);
         return s;
     }
 
     /** Checks a branding/splash value before it is saved (called from settings update). Other keys: no check. */
     public static void validate(String key, String v) {
+        if (key.startsWith("splash.text.")) {
+            boolean list = key.equals("splash.text.blessings");
+            int max = list ? MAX_BLESSINGS_TEXT : MAX_TEXT;
+            if (v.isEmpty() || v.length() > max || v.chars().anyMatch(c -> c < 32 || c == '<' || c == '>')) {
+                throw ApiException.badRequest("INVALID_BRANDING_TEXT", "Use 1 to " + max + " characters without < or > (\"-\" = built-in text)");
+            }
+            if (list && !v.equals("-") && blessings(v).stream().anyMatch(b -> b.length() > MAX_TEXT)) {
+                throw ApiException.badRequest("INVALID_BRANDING_TEXT", "Each blessing can have up to " + MAX_TEXT + " characters; separate them with |");
+            }
+            if (list && !v.equals("-") && blessings(v).isEmpty()) {
+                throw ApiException.badRequest("INVALID_BRANDING_TEXT", "Write at least one blessing, separated by |");
+            }
+            return;
+        }
         if (key.startsWith("branding.") && !key.equals("branding.devotional.enabled")) {
             if (v.isEmpty() || v.length() > MAX_TEXT || v.chars().anyMatch(c -> c < 32 || c == '<' || c == '>')) {
                 throw ApiException.badRequest("INVALID_BRANDING_TEXT", "Use 1 to " + MAX_TEXT + " characters without < or > (\"-\" = built-in text)");
@@ -93,6 +122,17 @@ public class BrandingConfig {
 
     private static void must(String v, Set<String> allowed) {
         if (!allowed.contains(v.toUpperCase())) throw ApiException.badRequest("INVALID_VALUE", "Allowed: " + String.join(", ", new java.util.TreeSet<>(allowed)));
+    }
+
+    /** Blessing lines from "a | b | c": trimmed, empty parts dropped. */
+    static List<String> blessings(String raw) {
+        List<String> out = new ArrayList<>();
+        if (raw == null) return out;
+        for (String p : raw.split("\\|")) {
+            String b = p.trim();
+            if (!b.isEmpty()) out.add(b);
+        }
+        return out;
     }
 
     static List<String> vehicles(String raw) {

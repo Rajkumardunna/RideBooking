@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { blessingFor, dayPartOf, GREETINGS, type DayPart } from '../lib/splashWords';
+import { refreshSplashState, routePlacesFor, savedSplashState } from '../lib/routePlaces';
+import { useAppConfig } from '../lib/auth';
+import { dayPartOf, splashWordsFrom, type DayPart, type SplashText } from '../lib/splashWords';
 
 /**
  * "Route of stars" start intro for the customer website (same picture and words as the Android app's splash):
@@ -8,20 +10,29 @@ import { blessingFor, dayPartOf, GREETINGS, type DayPart } from '../lib/splashWo
  * - Not shown on ticket, booking-ticket, shared-trip and email-check links (people open those to check something fast).
  * - Reduced motion: a still picture for a shorter time.
  */
-const SKY: Record<DayPart, [string, string, string]> = {
-  morning: ['#20164a', '#4a3a8a', '#c77d9a'],
-  afternoon: ['#06283d', '#0d5163', '#1a7a7a'],
-  evening: ['#1c0b2b', '#4a1544', '#8a2f4a'],
-  night: ['#020410', '#071028', '#0d1a3d'],
+export const SKY: Record<DayPart, [string, string, string]> = {
+  morning: ['#140f52', '#5a2d8c', '#f2875e'],
+  afternoon: ['#052a4d', '#0a6c8c', '#22b3a0'],
+  evening: ['#16072e', '#6a1b5c', '#e0584a'],
+  night: ['#01030f', '#0a1744', '#1d3275'],
 };
-const CITIES: [string, number, number][] = [
-  ['Hyderabad', 0.3, 0.25], ['Warangal', 0.56, 0], ['Vijayawada', 0.7, 0.55],
-  ['Vizag', 0.85, 0.18], ['Tirupati', 0.6, 1], ['Kurnool', 0.32, 0.85],
-];
-const ORDER = [0, 1, 3, 2, 4, 5, 0];
+/** Light rising from the horizon (r,g,b and strength): sunrise, bright teal, sunset, moonlit haze. */
+const HORIZON: Record<DayPart, [string, number]> = {
+  morning: ['255,197,110', 0.55], afternoon: ['140,245,220', 0.3], evening: ['255,158,87', 0.55], night: ['91,124,255', 0.35],
+};
+/** Where the six stops sit in the map box. Slot 0, top centre, is always Pothavaram; the names follow the
+ *  visitor's own state (lib/routePlaces.ts). */
+export const SLOTS: [number, number][] = [[0.5, 0], [0.8, 0.24], [0.68, 0.62], [0.52, 1], [0.22, 0.7], [0.26, 0.24]];
+export const ORDER = [0, 1, 2, 3, 4, 5, 0];
 const SKIP_PATHS = /^\/(t|b|share|verify-email)(\/|$)/;
 const SEEN_KEY = 'rb.splash.seen';
 const COUNT_KEY = 'rb.splash.visits';
+const WORDS_KEY = 'rb.splash.words';
+
+/** Last Super Admin splash words seen, so the intro has them before app-config arrives. */
+function cachedWords(): SplashText | null {
+  try { return JSON.parse(localStorage.getItem(WORDS_KEY) || 'null'); } catch { return null; }
+}
 export const SPLASH_MS = 2800;
 
 /** Should the intro show for this page load? */
@@ -44,11 +55,19 @@ function nextVisit(): number {
   }
 }
 
-function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, part: DayPart, stars: number[][]) {
+function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, part: DayPart, stars: number[][], places: string[]) {
   const sky = SKY[part];
   const g = cx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, sky[0]); g.addColorStop(0.55, sky[1]); g.addColorStop(1, sky[2]);
   cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+  const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',');
+  const haze = (x: number, y: number, r: number, col: string, a: number) => {
+    const rg = cx.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, `rgba(${col},${a})`); rg.addColorStop(1, `rgba(${col},0)`);
+    cx.fillStyle = rg; cx.fillRect(0, 0, W, H);
+  };
+  haze(W / 2, H * 1.05, Math.max(W, H) * 0.6, HORIZON[part][0], HORIZON[part][1]);
+  haze(W * 0.8, H * 0.18, W * 0.6, hexRgb(sky[1]), 0.45);
   const sa = part === 'afternoon' ? 0.45 : 0.9;
   for (const [x, y, r, p, s] of stars) {
     cx.fillStyle = `rgba(255,255,255,${sa * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * s + p)))})`;
@@ -61,7 +80,7 @@ function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, par
   };
   // Map box: wide screens keep it centred and not too wide.
   const mw = Math.min(W, 560), mx = (W - mw) / 2, top = H * 0.58, mh = H * 0.25;
-  const pt = (i: number): [number, number] => [mx + mw * CITIES[i][1], top + mh * CITIES[i][2]];
+  const pt = (i: number): [number, number] => [mx + mw * SLOTS[i][0], top + mh * SLOTS[i][1]];
   const at = (s: number): [number, number] => {
     const n = ORDER.length - 1, f = Math.min(1, Math.max(0, s)) * n, i = Math.min(n - 1, Math.floor(f)), k = f - i;
     const a = pt(ORDER[i]), b = pt(ORDER[i + 1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - H * 0.05], u = 1 - k;
@@ -72,7 +91,7 @@ function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, par
   cx.strokeStyle = 'rgba(255,255,255,.13)'; cx.lineWidth = 2; cx.setLineDash([3, 7]);
   cx.beginPath(); for (let s = 0; s <= 1; s += 0.005) { const [x, y] = at(s); s ? cx.lineTo(x, y) : cx.moveTo(x, y); } cx.stroke();
   cx.setLineDash([]);
-  const prog = (0.15 + t * 0.12) % 1.15, hd = Math.min(1, prog), from = Math.max(0, hd - 0.35);
+  const prog = (t * 0.12) % 1.15, hd = Math.min(1, prog), from = Math.max(0, hd - 0.35);
   cx.save(); cx.globalCompositeOperation = 'lighter';
   for (const [w, a] of [[10, 0.08], [4, 0.3], [2, 0.95]]) {
     cx.strokeStyle = `rgba(51,240,181,${a})`; cx.lineWidth = w; cx.lineCap = 'round';
@@ -80,14 +99,16 @@ function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, par
   }
   if (prog < 1) { const [x, y] = at(hd); glow(x, y, 40, '255,220,140', 0.9); }
   cx.restore();
-  cx.font = '600 11px system-ui, sans-serif'; cx.textAlign = 'center';
-  CITIES.forEach((c, i) => {
-    const [x, y] = pt(i), pu = (t * 0.8 + i) % 2;
-    glow(x, y, 26, '51,240,181', 0.35);
-    cx.strokeStyle = `rgba(51,240,181,${Math.max(0, 0.6 - pu * 0.3)})`; cx.lineWidth = 1.5;
+  cx.textAlign = 'center';
+  SLOTS.forEach((_, i) => {
+    // Pothavaram (the start) is gold and larger, with its name above the dot so it reads first.
+    const [x, y] = pt(i), pu = (t * 0.8 + i) % 2, start = i === 0, col = start ? '255,220,140' : '51,240,181';
+    glow(x, y, start ? 34 : 26, col, start ? 0.5 : 0.35);
+    cx.strokeStyle = `rgba(${col},${Math.max(0, 0.6 - pu * 0.3)})`; cx.lineWidth = 1.5;
     cx.beginPath(); cx.arc(x, y, 6 + pu * 14, 0, 7); cx.stroke();
-    cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x, y, 4, 0, 7); cx.fill();
-    cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillText(c[0], x, y + 20);
+    cx.fillStyle = start ? '#ffdc8c' : '#fff'; cx.beginPath(); cx.arc(x, y, start ? 5.5 : 4, 0, 7); cx.fill();
+    cx.font = start ? '800 13px system-ui, sans-serif' : '600 11px system-ui, sans-serif';
+    cx.fillStyle = start ? '#ffdc8c' : 'rgba(255,255,255,.8)'; cx.fillText(places[i] ?? '', x, start ? y - 14 : y + 20);
   });
 }
 
@@ -95,13 +116,21 @@ export function SplashIntro({ path = window.location.pathname, now = new Date(),
   const [show, setShow] = useState(() => force || shouldShowSplash(path, typeof sessionStorage === 'undefined' ? null : sessionStorage));
   const [leaving, setLeaving] = useState(false);
   const [visit] = useState(() => (show ? nextVisit() : 0));
+  const [places] = useState(() => routePlacesFor(savedSplashState()));
   const canvas = useRef<HTMLCanvasElement>(null);
   const part = dayPartOf(now);
-  const [greeting, line] = GREETINGS[part];
+  const config = useAppConfig();
+  const live = config.splash?.text;
+  useEffect(() => {
+    if (!live) return;
+    try { localStorage.setItem(WORDS_KEY, JSON.stringify(live)); } catch { /* private mode */ }
+  }, [live]);
+  const [greeting, line, blessing] = splashWordsFrom(live ?? cachedWords(), part, visit);
 
   useEffect(() => {
     if (!show) return;
     try { sessionStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode: show again next time */ }
+    refreshSplashState();
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const el = canvas.current, cx = el?.getContext?.('2d');
     const stars = Array.from({ length: 170 }, () => [Math.random(), Math.random() * 0.75, 0.4 + Math.random() * 1.2, Math.random() * 6.28, 0.6 + Math.random() * 1.4]);
@@ -112,13 +141,13 @@ export function SplashIntro({ path = window.location.pathname, now = new Date(),
       const dpr = Math.min(2, window.devicePixelRatio || 1), W = el.clientWidth, H = el.clientHeight;
       if (el.width !== Math.round(W * dpr)) { el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); }
       cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw(cx, W, H, reduce ? 5 : Math.max(0, (n - t0) / 1000), part, stars);
+      draw(cx, W, H, reduce ? 5 : Math.max(0, (n - t0) / 1000), part, stars, places);
       if (!reduce) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     const end = window.setTimeout(() => setLeaving(true), reduce ? 1400 : SPLASH_MS);
     return () => { cancelAnimationFrame(raf); window.clearTimeout(end); };
-  }, [show, part]);
+  }, [show, part, places]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -136,7 +165,7 @@ export function SplashIntro({ path = window.location.pathname, now = new Date(),
   if (!show) return null;
   return (
     <div className={'splash' + (leaving ? ' splash-out' : '')} role="dialog" aria-label="Welcome to RideBooking" data-testid="splash" onClick={() => setLeaving(true)}>
-      <canvas ref={canvas} className="splash-sky" aria-hidden="true" />
+      <canvas ref={canvas} className="splash-sky" aria-hidden="true" data-places={places.join('|')} />
       <div className="splash-text">
         <svg className="splash-logo" viewBox="0 0 84 84" role="img" aria-label="RideBooking logo">
           <rect width="84" height="84" rx="22" fill="#0FA37F" />
@@ -147,7 +176,7 @@ export function SplashIntro({ path = window.location.pathname, now = new Date(),
         <div className="splash-svc s2">BookTheBus · FriendlyRide · LocalRide</div>
         <div className="splash-greet s3">{greeting}</div>
         <div className="splash-line s4">{line}</div>
-        <div className="splash-bless s5">{blessingFor(visit)}</div>
+        <div className="splash-bless s5">{blessing}</div>
       </div>
       <div className="splash-foot s5">YOUR JOURNEY. YOUR DESTINATION.</div>
       <button type="button" className="splash-skip" onClick={(e) => { e.stopPropagation(); setLeaving(true); }}>Skip</button>

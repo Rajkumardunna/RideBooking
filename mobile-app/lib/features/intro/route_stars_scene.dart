@@ -10,31 +10,43 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/route_places.dart';
 import '../../core/splash_messages.dart';
 
 const routeGlow = Color(0xFF33F0B5);
 const _cometGold = Color(0xFFFFDC8C);
 
 /// Sky colours (top, middle, bottom) for each part of the day.
+/// Richer, deeper skies (18-Dec-2026): a dawn sky with a sunrise glow, a bright teal afternoon, a sunset evening
+/// and a deep blue night with a moonlit haze.
 const routeSky = <DayPart, List<Color>>{
-  DayPart.morning: [Color(0xFF20164A), Color(0xFF4A3A8A), Color(0xFFC77D9A)],
-  DayPart.afternoon: [Color(0xFF06283D), Color(0xFF0D5163), Color(0xFF1A7A7A)],
-  DayPart.evening: [Color(0xFF1C0B2B), Color(0xFF4A1544), Color(0xFF8A2F4A)],
-  DayPart.night: [Color(0xFF020410), Color(0xFF071028), Color(0xFF0D1A3D)],
+  DayPart.morning: [Color(0xFF140F52), Color(0xFF5A2D8C), Color(0xFFF2875E)],
+  DayPart.afternoon: [Color(0xFF052A4D), Color(0xFF0A6C8C), Color(0xFF22B3A0)],
+  DayPart.evening: [Color(0xFF16072E), Color(0xFF6A1B5C), Color(0xFFE0584A)],
+  DayPart.night: [Color(0xFF01030F), Color(0xFF0A1744), Color(0xFF1D3275)],
 };
 
-/// Cities on the route: name and position inside the map box (0..1 across, 0..1 down).
-const routeCities = <(String, double, double)>[
-  ('Hyderabad', 0.30, 0.25),
-  ('Warangal', 0.56, 0.0),
-  ('Vijayawada', 0.70, 0.55),
-  ('Vizag', 0.85, 0.18),
-  ('Tirupati', 0.60, 1.0),
-  ('Kurnool', 0.32, 0.85),
+/// Warm (or moonlit) light rising from the horizon at the bottom of the sky, and how strong it is.
+const routeHorizon = <DayPart, (Color, double)>{
+  DayPart.morning: (Color(0xFFFFC56E), 0.55),
+  DayPart.afternoon: (Color(0xFF8CF5DC), 0.30),
+  DayPart.evening: (Color(0xFFFF9E57), 0.55),
+  DayPart.night: (Color(0xFF5B7CFF), 0.35),
+};
+
+/// Where the six stops sit inside the map box (0..1 across, 0..1 down). The first slot, top centre, is always
+/// Pothavaram (owner's rule, 18-Dec-2026); the names come from [routePlacesFor] (the user's own state).
+const routeSlots = <(double, double)>[
+  (0.50, 0.0),
+  (0.80, 0.24),
+  (0.68, 0.62),
+  (0.52, 1.0),
+  (0.22, 0.70),
+  (0.26, 0.24),
 ];
 
-/// The order the route visits the cities (a loop back to the first).
-const routeOrder = [0, 1, 3, 2, 4, 5, 0];
+/// The order the route visits the stops: from Pothavaram round the loop and back to Pothavaram.
+const routeOrder = [0, 1, 2, 3, 4, 5, 0];
 
 /// Where the glowing head of the route is: 0..1 along the loop, then a short pause before it starts again.
 double routeProgress(double seconds) => (seconds * 0.12) % 1.15;
@@ -50,7 +62,12 @@ class RouteStarsPainter extends CustomPainter {
     required this.glow,
     required this.reveal,
     this.rich = true,
-  }) : super(repaint: seconds);
+    List<String>? places,
+  })  : places = places ?? routePlacesFor(null),
+        super(repaint: seconds);
+
+  /// Stop names, one per [routeSlots] entry; the first is always Pothavaram.
+  final List<String> places;
 
   final ValueListenable<double> seconds;
   final DayPart part;
@@ -77,9 +94,9 @@ class RouteStarsPainter extends CustomPainter {
 
   /// City [i] in screen coordinates.
   Offset city(int i, Size size) {
-    final c = routeCities[i];
+    final c = routeSlots[i];
     final top = size.height * mapTop, h = size.height * (mapBottom - mapTop);
-    return Offset(size.width * c.$2, top + h * c.$3);
+    return Offset(size.width * c.$1, top + h * c.$2);
   }
 
   /// Point at [s] (0..1) along the route loop: curved hops between cities.
@@ -123,6 +140,10 @@ class RouteStarsPainter extends CustomPainter {
     final sky = routeSky[part]!;
     final full = Offset.zero & size;
     canvas.drawRect(full, Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), sky, const [0, 0.55, 1]));
+    // Horizon light from below, and a soft haze high on the right so the sky has depth.
+    final (hc, ha) = routeHorizon[part]!;
+    _glow(canvas, Offset(size.width / 2, size.height * 1.05), math.max(size.width, size.height) * 0.6, hc, ha);
+    _glow(canvas, Offset(size.width * 0.8, size.height * 0.18), size.width * 0.6, sky[1], 0.45);
 
     // Stars (fewer and fainter in the afternoon).
     final starAlpha = part == DayPart.afternoon ? 0.45 : 0.9;
@@ -185,25 +206,34 @@ class RouteStarsPainter extends CustomPainter {
       }
     }
 
-    // Cities: soft light, a ring pulsing out, a bright dot and the name.
-    for (var i = 0; i < routeCities.length; i++) {
+    // Places: soft light, a ring pulsing out, a bright dot and the name. Pothavaram (the start) is gold and larger.
+    for (var i = 0; i < routeSlots.length; i++) {
       final c = city(i, size);
+      final start = i == 0;
+      final col = start ? _cometGold : routeGlow;
       final pulse = (sec * 0.8 + i) % 2;
-      _glow(canvas, c, 26, routeGlow, 0.35);
+      _glow(canvas, c, start ? 34 : 26, col, start ? 0.5 : 0.35);
       canvas.drawCircle(
         c,
         6 + pulse * 14,
         Paint()
-          ..color = routeGlow.withValues(alpha: math.max(0, 0.6 - pulse * 0.3))
+          ..color = col.withValues(alpha: math.max(0, 0.6 - pulse * 0.3))
           ..strokeWidth = 1.5
           ..style = PaintingStyle.stroke,
       );
-      canvas.drawCircle(c, 4, Paint()..color = Colors.white);
+      canvas.drawCircle(c, start ? 5.5 : 4, Paint()..color = start ? _cometGold : Colors.white);
       final tp = TextPainter(
-        text: TextSpan(text: routeCities[i].$1, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 11, fontWeight: FontWeight.w600)),
+        text: TextSpan(
+            text: i < places.length ? places[i] : '',
+            style: TextStyle(
+                fontFamily: 'Roboto',
+                color: start ? _cometGold : Colors.white.withValues(alpha: 0.8),
+                fontSize: start ? 13 : 11,
+                fontWeight: start ? FontWeight.w800 : FontWeight.w600)),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, c + Offset(-tp.width / 2, 11));
+      // The start's name sits above its dot, so it reads first, at the top of the route.
+      tp.paint(canvas, c + Offset(-tp.width / 2, start ? -14 - tp.height : 11));
     }
     canvas.restore();
   }
@@ -211,5 +241,5 @@ class RouteStarsPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant RouteStarsPainter o) =>
       o.part != part || o.mapTop != mapTop || o.mapBottom != mapBottom || o.centre != centre || o.logo != logo ||
-      o.glow != glow || o.reveal != reveal || o.rich != rich || o.seconds != seconds;
+      o.glow != glow || o.reveal != reveal || o.places != places || o.rich != rich || o.seconds != seconds;
 }

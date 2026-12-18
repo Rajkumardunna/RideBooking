@@ -15,12 +15,15 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 
 import 'package:flutter/scheduler.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../app.dart';
 import '../../core/app_state.dart';
 import '../../core/branding.dart';
+import '../../core/prefs.dart';
+import '../../core/route_places.dart';
 import '../../core/splash_messages.dart';
 import '../../ui/theme.dart';
 import 'route_stars_scene.dart';
@@ -156,6 +159,8 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
     final shown = app.prefs.splashLaunches;
     _launch = widget.countLaunch ? shown : math.max(0, shown - 1);
     if (widget.countLaunch) app.prefs.setSplashLaunches(shown + 1);
+    _places = routePlacesFor(app.prefs.splashState);
+    if (widget.countLaunch) rememberSplashState(app.prefs);
     if (cfg.scene == SplashSceneStyle.routeStars) _driveLimit = 30;
     final mode = _mode(cfg);
     _c.duration = mode == SplashMode.fade ? const Duration(milliseconds: 450) : cfg.duration;
@@ -170,6 +175,8 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
       _c.forward();
     }
   }
+
+  List<String> _places = routePlacesFor(null);
 
   SplashMode _mode(SplashConfig cfg) =>
       splashModeFor(cfg, reduceMotion: MediaQuery.maybeDisableAnimationsOf(context) ?? false, lowEnd: _lowEnd);
@@ -224,10 +231,14 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
     // Super Admin text from the BRANDING settings still replaces a line.
     final now = (widget.clock ?? DateTime.now)();
     final part = dayPartOf(now);
-    final (greeting, dayLine) = splashGreetingFor(now);
-    final tagline = brand.override('tagline', lang) ?? dayLine;
+    final (builtInGreeting, builtInLine) = splashGreetingFor(now);
+    final admin = cfg.words[part];
+    final greeting = admin?.$1 ?? builtInGreeting;
+    final tagline = brand.override('tagline', lang) ?? admin?.$2 ?? builtInLine;
     final showDevotional = brand.showDevotional;
-    final devotional = brand.override('devotional', lang) ?? splashBlessingFor(_launch, includeFaith: s.prefs.faithQuotes);
+    final devotional = brand.override('devotional', lang) ??
+        cfg.blessingFor(_launch) ??
+        splashBlessingFor(_launch, includeFaith: s.prefs.faithQuotes);
     final closing = brand.override('journeyTagline', lang) ?? 'YOUR JOURNEY. YOUR DESTINATION.';
     final route = cfg.scene == SplashSceneStyle.routeStars;
 
@@ -297,6 +308,7 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
                                 glow: glow,
                                 reveal: traffic,
                                 rich: mode == SplashMode.full,
+                                places: _places,
                               )
                             : JourneyPainter(
                           seconds: _driveSeconds,
@@ -813,4 +825,18 @@ class JourneyPainter extends CustomPainter {
   bool shouldRepaint(covariant JourneyPainter o) =>
       o.glow != glow || o.traffic != traffic || o.centre != centre || o.accent != accent || o.style != style || o.rich != rich ||
       o.vehicles != vehicles || o.seconds != seconds;
+}
+
+/// Saves the state the phone is in, for the next splash's route places. Uses the last known location only, and
+/// only when location permission was already given: the splash never asks for permission and never waits.
+Future<void> rememberSplashState(Prefs prefs) async {
+  try {
+    final perm = await Geolocator.checkPermission();
+    if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) return;
+    final pos = await Geolocator.getLastKnownPosition();
+    final state = pos == null ? null : stateNear(pos.latitude, pos.longitude);
+    if (state != null && state != prefs.splashState) await prefs.setSplashState(state);
+  } catch (_) {
+    // No location service or plugin (tests, some phones): keep the last saved state.
+  }
 }

@@ -51,6 +51,10 @@ class Prefs {
   int get splashLaunches => _p.getInt('splashLaunches') ?? 0;
   Future<void> setSplashLaunches(int v) => _p.setInt('splashLaunches', v);
 
+  /// State the phone was last seen in, for the splash route's places (see core/route_places.dart).
+  String? get splashState => _p.getString('splashState');
+  Future<void> setSplashState(String v) => _p.setString('splashState', v);
+
   bool get faithQuotes => _p.getBool('faithQuotes') ?? true;
   Future<void> setFaithQuotes(bool v) => _p.setBool('faithQuotes', v);
 

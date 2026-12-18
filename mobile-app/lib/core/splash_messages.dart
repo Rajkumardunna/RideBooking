@@ -19,12 +19,16 @@ DayPart dayPartOf(DateTime now) {
   return DayPart.night;
 }
 
-/// Headline and line under it for each part of the day.
+/// The line under the headline, the same at every time of day (owner's choice on 18-Dec-2026, replacing
+/// "A fresh road, a fresh start." etc.). Super Admin can change it per time of day (SPLASH settings).
+const splashDefaultLine = 'Every journey has a purpose.';
+
+/// Headline and line under it for each part of the day (built-in; Super Admin words win, see SplashConfig.words).
 const splashGreetings = <DayPart, (String, String)>{
-  DayPart.morning: ('Good morning!', 'A fresh road, a fresh start.'),
-  DayPart.afternoon: ('Good afternoon!', 'Stay cool, ride easy. We will get you there.'),
-  DayPart.evening: ('Good evening!', 'Someone at home is waiting for you.'),
-  DayPart.night: ('Travelling tonight?', 'Rest easy and travel safe.'),
+  DayPart.morning: ('Good morning!', splashDefaultLine),
+  DayPart.afternoon: ('Good afternoon!', splashDefaultLine),
+  DayPart.evening: ('Good evening!', splashDefaultLine),
+  DayPart.night: ('Travelling tonight?', splashDefaultLine),
 };
 
 (String, String) splashGreetingFor(DateTime now) => splashGreetings[dayPartOf(now)]!;

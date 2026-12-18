@@ -10,6 +10,8 @@ library;
 
 import 'dart:convert';
 
+import 'splash_messages.dart';
+
 /// Vehicles the splash can show, in the default order.
 enum SplashVehicle { car, bus, bike, auto }
 
@@ -43,7 +45,18 @@ class SplashConfig {
     this.reducedMotion = ReducedMotion.staticLayout,
     this.lowEndFallback = LowEndFallback.simple,
     this.scene = SplashSceneStyle.routeStars,
+    this.words = const {},
+    this.blessings = const [],
   });
+
+  /// Super Admin words per part of the day: (headline, line); null = the built-in words.
+  final Map<DayPart, (String?, String?)> words;
+
+  /// Super Admin blessing lines (one per app open); empty = the built-in blessings.
+  final List<String> blessings;
+
+  /// Super Admin blessing for app open number [launch], or null when none were set.
+  String? blessingFor(int launch) => blessings.isEmpty ? null : blessings[(launch < 0 ? 0 : launch) % blessings.length];
 
   final bool enabled;
   final Duration duration;
@@ -73,7 +86,22 @@ class SplashConfig {
           {'STATIC': LowEndFallback.staticLayout}),
       scene: _enumFrom(SplashSceneStyle.values, j['scene'], SplashSceneStyle.routeStars,
           {'ROUTE_STARS': SplashSceneStyle.routeStars}),
+      words: _words(j['text']),
+      blessings: [
+        if (j['text'] is Map && (j['text'] as Map)['blessings'] is List)
+          for (final b in (j['text'] as Map)['blessings'] as List)
+            if ('$b'.trim().isNotEmpty) '$b'.trim(),
+      ],
     );
+  }
+
+  static Map<DayPart, (String?, String?)> _words(Object? t) {
+    if (t is! Map) return const {};
+    String? clean(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+    return {
+      for (final p in DayPart.values)
+        if (t[p.name] is Map) p: (clean((t[p.name] as Map)['greeting']), clean((t[p.name] as Map)['line'])),
+    };
   }
 }
 

@@ -10,6 +10,7 @@ import { LatLng, Marker, TileMap } from '../ui/TileMap';
 import { Row } from './BusPages';
 import { RateRideButton, SavedPlacePicker, ShareTripButton } from './MorePages';
 import { ReportBlockButton } from './SafetyPages';
+import { rememberSplashStateAt } from '../lib/routePlaces';
 
 interface Fare { total: number; [k: string]: unknown }
 interface Option { vehicleType: string; fare: Fare; pickupEtaMinutes?: number; availableDrivers: number; open?: boolean; serviceHours?: string }
@@ -56,7 +57,7 @@ export function LocalRidePage() {
     if (!navigator.geolocation) return setErr('This browser cannot share location. Tap the map instead.');
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setLocating(false); setPickup({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setDrop(null); },
+      (pos) => { setLocating(false); setPickup({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setDrop(null); rememberSplashStateAt(pos.coords.latitude, pos.coords.longitude); },
       () => { setLocating(false); setErr('Location permission was not given. Tap the map to set pickup.'); },
       { timeout: 10000 });
   };

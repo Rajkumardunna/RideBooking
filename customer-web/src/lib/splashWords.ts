@@ -14,12 +14,38 @@ export function dayPartOf(d: Date): DayPart {
   return 'night';
 }
 
+/** The line under the headline, the same at every time of day (owner's choice, 18-Dec-2026). */
+export const DEFAULT_LINE = 'Every journey has a purpose.';
+
+/** Built-in headline and line; Super Admin words (app-config splash.text) win, see splashWordsFrom. */
 export const GREETINGS: Record<DayPart, [string, string]> = {
-  morning: ['Good morning!', 'A fresh road, a fresh start.'],
-  afternoon: ['Good afternoon!', 'Stay cool, ride easy. We will get you there.'],
-  evening: ['Good evening!', 'Someone at home is waiting for you.'],
-  night: ['Travelling tonight?', 'Rest easy and travel safe.'],
+  morning: ['Good morning!', DEFAULT_LINE],
+  afternoon: ['Good afternoon!', DEFAULT_LINE],
+  evening: ['Good evening!', DEFAULT_LINE],
+  night: ['Travelling tonight?', DEFAULT_LINE],
 };
+
+/** Super Admin splash words from app-config (Admin > System Configuration > SPLASH). */
+export interface SplashText {
+  morning?: { greeting?: string; line?: string };
+  afternoon?: { greeting?: string; line?: string };
+  evening?: { greeting?: string; line?: string };
+  night?: { greeting?: string; line?: string };
+  blessings?: string[];
+}
+
+const clean = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+
+/** Headline, line and blessing for this visit: Super Admin words first, then the built-in ones. */
+export function splashWordsFrom(text: SplashText | null | undefined, part: DayPart, visit: number): [string, string, string] {
+  const p = text?.[part];
+  const list = (text?.blessings ?? []).map(clean).filter((b): b is string => !!b);
+  return [
+    clean(p?.greeting) ?? GREETINGS[part][0],
+    clean(p?.line) ?? GREETINGS[part][1],
+    list.length ? list[Math.max(0, Math.floor(visit)) % list.length] : blessingFor(visit),
+  ];
+}
 
 /** The app's English journey quotes (mobile-app/lib/core/journey_quotes.dart), same order. */
 export const BLESSINGS: string[] = [
