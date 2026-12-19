@@ -6,7 +6,7 @@ import { dayPartOf, splashWordsFrom, type DayPart, type SplashText } from '../li
 /**
  * "Route of stars" start intro for the customer website (same picture and words as the Android app's splash):
  * a starry sky coloured by the visitor's time of day and a glowing route travelling between cities.
- * - Once per browser tab session, about 2.8 s, then it fades away. A click, Enter, Escape or "Skip" ends it at once.
+ * - Once per browser tab session, about 3.5 s (the route goes round once, back to Pothavaram), then it fades away. A click, Enter, Escape or "Skip" ends it at once.
  * - Not shown on ticket, booking-ticket, shared-trip and email-check links (people open those to check something fast).
  * - Reduced motion: a still picture for a shorter time.
  */
@@ -33,7 +33,13 @@ const WORDS_KEY = 'rb.splash.words';
 function cachedWords(): SplashText | null {
   try { return JSON.parse(localStorage.getItem(WORDS_KEY) || 'null'); } catch { return null; }
 }
-export const SPLASH_MS = 2800;
+/** The route waits for the map to fade in, then goes round the whole loop in ROUTE_LOOP_S seconds (owner's ask, 19-Dec-2026). */
+export const ROUTE_DELAY_S = 0.3;
+export const ROUTE_LOOP_S = 3;
+/** Where the route head is (0..1 along the loop, then a short pause) at [t] seconds. */
+export const routeProgress = (t: number) => (t <= ROUTE_DELAY_S ? 0 : ((t - ROUTE_DELAY_S) / ROUTE_LOOP_S) % 1.15);
+/** The intro stays until the route is back at Pothavaram (about 3.3 s), then fades away. */
+export const SPLASH_MS = 3500;
 
 /** Should the intro show for this page load? */
 export function shouldShowSplash(path: string, storage: Pick<Storage, 'getItem'> | null): boolean {
@@ -92,7 +98,7 @@ function draw(cx: CanvasRenderingContext2D, W: number, H: number, t: number, par
   cx.strokeStyle = 'rgba(255,255,255,.13)'; cx.lineWidth = 2; cx.setLineDash([3, 7]);
   cx.beginPath(); for (let s = 0; s <= 1; s += 0.005) { const [x, y] = at(s); s ? cx.lineTo(x, y) : cx.moveTo(x, y); } cx.stroke();
   cx.setLineDash([]);
-  const prog = (t * 0.12) % 1.15, hd = Math.min(1, prog), from = Math.max(0, hd - 0.35);
+  const prog = routeProgress(t), hd = Math.min(1, prog), from = Math.max(0, hd - 0.35);
   cx.save(); cx.globalCompositeOperation = 'lighter';
   for (const [w, a] of [[10, 0.08], [4, 0.3], [2, 0.95]]) {
     cx.strokeStyle = `rgba(51,240,181,${a})`; cx.lineWidth = w; cx.lineCap = 'round';

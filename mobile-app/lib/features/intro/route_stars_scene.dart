@@ -70,8 +70,19 @@ List<int> routeOrderFor(int count) {
   return [for (var i = 0; i < n; i++) i, 0];
 }
 
+/// The route waits this long (the map fades in), then travels the whole loop in [routeLoopSeconds].
+const routeStartDelay = 0.3;
+
+/// One full trip Pothavaram -> every stop -> back to Pothavaram (owner's ask, 19-Dec-2026: about 3 seconds,
+/// so the start-up splash can always show the whole loop before the login page).
+const routeLoopSeconds = 3.0;
+
+/// Seconds until the route is back at Pothavaram for the first time (plus a moment to see it arrive).
+const routeFirstLoopDone = routeStartDelay + routeLoopSeconds + 0.15;
+
 /// Where the glowing head of the route is: 0..1 along the loop, then a short pause before it starts again.
-double routeProgress(double seconds) => (seconds * 0.12) % 1.15;
+double routeProgress(double seconds) =>
+    seconds <= routeStartDelay ? 0 : ((seconds - routeStartDelay) / routeLoopSeconds) % 1.15;
 
 class RouteStarsPainter extends CustomPainter {
   RouteStarsPainter({

@@ -102,11 +102,16 @@ class SplashTraffic {
 }
 
 class JourneySplash extends StatefulWidget {
-  const JourneySplash({super.key, this.footer, this.onAnimationDone, this.countLaunch = false, this.tallFooter = false, this.clock});
+  const JourneySplash(
+      {super.key, this.footer, this.onAnimationDone, this.onRouteDone, this.countLaunch = false, this.tallFooter = false, this.clock});
 
   /// Shown under the closing line (a progress ring, or the welcome screen's quote and Continue button).
   final Widget? footer;
   final VoidCallback? onAnimationDone;
+
+  /// Called once, when the Route of stars has travelled the whole loop back to Pothavaram (or at once when no
+  /// route is animating: reduced motion, slow phone, the road scene). The start-up splash waits for this.
+  final VoidCallback? onRouteDone;
 
   /// True for the start-up splash: this showing counts as one app open, so the next open gets the next blessing.
   /// The daily welcome passes false and repeats the blessing the start-up splash just showed.
@@ -131,6 +136,17 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
   bool _timing = false;
   bool _started = false;
   int _launch = 0;
+  bool _routeDoneSent = false;
+
+  void _routeDone() {
+    if (_routeDoneSent) return;
+    _routeDoneSent = true;
+    widget.onRouteDone?.call();
+  }
+
+  void _routeDoneSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _routeDone();
+      });
 
   /// Seconds the scene keeps moving: the road eases to a stop; the route keeps travelling a little longer.
   double _driveLimit = SplashTraffic.driveSeconds;
@@ -145,6 +161,7 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
     _drive = createTicker((elapsed) {
       final s = elapsed.inMicroseconds / 1e6;
       _driveSeconds.value = s;
+      if (s >= routeFirstLoopDone) _routeDone();
       if (s >= _driveLimit) _drive.stop();
     });
   }
@@ -164,6 +181,7 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
     if (cfg.scene == SplashSceneStyle.routeStars) _driveLimit = 30;
     final mode = _mode(cfg);
     _c.duration = mode == SplashMode.fade ? const Duration(milliseconds: 450) : cfg.duration;
+    if (mode != SplashMode.full || cfg.scene != SplashSceneStyle.routeStars) _routeDoneSoon();
     if (mode == SplashMode.staticLayout) {
       _c.value = 1;
       WidgetsBinding.instance.addPostFrameCallback((_) => widget.onAnimationDone?.call());
@@ -197,6 +215,7 @@ class _JourneySplashState extends State<JourneySplash> with TickerProviderStateM
     if (avg > 28 && mounted) {
       setState(() => _lowEnd = true);
       if (_drive.isActive) _drive.stop();
+      _routeDone(); // the route stops moving on slow phones: do not keep the user waiting
       final cfg = context.read<AppState>().config.splash;
       if (cfg.lowEndFallback == LowEndFallback.staticLayout) {
         _c.value = 1;

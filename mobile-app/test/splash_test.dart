@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:ridebokking/app.dart';
 import 'package:ridebokking/core/branding.dart';
+import 'package:ridebokking/core/intro_policy.dart';
+import 'package:ridebokking/features/auth/login_screen.dart';
 import 'package:ridebokking/core/journey_quotes.dart';
 import 'package:ridebokking/core/models.dart';
 import 'package:ridebokking/core/splash_messages.dart';
@@ -131,8 +134,11 @@ void main() {
       expect(p.pointAt(0, size), p.city(routeOrder.first, size));
       expect((p.pointAt(1, size) - p.city(routeOrder.last, size)).distance, lessThan(0.001));
       expect(routeProgress(0), 0);
-      expect(routeProgress(5), closeTo(0.6, 1e-9));
-      expect(routeProgress(1.15 / 0.12), closeTo(0, 1e-9)); // starts again
+      expect(routeProgress(routeStartDelay), 0);
+      expect(routeProgress(routeStartDelay + 1.5), closeTo(0.5, 1e-9));
+      expect(routeProgress(routeStartDelay + routeLoopSeconds - 1e-6), closeTo(1, 1e-6)); // whole loop in 3 s
+      expect(routeProgress(routeStartDelay + 1.15 * routeLoopSeconds), closeTo(0, 1e-9)); // starts again
+      expect(routeFirstLoopDone, lessThan(3.6));
       expect(routeSky.keys, unorderedEquals(DayPart.values));
       expect(routeHorizon.keys, unorderedEquals(DayPart.values));
     });
@@ -333,6 +339,41 @@ void main() {
       await tester.pump();
       expect(tester.widget<CustomPaint>(find.byKey(const Key('splash_scene'))).painter, isA<JourneyPainter>());
       expect(_text(tester, 'splash_greeting'), 'Good morning!');
+    });
+
+    testWidgets('start-up splash waits for the route to come back to Pothavaram, even when start-up is quick', (tester) async {
+      final s = await makeState(prefs: {'language': 'en', 'introLastShown': IntroPolicy.dayKey(DateTime.now())});
+      s.ready = false;
+      await tester.pumpWidget(wrap(s, const RootGate()));
+      await tester.pump(const Duration(milliseconds: 500));
+      s.ready = true; // start-up done after half a second
+      s.notifyListeners();
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(find.byType(SplashScreen), findsOneWidget, reason: 'route still travelling at 2 s');
+      expect(find.byType(LoginScreen), findsNothing);
+      // The route clock starts on the splash's first frame (here the 500 ms pump): back at Pothavaram ~3.45 s later.
+      var ms = 2000;
+      while (find.byType(LoginScreen).evaluate().isEmpty && ms < 7000) {
+        await tester.pump(const Duration(milliseconds: 100));
+        ms += 100;
+      }
+      expect(ms, inInclusiveRange(3500, 4100), reason: 'login shown at $ms ms');
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(LoginScreen), findsOneWidget);
+    });
+
+    testWidgets('Skip on the start-up splash goes on at once', (tester) async {
+      final s = await makeState(prefs: {'language': 'en', 'introLastShown': IntroPolicy.dayKey(DateTime.now())});
+      s.ready = false;
+      await tester.pumpWidget(wrap(s, const RootGate()));
+      await tester.pump(const Duration(milliseconds: 300));
+      s.ready = true;
+      s.notifyListeners();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.byKey(const Key('splash_skip')));
+      await tester.pump();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7)); // the 6 s limit timer is cancelled, nothing left running
     });
 
     testWidgets('Super Admin splash words per time of day and blessings replace the built-in words', (tester) async {

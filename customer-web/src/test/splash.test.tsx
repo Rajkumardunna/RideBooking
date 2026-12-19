@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blessingFor, BLESSINGS, dayPartOf, GREETINGS, splashWordsFrom } from '../lib/splashWords';
-import { ORDER, orderFor, shouldShowSplash, SLOTS, SLOTS8, slotsFor, SplashIntro, SPLASH_MS } from '../ui/SplashIntro';
+import { ORDER, orderFor, ROUTE_DELAY_S, ROUTE_LOOP_S, routeProgress, shouldShowSplash, SLOTS, SLOTS8, slotsFor, SplashIntro, SPLASH_MS } from '../ui/SplashIntro';
 import { rememberSplashStateAt, ROUTE_START, routePlacesFor, STATE_PLACES, stateNear } from '../lib/routePlaces';
 
 describe('start intro words', () => {
@@ -31,6 +31,15 @@ describe('start intro words', () => {
       expect(w).toMatch(/^[\x20-\x7E]+$/);
       expect(w).not.toMatch(/\b(DEV|TEST|TESTING|Testing|Test|Sandbox)\b/);
     }
+  });
+});
+
+describe('route timing', () => {
+  it('the whole loop takes 3 s and ends before the intro closes', () => {
+    expect(routeProgress(0)).toBe(0);
+    expect(routeProgress(ROUTE_DELAY_S + 1.5)).toBeCloseTo(0.5);
+    expect(routeProgress(ROUTE_DELAY_S + ROUTE_LOOP_S - 1e-6)).toBeCloseTo(1, 5);
+    expect((ROUTE_DELAY_S + ROUTE_LOOP_S) * 1000).toBeLessThan(SPLASH_MS);
   });
 });
 

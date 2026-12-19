@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -42,10 +44,31 @@ class RootGate extends StatefulWidget {
 class _RootGateState extends State<RootGate> {
   bool _introDone = false;
 
+  /// The start-up splash stays until the Route of stars is back at Pothavaram (owner's ask, 19-Dec-2026), even
+  /// when start-up finishes sooner. Null until the first build: already started (tests, restarts) = no splash.
+  bool? _splashDone;
+  Timer? _splashLimit;
+
+  void _finishSplash() {
+    _splashLimit?.cancel();
+    if (mounted && _splashDone != true) setState(() => _splashDone = true);
+  }
+
+  @override
+  void dispose() {
+    _splashLimit?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    if (!s.ready) return const SplashScreen();
+    if (_splashDone == null) {
+      _splashDone = s.ready;
+      // Never longer than this for the animation alone (a paused or very slow phone).
+      if (!s.ready) _splashLimit = Timer(SplashScreen.maxWait, _finishSplash);
+    }
+    if (!s.ready || _splashDone != true) return SplashScreen(onDone: _finishSplash);
     // A signed-in session could not be checked (server not answering): explain and offer Try again, never spin forever.
     if (s.sessionCheckFailed) return const StartupProblemScreen();
     if (!_introDone &&
@@ -61,17 +84,54 @@ class _RootGateState extends State<RootGate> {
 
 /// First screen while the app starts: the "Journey Begins" animation with the brand text.
 /// It is replaced the moment start-up finishes (it never waits for the animation to end).
+/// It stays until start-up has finished AND the route has gone round once (about 3.5 s); a tap or Skip ends the
+/// wait at once.
 class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.onDone});
+
+  /// The route is back at Pothavaram, or the user tapped / pressed Skip.
+  final VoidCallback? onDone;
+
+  /// The longest the splash waits for the animation alone.
+  static const maxWait = Duration(seconds: 6);
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: RbColors.ink,
-        body: JourneySplash(
-          countLaunch: true,
-          footer: Semantics(
-            label: context.tr('splash_loading'),
-            child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF8FA0B8))),
-          ),
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onDone,
+          child: Stack(children: [
+            Positioned.fill(
+              child: JourneySplash(
+                countLaunch: true,
+                onRouteDone: onDone,
+                footer: Semantics(
+                  label: context.tr('splash_loading'),
+                  child: const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF8FA0B8))),
+                ),
+              ),
+            ),
+            if (onDone != null)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: TextButton(
+                      key: const Key('splash_skip'),
+                      onPressed: onDone,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.35))),
+                      ),
+                      child: const Text('Skip'),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
         ),
       );
 }
