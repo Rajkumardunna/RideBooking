@@ -62,4 +62,19 @@ void main() {
     expect(await run(tester, _FakeLauncher(CheckoutResult.cancelled()), calls), isNull);
     expect(calls.where((r) => r.url.path.endsWith('/verify')), isEmpty);
   });
+
+  testWidgets('Payment history loads the list (the server answers a page of payments)', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'}, client: fakeServer((r) async {
+      if (r.url.path == '/api/payments') {
+        return http.Response(jsonEncode({'content': [
+          {'paymentRef': 'PAY77', 'amount': 450, 'status': 'SUCCESS', 'method': 'UPI', 'purpose': 'BUS_BOOKING'},
+        ]}), 200);
+      }
+      return null;
+    }));
+    await tester.pumpWidget(wrap(s, const PaymentHistoryScreen()));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('PAY77'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

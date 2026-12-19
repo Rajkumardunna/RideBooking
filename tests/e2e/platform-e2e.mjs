@@ -50,6 +50,12 @@ async function main() {
 
   // ------------------------------------------------------------------ 1. roles and permissions
   log('\n1. Roles: each account gets its own role and only its own powers');
+  // Test data is added a few seconds after the backend starts answering; wait until the last seeded account (a driver) is ready.
+  for (let i = 0; i < 30; i++) {
+    const d = await login(A.driverCarpool).catch(() => null);
+    if (d?.user?.roles?.includes('DRIVER')) break;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
   const S = {};
   for (const [k, phone] of Object.entries(A)) S[k] = await login(phone);
   const roles = (k) => S[k].user.roles ?? [];

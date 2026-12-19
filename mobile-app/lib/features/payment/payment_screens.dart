@@ -169,7 +169,11 @@ class PaymentHistoryScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('payment_history'))),
       body: AsyncView<List<Payment>>(
-        load: () async => (await api.get('/api/payments')).let((j) => ApiItems.of(j).map(Payment.fromJson).toList()),
+        load: () async {
+          // api.get returns dynamic, and Dart does not apply extension methods (such as .let) to dynamic values.
+          final json = await api.get('/api/payments');
+          return ApiItems.of(json).map(Payment.fromJson).toList();
+        },
         isEmpty: (l) => l.isEmpty,
         emptyText: context.tr('no_payments'),
         builder: (context, list, reload) => RefreshIndicator(

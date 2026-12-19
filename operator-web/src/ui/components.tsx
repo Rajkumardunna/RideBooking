@@ -354,7 +354,7 @@ export function BarChart({ data, height = 180, format = (n: number) => String(n)
         const x = 40 + i * ((w - 40) / data.length);
         const h = (d.value / max) * (height - 20);
         return (
-          <g key={d.label}>
+          <g key={`${i}-${d.label}`}>
             <rect className="chart-bar" x={x} y={height - h} width={bw} height={h} rx={4}><title>{d.label}: {format(d.value)}</title></rect>
             <text className="chart-label" x={x + bw / 2} y={height + 14} textAnchor="middle">{d.label}</text>
             <text className="chart-label" x={x + bw / 2} y={height - h - 4} textAnchor="middle">{format(d.value)}</text>
