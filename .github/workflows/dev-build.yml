@@ -1,7 +1,9 @@
 
 # RideBooking DEV build and sequential Render deployment.
 # Select "all" to test/build and deploy:
-# Backend -> Customer Web -> Admin Web -> Operator Web -> Android DEV APK.
+# Backend -> Customer Web -> Admin Web -> Operator Web (one after another on Render),
+# while the Android DEV APK is built at the same time in a separate job (it does not use Render).
+# Flutter, Gradle, Maven and npm downloads are cached between runs.
 
 name: RideBooking DEV Build
 
@@ -219,6 +221,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            customer-web/package-lock.json
+            admin-web/package-lock.json
+            operator-web/package-lock.json
 
       # --------------------------------------------------
       # 6. Customer Web - Test, Build and Deploy
@@ -293,6 +300,34 @@ jobs:
             "Operator Web"
 
       # --------------------------------------------------
+      # 16. Final pipeline summary
+      # --------------------------------------------------
+      - name: Final pipeline summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## RideBooking DEV Build"
+            echo "- Source branch: dev_141226"
+            echo "- Selected target: ${{ inputs.build_target }}"
+            echo "- Sequential Render order: Backend -> Customer Web -> Admin Web -> Operator Web"
+            echo "- The Android DEV APK is built at the same time in its own job (android-dev-apk)."
+            echo "- A failed test, Render deployment, or health check stops the later Render stages."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android-dev-apk:
+    name: Build Android DEV APK (in parallel with the Render deploys)
+    if: ${{ inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout DEV branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev_141226
+
+      # --------------------------------------------------
       # 9. Set up Java 21 for Android build
       # --------------------------------------------------
       - name: Set up Java 21 for Flutter Android build
@@ -301,6 +336,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            mobile-app/android/*.gradle*
+            mobile-app/android/gradle/wrapper/gradle-wrapper.properties
 
       # --------------------------------------------------
       # 10. Set up Flutter
@@ -311,6 +350,8 @@ jobs:
         with:
           flutter-version: "3.50.3"
           channel: stable
+          cache: true
+          pub-cache: true
 
       # --------------------------------------------------
       # 11. Install Android NDK
@@ -484,18 +525,3 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 30
-
-      # --------------------------------------------------
-      # 16. Final pipeline summary
-      # --------------------------------------------------
-      - name: Final pipeline summary
-        if: always()
-        shell: bash
-        run: |
-          {
-            echo "## RideBooking DEV Build"
-            echo "- Source branch: dev_141226"
-            echo "- Selected target: ${{ inputs.build_target }}"
-            echo "- Sequential order: Backend -> Customer Web -> Admin Web -> Operator Web -> Android DEV APK"
-            echo "- A failed test, Render deployment, or health check stops all later stages."
-          } >> "$GITHUB_STEP_SUMMARY"
