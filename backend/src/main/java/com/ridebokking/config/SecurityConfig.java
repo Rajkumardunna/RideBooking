@@ -39,7 +39,8 @@ public class SecurityConfig {
             JwtAuthFilter jwtFilter,
             RateLimitFilter rateLimit,
             AppProperties props,
-            @Value("${rb.cors.allowed-origin-patterns:}") String configuredOrigins) throws Exception {
+            @Value("${rb.cors.allowed-origin-patterns:}") String configuredOrigins,
+            @Value("${springdoc.api-docs.enabled:false}") boolean swaggerEnabled) throws Exception {
         http.csrf(c -> c.disable()) // stateless API with bearer tokens, no cookies
             .cors(c -> c.configurationSource(corsSource(props.isTesting(), configuredOrigins)))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -55,7 +56,10 @@ public class SecurityConfig {
                     res.setContentType("application/json");
                     res.getWriter().write("{\"code\":\"FORBIDDEN\",\"message\":\"You do not have permission for this action\"}");
                 }))
-            .authorizeHttpRequests(a -> a
+            // Swagger UI + OpenAPI JSON: open only where the profile switches springdoc on (never production).
+            .authorizeHttpRequests(a -> (swaggerEnabled
+                    ? a.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
+                    : a)
                 .requestMatchers("/api/auth/**", "/actuator/health", "/actuator/info").permitAll()
                 // DEV OTP lookup: guarded by its own X-RB-Dev-Key check and answers 404 in production.
                 .requestMatchers(HttpMethod.GET, "/api/dev/otp", "/api/dev/email-token").permitAll()

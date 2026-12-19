@@ -113,6 +113,14 @@ logging:
   level:
     com.ridebokking: INFO
 
+# Swagger UI (/swagger-ui.html) and OpenAPI JSON (/v3/api-docs): OFF unless a profile below switches them on.
+# Production never enables them.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 ---
 # TESTING environment: embedded PostgreSQL, sandbox payments, test data, log-only notifications.
 spring:
@@ -123,6 +131,11 @@ spring:
     locations: classpath:db/migration,classpath:db/testdata
     # Test data scripts use 9000+ numbers; later module scripts may have lower numbers.
     out-of-order: true
+springdoc:
+  api-docs:
+    enabled: ${RB_SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${RB_SWAGGER_ENABLED:true}
 rb:
   env: testing
   jwt:

@@ -15,6 +15,13 @@ server:
   # Behind Render's proxy: take the client IP from X-Forwarded-For (trusted internal proxies only), for rate limits.
   forward-headers-strategy: ${RB_FORWARD_HEADERS_STRATEGY:native}
 
+# Swagger UI on DEV (set RB_SWAGGER_ENABLED=false to hide it).
+springdoc:
+  api-docs:
+    enabled: ${RB_SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${RB_SWAGGER_ENABLED:true}
+
 rb:
   env: dev
   db:
