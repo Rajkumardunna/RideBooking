@@ -57,6 +57,25 @@ describe('Download the app page (/download)', () => {
   });
 });
 
+describe('Download App on the home page', () => {
+  it('header has a Download App button on every page', async () => {
+    renderAt('/', { environment: 'TESTING' });
+    expect(await screen.findByRole('link', { name: 'Download App' })).toHaveAttribute('href', '/download');
+  });
+
+  it('hero downloads the APK straight away when app.apk_url is set', async () => {
+    renderAt('/', { environment: 'TESTING', latestRelease: RELEASE });
+    expect(await screen.findByRole('link', { name: /Download the Android app/ })).toHaveAttribute('href', RELEASE.apkUrl);
+    expect(screen.getByRole('link', { name: /How to install/ })).toHaveAttribute('href', '/download');
+  });
+
+  it('no hero download button without a download link', async () => {
+    renderAt('/', { environment: 'TESTING' });
+    await screen.findByRole('link', { name: 'Download App' });
+    expect(screen.queryByRole('link', { name: /Download the Android app/ })).toBeNull();
+  });
+});
+
 describe('search engine files', () => {
   it('site address: https only, trailing slash dropped, Render address as fallback', () => {
     expect(siteUrlFrom({})).toBeNull();

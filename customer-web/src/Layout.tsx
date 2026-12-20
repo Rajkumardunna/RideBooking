@@ -38,6 +38,7 @@ export function Layout() {
           </nav>
           <div className="head-actions">
             <EnvBadge api={api} />
+            <NavLink to="/download" className="btn btn-ghost app-btn" aria-label="Download App"><Icon name="download" /><span className="hide-sm">Download App</span></NavLink>
             <button className="btn btn-ghost icon-btn" aria-label={dark ? 'Use light theme' : 'Use dark theme'}
               onClick={() => setMode(dark ? 'LIGHT' : 'DARK')}>
               <Icon name={dark ? 'sun' : 'moon'} />

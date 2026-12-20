@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, staffPortal } from '../lib/auth';
+import type { LatestRelease } from './DownloadPage';
 import { recentSearches, useServices } from '../lib/data';
 import { date as fmtDate, money, today } from '../lib/format';
 import { useAsync } from '../ui/components';
@@ -14,8 +15,9 @@ interface Offer { code: string; title: string; description?: string; discountTyp
 type Tab = 'bus' | 'carpool' | 'local';
 
 export function HomePage() {
-  const { api, user } = useAuth();
+  const { api, user, config } = useAuth();
   const nav = useNavigate();
+  const apkUrl = (config as { latestRelease?: LatestRelease }).latestRelease?.apkUrl;
   const [picked, setTab] = useState<Tab>('bus');
   const services = useServices(api);
   const tabs = ([['bus', 'BookTheBus', 'bus'], ['carpool', 'FriendlyRide', 'car'], ['local', 'LocalRide', 'bike']] as const)
@@ -40,6 +42,12 @@ export function HomePage() {
             <p className="lead">{[services.bus && 'Book intercity buses', services.carpool && 'share a car ride between cities', services.local && 'get a Bike, Auto or Cab across town']
               .filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}.
               {!user && ' Look around freely — sign in only when you book.'}</p>
+            {apkUrl && (
+              <div className="hero-app">
+                <a className="btn btn-lg hero-app-btn" href={apkUrl} rel="noopener" download><Icon name="download" />Download the Android app</a>
+                <Link className="hero-app-help" to="/download">Free · How to install</Link>
+              </div>
+            )}
           </div>
           <div className="search-card">
             <div className="seg" role="tablist" aria-label="Choose a service">

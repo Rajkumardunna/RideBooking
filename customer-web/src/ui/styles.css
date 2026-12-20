@@ -444,3 +444,10 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .download-steps, .download-notes { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
 .download-after { margin-top: 12px; }
 .download-page .sha { word-break: break-all; font-size: 12px; }
+
+/* Download App: header button and home hero button */
+.hero-app { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; }
+.hero-app-btn { background: #fff; border-color: #fff; color: #0f766e; }
+.hero-app-btn:hover { background: #ecfdf8; }
+.hero-app-help { color: #9fe8dc; font-weight: 600; }
+.head-actions .app-btn { color: var(--accent); }
