@@ -12,6 +12,7 @@ import { AccountPage, SupportPage, VerifyEmailPage } from './pages/AccountPages'
 import { ForgotPage, LoginPage, RegisterPage } from './pages/AuthPages';
 import { SafetyPage } from './pages/SafetyPages';
 import { BookingTicketPage, NotificationsPage, SharedTripPage, TicketPage } from './pages/MorePages';
+import { DownloadPage } from './pages/DownloadPage';
 import { SplashIntro } from './ui/SplashIntro';
 
 /** Pages that need a signed-in customer. Guests are sent to sign in and come back here afterwards. */
@@ -41,6 +42,7 @@ export function AppRoutes() {
         <Route path="/share/:token" element={<SharedTripPage />} />
         <Route path="/t/:token" element={<TicketPage />} />
         <Route path="/b/:token" element={<BookingTicketPage />} />
+        <Route path="/download" element={<DownloadPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot" element={<ForgotPage />} />

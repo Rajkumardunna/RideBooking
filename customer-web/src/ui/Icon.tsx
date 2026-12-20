@@ -39,6 +39,7 @@ const P: Record<string, string> = {
   percent: 'M19 5L5 19M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   shield: 'M12 21s8-3.5 8-10V5l-8-3-8 3v6c0 6.5 8 10 8 10zM9 12l2 2 4-4',
   language: 'M4 5h8M8 3v2M6 5c0 4 3 7 6 8M10 5c0 3-2.5 6.5-6 8M13 21l4-10 4 10M14.5 17h5',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
   bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8zM10 20a2 2 0 0 0 4 0',
   key: 'M15 7a4 4 0 1 1-3.9 5L3 20v-3h3v-3h3l2.1-2.1A4 4 0 0 1 15 7zM16 8h.01',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',

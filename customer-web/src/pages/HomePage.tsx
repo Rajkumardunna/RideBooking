@@ -126,6 +126,10 @@ export function HomePage() {
             <Icon name="chat" size={22} />
             <div><b>Help & support</b><div className="muted small">Raise a ticket about a booking, payment or refund.</div></div>
           </Link>
+          <Link className="help-card" to="/download">
+            <Icon name="download" size={22} />
+            <div><b>Get the Android app</b><div className="muted small">Free download. Book and track rides on your phone.</div></div>
+          </Link>
           {!user && (
             <Link className="help-card accent" to="/register">
               <Icon name="user" size={22} />
