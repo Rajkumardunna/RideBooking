@@ -230,6 +230,8 @@
   "locating": "Finding you…",
   "location_needed": "Please turn on location and allow access",
   "location_off": "Location is off",
+  "location_not_allowed": "Location not allowed · Tap to allow",
+  "location_not_found": "Location not found · Tap to retry",
   "log_out_device": "Log out",
   "login": "Log in",
   "login_with_otp": "OTP",

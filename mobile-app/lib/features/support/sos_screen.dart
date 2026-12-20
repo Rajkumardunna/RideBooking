@@ -9,18 +9,51 @@ import '../../core/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
-/// Gets the phone location, asking permission if needed. Returns null if not allowed.
+/// Why the last [currentPosition] call found no location, or null when it found one.
+enum LocationProblem { serviceOff, denied, deniedForever, noFix }
+
+LocationProblem? lastLocationProblem;
+
+/// Gets the phone location, asking permission if needed. Returns null if not allowed or not found; then
+/// [lastLocationProblem] says why. Indoors, or on a Wi-Fi tablet, an exact (GPS) fix may never come, so it falls back
+/// to an approximate (Wi-Fi / mobile network) fix and then to the phone's last known location.
 Future<Position?> currentPosition() async {
+  lastLocationProblem = null;
   try {
-    if (!await Geolocator.isLocationServiceEnabled()) return null;
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      lastLocationProblem = LocationProblem.serviceOff;
+      return null;
+    }
     var p = await Geolocator.checkPermission();
     if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
-    if (p == LocationPermission.denied || p == LocationPermission.deniedForever) return null;
-    return await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high))
-        .timeout(const Duration(seconds: 15));
+    if (p == LocationPermission.denied || p == LocationPermission.deniedForever) {
+      lastLocationProblem = p == LocationPermission.deniedForever ? LocationProblem.deniedForever : LocationProblem.denied;
+      return null;
+    }
   } catch (_) {
+    lastLocationProblem = LocationProblem.noFix;
     return null;
   }
+  for (final (accuracy, seconds) in const [(LocationAccuracy.high, 10), (LocationAccuracy.low, 10)]) {
+    try {
+      return await Geolocator.getCurrentPosition(locationSettings: LocationSettings(accuracy: accuracy))
+          .timeout(Duration(seconds: seconds));
+    } catch (_) {/* try the next, less exact way */}
+  }
+  try {
+    final last = await Geolocator.getLastKnownPosition();
+    if (last != null) return last;
+  } catch (_) {/* none */}
+  lastLocationProblem = LocationProblem.noFix;
+  return null;
+}
+
+/// Opens what fixes [problem]: the phone's Location switch, or this app's permission page.
+Future<void> openLocationFix(LocationProblem? problem) async {
+  try {
+    if (problem == LocationProblem.serviceOff) await Geolocator.openLocationSettings();
+    if (problem == LocationProblem.deniedForever) await Geolocator.openAppSettings();
+  } catch (_) {/* nothing to open */}
 }
 
 class SosButton extends StatelessWidget {

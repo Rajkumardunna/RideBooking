@@ -147,16 +147,30 @@ class CustomerHome extends StatefulWidget {
   State<CustomerHome> createState() => _CustomerHomeState();
 }
 
-class _CustomerHomeState extends State<CustomerHome> {
+class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver {
   static const _fallback = LatLng(17.385, 78.4867); // Hyderabad
   LatLng? _here;
   bool _located = false;
+  LocationProblem? _problem;
   int _refresh = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _locate();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from the phone's Location or app settings: try again if there is still no location.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _located && _here == null) _locate();
   }
 
   Future<void> _locate() async {
@@ -165,8 +179,19 @@ class _CustomerHomeState extends State<CustomerHome> {
     context.read<AppState>().setServiceLocation(p?.latitude, p?.longitude);
     setState(() {
       _here = p == null ? null : LatLng(p.latitude, p.longitude);
+      _problem = lastLocationProblem;
       _located = true;
     });
+  }
+
+  /// Tap on "Location is off" and similar: open the fix (Location switch or app permissions), then try again.
+  Future<void> _fixLocation() async {
+    if (_problem == LocationProblem.serviceOff || _problem == LocationProblem.deniedForever) {
+      await openLocationFix(_problem); // tried again when the person comes back (didChangeAppLifecycleState)
+      return;
+    }
+    setState(() => _located = false);
+    await _locate();
   }
 
   void _open(Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -261,7 +286,8 @@ class _CustomerHomeState extends State<CustomerHome> {
               located: _located,
               fallback: _fallback,
               onWhereTo: () => _open(const LocalRideScreen()),
-              onRetryLocation: _locate,
+              problem: _problem,
+              onRetryLocation: _fixLocation,
             ),
             const SizedBox(height: RbSpace.lg),
           ],
@@ -373,10 +399,18 @@ void _showGuestSafety(BuildContext context) {
   );
 }
 
+/// Chip text for why no location was found.
+String _problemKey(LocationProblem? problem) => switch (problem) {
+      LocationProblem.denied || LocationProblem.deniedForever => 'location_not_allowed',
+      LocationProblem.noFix => 'location_not_found',
+      _ => 'location_off',
+    };
+
 class _MapHero extends StatelessWidget {
-  const _MapHero({required this.here, required this.located, required this.fallback, required this.onWhereTo, required this.onRetryLocation});
+  const _MapHero({required this.here, required this.located, this.problem, required this.fallback, required this.onWhereTo, required this.onRetryLocation});
   final LatLng? here;
   final bool located;
+  final LocationProblem? problem;
   final LatLng fallback;
   final VoidCallback onWhereTo;
   final VoidCallback onRetryLocation;
@@ -423,7 +457,10 @@ class _MapHero extends StatelessWidget {
             Positioned(
               left: 12,
               top: 12,
-              child: Container(
+              child: GestureDetector(
+                key: const Key('location_chip'),
+                onTap: located && here == null ? onRetryLocation : null,
+                child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: (dark ? RbColors.cardDark : Colors.white).withValues(alpha: 0.92),
@@ -433,14 +470,15 @@ class _MapHero extends StatelessWidget {
                   Icon(here != null ? Icons.my_location_rounded : Icons.location_searching_rounded, size: 16, color: cs.primary),
                   const SizedBox(width: 6),
                   Text(
-                    context.tr(here != null ? 'pickup_current' : (located ? 'location_off' : 'locating')),
+                    context.tr(here != null ? 'pickup_current' : (located ? _problemKey(problem) : 'locating')),
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
                   ),
                   if (located && here == null) ...[
                     const SizedBox(width: 4),
-                    InkWell(onTap: onRetryLocation, child: Icon(Icons.refresh_rounded, size: 16, color: cs.primary)),
+                    Icon(Icons.refresh_rounded, size: 16, color: cs.primary),
                   ],
                 ]),
+                ),
               ),
             ),
           ]),

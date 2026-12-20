@@ -89,6 +89,8 @@
   "locating": "आपको ढूँढ रहे हैं…",
   "location_needed": "कृपया लोकेशन चालू करें और अनुमति दें",
   "location_off": "लोकेशन बंद है",
+  "location_not_allowed": "लोकेशन की अनुमति नहीं · अनुमति दें",
+  "location_not_found": "लोकेशन नहीं मिली · फिर से कोशिश करें",
   "login": "लॉग इन",
   "logout": "लॉग आउट",
   "logout_confirm": "इस फ़ोन पर RideBooking से साइन आउट करें?",
