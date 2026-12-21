@@ -688,6 +688,7 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
   .hero-copy { margin-bottom: 14px; gap: 10px; }
   .hero-app { gap: 10px; }
   .hero-app-btn { padding: 9px 14px; font-size: 14.5px; }
+}
 /* Top banner: arrow buttons on both sides, bigger dots (21-Dec-2026) */
 .banner-stage { position: relative; }
 .banner-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: none;
@@ -705,4 +706,38 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
   .banner-arrow.prev { left: 6px; }
   .banner-arrow.next { right: 6px; }
   .banner-stage.has-arrows .banner-text { padding-left: 48px; }
+}
+
+/* Home order and spacing (21-Dec-2026): zones = quick picks, ads, trust, app, help. Same gap between every zone. */
+.home-page { padding-top: 8px; }
+.home-zone { margin-top: 48px; }
+.home-page > .alert + .home-zone, .home-page > .home-zone:first-child { margin-top: 28px; }
+.home-zone > section, .home-zone > div { margin-top: 36px; }
+.home-zone > :first-child { margin-top: 0; }
+.home-zone .section-title { margin: 0 0 12px; }
+.home-zone .home-title { margin-bottom: 14px; }
+.quick-zone.two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.quick-zone.two > * { margin-top: 0; }
+.quick-col > section + section { margin-top: 24px; }
+.quick-zone.two .route-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.route-card svg { flex: none; }
+.quick-zone .offer-track .offer { flex-basis: min(340px, 88%); }
+.ads-zone { padding: 28px; border-radius: calc(var(--radius) + 6px); background: var(--surface); border: 1px solid var(--border); }
+.ads-zone .top-banner { padding-top: 0; }
+.ads-zone .banner-ads { margin-bottom: 0; }
+.ads-zone .banner-slide { aspect-ratio: auto; height: clamp(150px, 24vw, 280px); max-height: none; }
+.ads-zone .ad-offers { margin: 0; }
+.ads-zone > .ad-offers, .ads-zone > .promote-card { margin-top: 24px; }
+.ads-zone > .ad-offers:first-child, .ads-zone > .promote-card:first-child { margin-top: 0; }
+.trust-zone > .trust-strip { margin-bottom: 0; }
+.help-zone .help-row { margin-top: 0; }
+.help-zone .city-links { margin-top: 28px; }
+@media (max-width: 900px) {
+  .quick-zone.two { grid-template-columns: 1fr; gap: 28px; }
+}
+@media (max-width: 640px) {
+  .home-zone { margin-top: 36px; }
+  .home-zone > section, .home-zone > div { margin-top: 28px; }
+  .home-zone > :first-child { margin-top: 0; }
+  .ads-zone { padding: 16px 14px; margin-inline: -4px; }
 }

@@ -34,6 +34,9 @@ export function HomePage() {
   const banners = useAsync(() => api.pub<HomeBanner[]>('GET', '/api/public/banners').catch(() => [] as HomeBanner[]), [api]);
   const ads = visibleBanners(banners.data ?? [], services);
   const recent = recentSearches();
+  const hasRecent = recent.length > 0;
+  const hasRoutes = (routes.data?.length ?? 0) > 0;
+  const hasOffers = (offers.data?.length ?? 0) > 0;
   const portal = user ? staffPortal(user.roles) : null;
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -86,9 +89,12 @@ export function HomePage() {
         </div>
       </section>
 
+      {/*
+        Order (21-Dec-2026): 1) search + services (hero), 2) quick picks: recent searches, popular routes and bus offers,
+        3) ads: banner, "Offers near you", Promote my business, 4) trust: trust strip, Why RideBooking, refund promise,
+        live tracking, 5) app download, 6) help: FAQ, help cards, city links. Texts: Admin > Website content > Home page.
+      */}
       <div className="container page home-page">
-        <TrustStrip />
-        {ads.length > 0 && <div className="top-banner"><BannerAds api={api} banners={ads} /></div>}
         {portal && (
           <div className="alert alert-info">You also have access to the <b>{portal}</b>. That is a separate website for staff; this site is for booking trips.</div>
         )}
@@ -96,73 +102,91 @@ export function HomePage() {
           <div className="alert alert-info">Driver tools (going online, ride requests, earnings) are in the RideBooking mobile app.</div>
         )}
 
-        <OffersRow api={api} banners={ads} />
-
-
-        {recent.length > 0 && (
-          <section>
-            <h2 className="section-title">{titleRecent}</h2>
-            <div className="chips">
-              {recent.map((r) => (
-                <Link key={r.kind + r.from + r.to} className="chip"
-                  to={r.kind === 'bus' ? `/bus/search?from=${r.from}&to=${r.to}&date=${r.date < today() ? today() : r.date}&pax=1`
-                    : `/carpool?from=${r.from}&to=${r.to}&date=${r.date < today() ? today() : r.date}&seats=1`}>
-                  <Icon name={r.kind === 'bus' ? 'bus' : 'car'} size={16} />{r.fromName} → {r.toName}<span className="muted">· {fmtDate(r.date)}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {(routes.data?.length ?? 0) > 0 && (
-          <section>
-            <h2 className="section-title">{titleRoutes}</h2>
-            <div className="route-grid">
-              {routes.data!.slice(0, 8).map((r) => (
-                <Link key={r.fromCityId + '-' + r.toCityId} className="route-card" to={`/bus/search?from=${r.fromCityId}&to=${r.toCityId}&date=${today()}&pax=1`}>
-                  <span>{r.fromCity}</span><Icon name="arrow" size={16} /><span>{r.toCity}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {(offers.data?.length ?? 0) > 0 && (
-          <section>
-            <h2 className="section-title">{titleOffers}</h2>
-            <OffersCarousel offers={offers.data!} />
-          </section>
-        )}
-
-        <PromoteCard />
-
-        <section className="help-row" aria-label="Help">
-          <div className="help-card">
-            <Icon name="shield" size={22} />
-            <div><b>{helpSafety.title}</b><div className="muted small"><RichText text={helpSafety.text} /></div></div>
+        {(hasRecent || hasRoutes || hasOffers) && (
+          <div className={'home-zone quick-zone' + ((hasRecent || hasRoutes) && hasOffers ? ' two' : '')}>
+            {(hasRecent || hasRoutes) && (
+              <div className="quick-col">
+                {hasRecent && (
+                  <section>
+                    <h2 className="section-title">{titleRecent}</h2>
+                    <div className="chips">
+                      {recent.map((r) => (
+                        <Link key={r.kind + r.from + r.to} className="chip"
+                          to={r.kind === 'bus' ? `/bus/search?from=${r.from}&to=${r.to}&date=${r.date < today() ? today() : r.date}&pax=1`
+                            : `/carpool?from=${r.from}&to=${r.to}&date=${r.date < today() ? today() : r.date}&seats=1`}>
+                          <Icon name={r.kind === 'bus' ? 'bus' : 'car'} size={16} />{r.fromName} → {r.toName}<span className="muted">· {fmtDate(r.date)}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {hasRoutes && (
+                  <section>
+                    <h2 className="section-title">{titleRoutes}</h2>
+                    <div className="route-grid">
+                      {routes.data!.slice(0, 8).map((r) => (
+                        <Link key={r.fromCityId + '-' + r.toCityId} className="route-card" to={`/bus/search?from=${r.fromCityId}&to=${r.toCityId}&date=${today()}&pax=1`}>
+                          <span>{r.fromCity}</span><Icon name="arrow" size={16} /><span>{r.toCity}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
+            {hasOffers && (
+              <section className="quick-col">
+                <h2 className="section-title">{titleOffers}</h2>
+                <OffersCarousel offers={offers.data!} />
+              </section>
+            )}
           </div>
-          <Link className="help-card" to={user ? '/support' : '/login?next=%2Fsupport'}>
-            <Icon name="chat" size={22} />
-            <div><b>{helpSupport.title}</b><div className="muted small"><RichText text={helpSupport.text} /></div></div>
-          </Link>
-          <Link className="help-card" to="/download">
-            <Icon name="download" size={22} />
-            <div><b>{helpApp.title}</b><div className="muted small"><RichText text={helpApp.text} /></div></div>
-          </Link>
-          {!user && (
-            <Link className="help-card accent" to="/register">
-              <Icon name="user" size={22} />
-              <div><b>{helpRegister.title}</b><div className="muted small"><RichText text={helpRegister.text} /></div></div>
-            </Link>
-          )}
-        </section>
+        )}
 
-        <WhyUs operatorSignup={config.portals?.operator} />
-        {services.bus && <RefundPromise />}
-        {services.bus && <LiveTracking />}
-        <DownloadBlock apkUrl={apkUrl} />
-        <HomeFaq services={services} />
-        <CityLinks routes={routes.data ?? []} />
+        <div className="home-zone ads-zone">
+          {ads.length > 0 && <div className="top-banner"><BannerAds api={api} banners={ads} /></div>}
+          <OffersRow api={api} banners={ads} />
+          <PromoteCard />
+        </div>
+
+        <div className="home-zone trust-zone">
+          <TrustStrip />
+          <WhyUs operatorSignup={config.portals?.operator} />
+          {services.bus && <RefundPromise />}
+          {services.bus && <LiveTracking />}
+        </div>
+
+        <div className="home-zone">
+          <DownloadBlock apkUrl={apkUrl} />
+        </div>
+
+        <div className="home-zone help-zone">
+          <HomeFaq services={services} />
+          <section aria-labelledby="help-title">
+            <h2 id="help-title" className="home-title">{content.text('home.help.title')}</h2>
+            <div className="help-row">
+              <div className="help-card">
+                <Icon name="shield" size={22} />
+                <div><b>{helpSafety.title}</b><div className="muted small"><RichText text={helpSafety.text} /></div></div>
+              </div>
+              <Link className="help-card" to={user ? '/support' : '/login?next=%2Fsupport'}>
+                <Icon name="chat" size={22} />
+                <div><b>{helpSupport.title}</b><div className="muted small"><RichText text={helpSupport.text} /></div></div>
+              </Link>
+              <Link className="help-card" to="/download">
+                <Icon name="download" size={22} />
+                <div><b>{helpApp.title}</b><div className="muted small"><RichText text={helpApp.text} /></div></div>
+              </Link>
+              {!user && (
+                <Link className="help-card accent" to="/register">
+                  <Icon name="user" size={22} />
+                  <div><b>{helpRegister.title}</b><div className="muted small"><RichText text={helpRegister.text} /></div></div>
+                </Link>
+              )}
+            </div>
+          </section>
+          <CityLinks routes={routes.data ?? []} />
+        </div>
       </div>
     </>
   );

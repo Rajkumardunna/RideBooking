@@ -171,12 +171,13 @@ export function FaqList({ items, open, onOpen }: { items: { q: string; a: string
 
 /** Small "Bus tickets from <city>" links for search engines, from the popular routes. */
 export function CityLinks({ routes }: { routes: { fromCityId: number; fromCity: string }[] }) {
+  const title = useSiteContent().text('home.cities.title');
   const seen = new Map<string, number>();
   (Array.isArray(routes) ? routes : []).forEach((r) => { if (!seen.has(r.fromCity)) seen.set(r.fromCity, r.fromCityId); });
   if (seen.size === 0) return null;
   return (
     <section className="city-links" aria-labelledby="city-title">
-      <h2 id="city-title">Bus tickets from popular cities</h2>
+      <h2 id="city-title">{title}</h2>
       <div>{[...seen].slice(0, 12).map(([name, id]) => <Link key={id} to={`/bus/search?from=${id}`}>{name} bus tickets</Link>)}</div>
     </section>
   );

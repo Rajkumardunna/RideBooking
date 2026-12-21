@@ -107,7 +107,7 @@ export const SITE_CONTENT: ContentField[] = [
   { key: 'home.hero.guest_note', group: 'Home page', label: 'Extra line for visitors who are not signed in', kind: 'text', default: 'Look around freely — sign in only when you book.' },
   { key: 'home.local.cta', group: 'Home page', label: 'LocalRide tab of the search box (title | text)', kind: 'items', count: 1,
     default: 'Bike · Auto · Cab in your city | Pick your pickup and drop on the map, compare fares for all three, then book.' },
-  { key: 'home.trust.items', group: 'Home page', label: 'Trust strip under the search box (title | text, 4 lines)', kind: 'items', count: 4,
+  { key: 'home.trust.items', group: 'Home page', label: 'Trust strip above "Why RideBooking" (title | text, 4 lines)', kind: 'items', count: 4,
     default: lines(
       'Verified travels | Every bus operator is approved before selling',
       'Live bus tracking | See where your bus is now',
@@ -117,6 +117,13 @@ export const SITE_CONTENT: ContentField[] = [
     default: lines('Bus tickets', 'Shared car seats', 'Bike · Auto · Cab') },
   { key: 'home.sections.titles', group: 'Home page', label: 'List headings (Recent searches, Popular bus routes, Bus offers)', kind: 'lines', count: 3,
     default: lines('Recent searches', 'Popular bus routes', 'Offers on BookTheBus') },
+  { key: 'home.ads.titles', group: 'Home page', label: '"Offers near you" (ads row) heading and the line under it', kind: 'lines', count: 2,
+    default: lines('Offers near you', 'Deals from shops and businesses near you') },
+  { key: 'home.promote.card', group: 'Home page', label: '"Promote my business" strip (title | text)', kind: 'items', count: 1,
+    hint: 'Shown under the ads. The button opens the Promote my business page.',
+    default: 'Own a shop or business? Show your ad here. | Weekly or monthly plan. Upload a photo, pay by UPI, your ad goes live after a quick check.' },
+  { key: 'home.promote.button', group: 'Home page', label: '"Promote my business" button', kind: 'text', default: 'Promote my business' },
+  { key: 'home.help.title', group: 'Home page', label: 'Heading above the help cards (near the end of the page)', kind: 'text', default: 'Need help?' },
   { key: 'home.help.items', group: 'Home page', label: 'Help cards (Safety, Support, App, Create account; title | text)', kind: 'items', count: 4,
     default: lines(
       'Travel safely | Share your trip and use SOS in the mobile app. In an emergency call {{emergency_number}}.',
@@ -146,6 +153,7 @@ export const SITE_CONTENT: ContentField[] = [
     default: 'Book faster, get ride alerts, track your bus and keep tickets on your phone. Scan the QR with your phone camera or tap the button.' },
   { key: 'home.faq.title', group: 'Home page', label: 'FAQ heading on home', kind: 'text', default: 'Questions people ask' },
   { key: 'home.faq.subtitle', group: 'Home page', label: 'FAQ line under the heading', kind: 'text', default: 'Quick answers. Full list on the FAQ page.' },
+  { key: 'home.cities.title', group: 'Home page', label: 'Heading of the city links at the bottom', kind: 'text', default: 'Bus tickets from popular cities' },
 
   // ------------------------------------------------------------------ Footer
   { key: 'footer.blurb', group: 'Footer', label: 'Text under the logo', kind: 'text',

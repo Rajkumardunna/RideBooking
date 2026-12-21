@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiClient } from '../lib/api';
 import type { Services } from '../lib/data';
+import { RichText, useSiteContent } from '../lib/siteContent';
 
 /** Banner ad from Admin > Banner Ads (GET /api/public/banners). */
 export interface HomeBanner { id: number; title: string; subtitle?: string | null; buttonLabel?: string | null; imageUrl: string; linkUrl?: string | null; service: string; cityId?: number | null }
@@ -100,15 +101,17 @@ function AdLink({ api, b, className, children }: { api: ApiClient; b: HomeBanner
 /** "Offers near you": every live ad as a card (photo, Ad tag, title, one line, button) in a row that scrolls with arrows. */
 export function OffersRow({ api, banners }: { api: ApiClient; banners: HomeBanner[] }) {
   const track = useRef<HTMLDivElement>(null);
+  // Texts: Admin > Website content > Home page.
+  const [title, subtitle] = useSiteContent().lines('home.ads.titles');
   if (banners.length === 0) return null;
   const scroll = (dir: number) => {
     const el = track.current;
     if (el) el.scrollBy?.({ left: dir * Math.max(240, el.clientWidth * 0.8), behavior: 'smooth' });
   };
   return (
-    <section className="ad-offers" aria-label="Offers near you">
+    <section className="ad-offers" aria-label={title}>
       <div className="ad-offers-head">
-        <div><h2 className="section-title">Offers near you</h2><p className="muted small">Deals from shops and businesses near you</p></div>
+        <div><h2 className="section-title">{title}</h2>{subtitle && <p className="muted small">{subtitle}</p>}</div>
         {banners.length > 1 && (
           <div className="ad-arrows">
             <button type="button" className="ad-arrow" aria-label="Previous offers" onClick={() => scroll(-1)}>‹</button>
@@ -137,11 +140,14 @@ export function OffersRow({ api, banners }: { api: ApiClient; banners: HomeBanne
 
 /** Invitation for businesses to advertise (opens Promote my business). */
 export function PromoteCard() {
+  // Texts: Admin > Website content > Home page.
+  const content = useSiteContent();
+  const card = content.items('home.promote.card')[0];
   return (
     <Link to="/promote" className="promote-card">
       <span className="promote-icon" aria-hidden="true">📣</span>
-      <span><b>Own a shop or business? Show your ad here.</b><span className="muted small" style={{ display: 'block' }}>Weekly or monthly plan. Upload a photo, pay by UPI, your ad goes live after a quick check.</span></span>
-      <span className="btn btn-primary">Promote my business</span>
+      <span><b>{card.title}</b><span className="muted small" style={{ display: 'block' }}><RichText text={card.text} /></span></span>
+      <span className="btn btn-primary">{content.text('home.promote.button')}</span>
     </Link>
   );
 }

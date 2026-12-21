@@ -86,6 +86,26 @@ describe('website shows Admin-changed texts', () => {
     expect(screen.getByText(/In an emergency call 100\./, { selector: '.help-card *' })).toBeInTheDocument();
   });
 
+  it('home sections come in order (offers, trust, app, help) and the ad/promote/help/city headings are editable', async () => {
+    renderAt('/', {
+      'home.promote.card': { body: 'Mee shop ni chupinchandi | Weekly plan' },
+      'home.promote.button': { body: 'Ad ivvandi' },
+      'home.help.title': { body: 'Sahayam kavala?' },
+    });
+    expect(await screen.findByText('Mee shop ni chupinchandi')).toBeInTheDocument();
+    expect(screen.getByText('Ad ivvandi')).toBeInTheDocument();
+    const help = screen.getByRole('heading', { name: 'Sahayam kavala?' });
+    const why = screen.getByRole('heading', { name: 'Why RideBooking?' });
+    const app = screen.getByRole('heading', { name: 'Get the RideBooking app' });
+    const faq = screen.getByRole('heading', { name: 'Questions people ask' });
+    const promote = screen.getByText('Mee shop ni chupinchandi');
+    const before = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(before(promote, why)).toBe(true);
+    expect(before(why, app)).toBe(true);
+    expect(before(app, faq)).toBe(true);
+    expect(before(faq, help)).toBe(true);
+  });
+
   it('policy page shows the changed title, body, tokens and its change date', async () => {
     renderAt('/terms', {
       'page.terms.title': { body: 'Rules', updatedAt: '2027-01-05T10:00:00Z' },
