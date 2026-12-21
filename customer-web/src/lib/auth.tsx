@@ -10,6 +10,10 @@ export interface AppConfig {
   paymentSandbox?: boolean;
   emergencyNumber?: string;
   supportPhone?: string;
+  /** Staff portal addresses (only https ones are sent). */
+  portals?: { admin?: string; operator?: string };
+  /** Business details for About / Contact / policy pages (Admin > Settings, COMPANY). Missing = placeholder shown. */
+  company?: { legalName?: string; address?: string; email?: string; phone?: string; hours?: string; refundDays?: string; grievanceOfficer?: string };
   splash?: { text?: import('./splashWords').SplashText };
 }
 

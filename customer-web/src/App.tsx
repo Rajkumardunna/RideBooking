@@ -14,6 +14,7 @@ import { SafetyPage } from './pages/SafetyPages';
 import { BookingTicketPage, NotificationsPage, SharedTripPage, TicketPage } from './pages/MorePages';
 import { DownloadPage } from './pages/DownloadPage';
 import { PromotePage, PromotePayPage } from './pages/PromotePages';
+import { AboutPage, ContactPage, DeliveryPolicyPage, FaqPage, PrivacyPage, RefundPolicyPage, TermsPage } from './pages/InfoPages';
 import { SplashIntro } from './ui/SplashIntro';
 
 /** Pages that need a signed-in customer. Guests are sent to sign in and come back here afterwards. */
@@ -46,6 +47,13 @@ export function AppRoutes() {
         <Route path="/download" element={<DownloadPage />} />
         <Route path="/promote" element={<PromotePage />} />
         <Route path="/promote/pay/:id" element={<Protected><PromotePayPage /></Protected>} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/faq" element={<FaqPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/refund-policy" element={<RefundPolicyPage />} />
+        <Route path="/delivery-policy" element={<DeliveryPolicyPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot" element={<ForgotPage />} />

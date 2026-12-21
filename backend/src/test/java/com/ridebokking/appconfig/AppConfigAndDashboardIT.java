@@ -42,6 +42,21 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
     }
 
     @Test
+    void websiteCompanyDetailsAndRefundTiersArePublic() throws Exception {
+        // nothing set yet: the website shows placeholders; refund days has a default
+        get("/api/public/app-config", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.company.legalName").doesNotExist())
+                .andExpect(jsonPath("$.company.refundDays").value("5-7"));
+        String admin = login(TestAccounts.SUPER_ADMIN);
+        putJson("/api/admin/settings/company.legal_name", admin, Map.of("value", "RideBooking Test Pvt Ltd", "reason", "Website pages"))
+                .andExpect(status().isOk());
+        get("/api/public/app-config", null).andExpect(jsonPath("$.company.legalName").value("RideBooking Test Pvt Ltd"));
+        get("/api/public/bus/cancellation-rules", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].hoursBeforeMin").value(48))
+                .andExpect(jsonPath("$[0].refundPercent").value(90));
+    }
+
+    @Test
     void dashboardSummaryForSuperAdminAndCityAdmin() throws Exception {
         // make sure at least one ticket exists
         postJson("/api/support/tickets", login(TestAccounts.CUSTOMER_3), Map.of("category", "OTHER", "subject", "Hi", "description", "Question"))

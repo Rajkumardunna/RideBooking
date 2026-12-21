@@ -5,6 +5,7 @@ import { useAuth, useTheme } from './lib/auth';
 import { useServices } from './lib/data';
 import { Toaster } from './ui/components';
 import { BrandMark, Icon } from './ui/Icon';
+import { companyFrom } from './lib/company';
 
 const MAIN = [
   { key: 'bus', to: '/bus/search', match: '/bus', label: 'BookTheBus', icon: 'bus' },
@@ -74,20 +75,51 @@ export function Layout() {
       <main id="main" className="site-main"><Outlet /></main>
 
       <footer className="site-foot">
-        <div className="container foot-row">
+        <div className="container foot-grid">
+          <div className="foot-brand">
+            <div className="logo"><BrandMark size={30} /><span>RideBooking</span></div>
+            <p>Bus tickets, shared car rides (FriendlyRide) and local Bike · Auto · Cab rides (LocalRide). One account on web and mobile.</p>
+            <p className="small">In an emergency call {config.emergencyNumber ?? '112'}.</p>
+          </div>
           <div>
-            <div className="logo"><BrandMark size={26} /><span>RideBooking</span></div>
-            <p className="muted small">Bus tickets, shared car rides and local Bike · Auto · Cab rides — one account on web and mobile.</p>
+            <h2 className="foot-h">Services</h2>
+            <ul className="foot-list">
+              {main.map((m) => <li key={m.to}><Link to={m.to}>{m.label}</Link></li>)}
+              <li><Link to="/download">Download the app</Link></li>
+            </ul>
           </div>
-          <div className="foot-links">
-            {main.map((m) => <Link key={m.to} to={m.to}>{m.label}</Link>)}
-            <Link to="/download">Download the app</Link>
-            <Link to="/promote">Promote my business</Link>
-            {user && <><Link to="/support">Help & support</Link><Link to="/safety">Safety & SOS</Link></>}
+          <div>
+            <h2 className="foot-h">Company</h2>
+            <ul className="foot-list">
+              <li><Link to="/about">About us</Link></li>
+              <li><Link to="/contact">Contact us</Link></li>
+              {config.portals?.operator && <li><a href={config.portals.operator} rel="noopener">Bus operator sign-up</a></li>}
+              <li><Link to="/download">Become a driver</Link></li>
+              <li><Link to="/promote">Promote my business</Link></li>
+            </ul>
           </div>
-          <div className="muted small">
-            In an emergency call {config.emergencyNumber ?? '112'}.<br />@rajkumardunna
+          <div>
+            <h2 className="foot-h">Help</h2>
+            <ul className="foot-list">
+              <li><Link to="/faq">FAQ</Link></li>
+              <li><Link to={user ? '/support' : '/login?next=%2Fsupport'}>Help & support</Link></li>
+              <li><Link to={user ? '/safety' : '/login?next=%2Fsafety'}>Safety & SOS</Link></li>
+              <li><Link to={user ? '/trips' : '/login?next=%2Ftrips'}>My trips</Link></li>
+            </ul>
           </div>
+          <div>
+            <h2 className="foot-h">Policies</h2>
+            <ul className="foot-list">
+              <li><Link to="/terms">Terms & Conditions</Link></li>
+              <li><Link to="/privacy">Privacy Policy</Link></li>
+              <li><Link to="/refund-policy">Cancellation & Refund Policy</Link></li>
+              <li><Link to="/delivery-policy">Service Delivery Policy</Link></li>
+            </ul>
+          </div>
+        </div>
+        <div className="container foot-bottom">
+          <span>© {new Date().getFullYear()} {companyFrom(config).legalName.missing ? 'RideBooking' : companyFrom(config).legalName.value}. All rights reserved.</span>
+          <span>@rajkumardunna</span>
         </div>
       </footer>
 

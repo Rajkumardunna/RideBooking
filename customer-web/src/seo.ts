@@ -9,13 +9,20 @@
 import type { Plugin } from 'vite';
 
 /** Public pages that search engines may list. Private pages (trips, account, tickets, shared trips) are not here. */
-export const SITEMAP_PATHS = ['/', '/download', '/bus/search', '/carpool', '/ride', '/register', '/promote'];
+export const SITEMAP_PATHS = ['/', '/download', '/bus/search', '/carpool', '/ride', '/register', '/promote', '/about', '/contact', '/faq', '/terms', '/privacy', '/refund-policy', '/delivery-policy'];
 
 /** Pages and link prefixes search engines should skip: signed-in pages and private ticket / trip-share links. */
 export const ROBOTS_DISALLOW = ['/account', '/trips', '/notifications', '/support', '/safety', '/verify-email', '/forgot', '/t/', '/b/', '/share/', '/promote/pay/'];
 
 /** Title and description written into a page's own entry file, so Google shows the right words for that page. */
 export const PAGE_META: Record<string, { title: string; description: string }> = {
+  about: { title: 'About us — RideBooking', description: 'RideBooking: bus tickets, shared car rides and local Bike, Auto and Cab rides in one app, from villages to cities.' },
+  contact: { title: 'Contact us — RideBooking', description: 'Contact RideBooking support for bookings, payments, refunds and safety.' },
+  faq: { title: 'FAQ — RideBooking', description: 'Answers about booking bus tickets, cancellations and refunds, payments, FriendlyRide and LocalRide.' },
+  terms: { title: 'Terms & Conditions — RideBooking', description: 'Terms for using the RideBooking website and app.' },
+  privacy: { title: 'Privacy Policy — RideBooking', description: 'How RideBooking collects, uses and protects your personal data.' },
+  'refund-policy': { title: 'Cancellation & Refund Policy — RideBooking', description: 'How to cancel bus tickets and rides on RideBooking, refund amounts and refund time.' },
+  'delivery-policy': { title: 'Service Delivery Policy — RideBooking', description: 'How RideBooking delivers e-tickets and ride confirmations. No physical shipping.' },
   download: {
     title: 'Download RideBooking app (Android APK) — Bus, Carpool & Local rides',
     description: 'Download the free RideBooking Android app: book intercity buses, share car rides between cities and get a Bike, Auto or Cab in town.',

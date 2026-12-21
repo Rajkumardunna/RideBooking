@@ -75,6 +75,16 @@ public class AppConfigController {
         m.put("emergencyNumber", settings.getString("support.emergency_number", "112"));
         String phone = settings.getString("support.phone", "");
         if (!phone.isBlank()) m.put("supportPhone", phone);
+        // Business details for the website's About, Contact and policy pages (Admin > Settings, category COMPANY).
+        Map<String, String> company = new LinkedHashMap<>();
+        putIfSet(company, "legalName", settings.getString("company.legal_name", ""));
+        putIfSet(company, "address", settings.getString("company.address", ""));
+        putIfSet(company, "email", settings.getString("support.email", ""));
+        putIfSet(company, "phone", phone);
+        putIfSet(company, "hours", settings.getString("support.hours", ""));
+        putIfSet(company, "refundDays", settings.getString("company.refund_days", ""));
+        putIfSet(company, "grievanceOfficer", settings.getString("company.grievance_officer", ""));
+        m.put("company", company);
         // Staff web portals, so the app can show admins and operators the right address. Only safe links are given.
         Map<String, String> portals = portalLinks(adminWebUrl, operatorWebUrl, props.isTesting());
         if (!portals.isEmpty()) m.put("portals", portals);
@@ -82,6 +92,10 @@ public class AppConfigController {
         String customerSite = customerWebsite(customerWebUrl, props.isTesting());
         if (customerSite != null) m.put("customerWebsite", customerSite);
         return m;
+    }
+
+    private static void putIfSet(Map<String, String> m, String key, String value) {
+        if (value != null && !value.isBlank()) m.put(key, value.trim());
     }
 
     private static String cleanUrl(String url) {

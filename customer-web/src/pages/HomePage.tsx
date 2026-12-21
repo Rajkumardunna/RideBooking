@@ -8,6 +8,7 @@ import { useAsync } from '../ui/components';
 import { BannerAds, HomeBanner, OffersRow, PromoteCard, visibleBanners } from '../ui/BannerAds';
 import { Icon } from '../ui/Icon';
 import { BusSearchForm, CarpoolSearchForm } from './SearchForms';
+import { CityLinks, DownloadBlock, HomeFaq, LiveTracking, RefundPromise, TrustStrip, WhyUs } from './HomeSections';
 
 interface RouteOption { fromCityId: number; fromCity: string; toCityId: number; toCity: string }
 interface Offer { code: string; title: string; description?: string; discountType: string; discountValue: number; maxDiscount?: number; minAmount?: number }
@@ -76,7 +77,8 @@ export function HomePage() {
         </div>
       </section>
 
-      <div className="container page">
+      <div className="container page home-page">
+        <TrustStrip />
         {portal && (
           <div className="alert alert-info">You also have access to the <b>{portal}</b>. That is a separate website for staff; this site is for booking trips.</div>
         )}
@@ -149,6 +151,13 @@ export function HomePage() {
             </Link>
           )}
         </section>
+
+        <WhyUs operatorSignup={config.portals?.operator} />
+        {services.bus && <RefundPromise />}
+        {services.bus && <LiveTracking />}
+        <DownloadBlock apkUrl={apkUrl} />
+        <HomeFaq services={services} />
+        <CityLinks routes={routes.data ?? []} />
       </div>
     </>
   );
@@ -194,7 +203,7 @@ export function OffersCarousel({ offers, every = 4000 }: { offers: Offer[]; ever
             <div className="offer-val">{o.discountType === 'PERCENT' ? `${Number(o.discountValue)}% off` : `${money(o.discountValue)} off`}</div>
             <div className="offer-title">{o.title}</div>
             {o.description && <div className="small">{o.description}</div>}
-            <div className="offer-code">Code <b>{o.code}</b>{o.minAmount ? ` · min ${money(o.minAmount)}` : ''}</div>
+            <div className="offer-code">Code <b>{o.code}</b>{o.minAmount ? ` · min ${money(o.minAmount)}` : ''}<CopyCode code={o.code} /></div>
           </div>
         ))}
       </div>
@@ -209,5 +218,16 @@ export function OffersCarousel({ offers, every = 4000 }: { offers: Offer[]; ever
         </div>
       )}
     </div>
+  );
+}
+
+/** Copies an offer code so the visitor can paste it on the payment screen. */
+function CopyCode({ code }: { code: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className="copy-code" aria-label={`Copy code ${code}`}
+      onClick={() => { void navigator.clipboard?.writeText(code).then(() => setDone(true), () => undefined); setTimeout(() => setDone(false), 2000); }}>
+      {done ? 'Copied' : 'Copy'}
+    </button>
   );
 }

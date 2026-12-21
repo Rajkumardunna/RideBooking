@@ -3,6 +3,7 @@ package com.ridebokking.bus.web;
 import com.ridebokking.bus.domain.BookingPassenger;
 import com.ridebokking.bus.domain.BusOffer;
 import com.ridebokking.bus.repo.BusRepositories.PassengerRepository;
+import com.ridebokking.bus.service.InventoryService;
 import com.ridebokking.bus.service.OfferService;
 import com.ridebokking.bus.service.SearchService;
 import com.ridebokking.security.CurrentUser;
@@ -24,11 +25,22 @@ public class BusPublicController {
     private final SearchService search;
     private final OfferService offers;
     private final PassengerRepository passengers;
+    private final InventoryService inventory;
 
-    public BusPublicController(SearchService search, OfferService offers, PassengerRepository passengers) {
+    public BusPublicController(SearchService search, OfferService offers, PassengerRepository passengers, InventoryService inventory) {
         this.search = search;
         this.offers = offers;
         this.passengers = passengers;
+        this.inventory = inventory;
+    }
+
+    public record RefundTier(int hoursBeforeMin, int refundPercent) {}
+
+    /** The platform's cancellation tiers (Admin > cancellation rules), for the website's refund promise and policy page.
+     *  A bus may have its operator's own tiers; those are shown on the trip before payment. */
+    @GetMapping("/cancellation-rules")
+    public List<RefundTier> cancellationRules() {
+        return inventory.tiers(null).stream().map(r -> new RefundTier(r.getHoursBeforeMin(), r.getRefundPercent())).toList();
     }
 
     @PostMapping("/search")
