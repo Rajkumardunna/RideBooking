@@ -136,11 +136,16 @@ class _BusSearchScreenState extends State<BusSearchScreen> {
 }
 
 class BusResultsScreen extends StatefulWidget {
-  const BusResultsScreen({super.key, required this.from, required this.to, required this.date, required this.passengers});
+  const BusResultsScreen(
+      {super.key, required this.from, required this.to, required this.date, required this.passengers, this.ac, this.seatType});
   final City from;
   final City to;
   final DateTime date;
   final int passengers;
+
+  /// Filters already picked on the home bus card (AC only; SEATER or SLEEPER). Null = no filter.
+  final bool? ac;
+  final String? seatType;
   @override
   State<BusResultsScreen> createState() => _BusResultsScreenState();
 }
@@ -148,8 +153,8 @@ class BusResultsScreen extends StatefulWidget {
 class _BusResultsScreenState extends State<BusResultsScreen> {
   late DateTime _date = widget.date;
   String _sort = 'EARLIEST';
-  bool? _ac;
-  String? _seatType;
+  late bool? _ac = widget.ac;
+  late String? _seatType = widget.seatType;
 
   Future<List<Map<String, dynamic>>> _load() async {
     final s = context.read<AppState>();

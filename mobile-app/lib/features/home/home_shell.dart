@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +22,7 @@ import '../local/local_ride_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/app_update_ui.dart';
+import 'bus_first_home.dart';
 import 'home_banners.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
@@ -212,6 +214,26 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     return h < 12 ? 'good_morning' : (h < 17 ? 'good_afternoon' : 'good_evening');
   }
 
+  /// Bus-first order, as in the approved mockup: bus search card, recent searches, rides in your city, top
+  /// banner ad, bus offers, offers near you, promote my business. Live and upcoming trips (signed in) sit under
+  /// the bus card when there are any; the guest banner and popular routes come after the ads.
+  List<Widget> _busFirst(AppState s) => [
+        const HomeBusCard(),
+        if (s.loggedIn) _UpcomingTrips(key: ValueKey('up$_refresh'), onSeeAll: () => widget.onOpenTab?.call(1)),
+        if (s.loggedIn) HomeRecentSearches(key: ValueKey('rs$_refresh')),
+        const HomeRidesCard(),
+        const SizedBox(height: RbSpace.lg),
+        HomeBanners(key: ValueKey('bn$_refresh'), ads: _homeAds(s)),
+        OffersCarousel(key: ValueKey('of$_refresh'), titleKey: 'home_bus_offers'),
+        HomeOffers(key: ValueKey('ao$_refresh'), ads: _homeAds(s)),
+        const PromoteBusinessCard(),
+        if (!s.loggedIn) ...[
+          const SizedBox(height: RbSpace.lg),
+          _GuestBanner(onSignIn: () => requireLogin(context)),
+        ],
+        _PopularRoutes(key: ValueKey('pr$_refresh')),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -262,6 +284,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
                 Text(context.tr(_greetingKey()), style: t.bodyMedium),
                 Text(first == null || first.isEmpty ? context.tr('hello_guest') : context.tr('hello_name', {'name': first}),
                     style: t.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (sv.bus) const HomeCityLine(),
               ]),
             ),
             IconButton.filledTonal(
@@ -290,6 +313,11 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
           ]),
           const SizedBox(height: RbSpace.md),
 
+          // ---------------- bus-first home (Dec 2026): bus card, recent searches, rides in your city, ads, offers
+          if (sv.bus) ..._busFirst(s),
+
+          // ---------------- map-first home, kept for places where BookTheBus is off (Admin > Cities)
+          if (!sv.bus) ...[
           // ---------------- top banner ad (first ad, Order 1; slides to the next ones)
           HomeBanners(key: ValueKey('bn$_refresh'), ads: _homeAds(s)),
 
@@ -344,6 +372,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
 
           // ---------------- businesses: buy an ad on the customer website
           const PromoteBusinessCard(),
+          ],
 
           // ---------------- safety and support
           const SizedBox(height: RbSpace.lg),
@@ -876,7 +905,10 @@ class _PopularRoutes extends StatelessWidget {
 /// Offers on the customer home: cards that slide by themselves every few seconds (left to right, then back to the
 /// first), and can be swiped by hand. Dots under the cards show which offer is shown.
 class OffersCarousel extends StatefulWidget {
-  const OffersCarousel({super.key});
+  const OffersCarousel({super.key, this.titleKey = 'offers'});
+
+  /// Heading text key ("Offers", or "Bus offers for you" on the bus-first home).
+  final String titleKey;
   @override
   State<OffersCarousel> createState() => _OffersCarouselState();
 }
@@ -929,9 +961,9 @@ class _OffersCarouselState extends State<OffersCarousel> {
         final list = snap.data ?? const [];
         if (list.isEmpty) return const SizedBox.shrink();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _SectionHead(context.tr('offers')),
+          _SectionHead(context.tr(widget.titleKey)),
           SizedBox(
-            height: 112,
+            height: 120,
             child: PageView.builder(
               key: const Key('offers_carousel'),
               controller: _pages,
@@ -960,6 +992,24 @@ class _OffersCarouselState extends State<OffersCarousel> {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
                           child: Text('${o['code']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                        ),
+                        const Spacer(),
+                        TextButton(
+                          key: Key('offer_copy_$i'),
+                          style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 28),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 8)),
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: '${o['code']}'));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context)
+                                  .showSnackBar(SnackBar(content: Text(context.tr('offer_code_copied', {'code': o['code']}))));
+                            }
+                          },
+                          child: Text(context.tr('copy')),
                         ),
                       ]),
                       const Spacer(),

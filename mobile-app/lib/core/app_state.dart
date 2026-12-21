@@ -122,6 +122,25 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The active city nearest to the phone (home screen "Eluru, Andhra Pradesh" line and the bus card's From).
+  /// Null until both the city list and the phone's location are known.
+  City? get nearestCity {
+    final list = _serviceCities;
+    final la = _lat, ln = _lng;
+    if (list == null || list.isEmpty || la == null || ln == null || (la == 0 && ln == 0)) return null;
+    City? best;
+    var bestKm = double.infinity;
+    for (final c in list) {
+      if (c.lat == 0 && c.lng == 0) continue;
+      final d = distanceKm(la, ln, c.lat, c.lng);
+      if (d < bestKm) {
+        bestKm = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
   double? get lat => _lat;
   double? get lng => _lng;
 

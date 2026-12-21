@@ -712,5 +712,13 @@
   "ad_sponsored": "Sponsored",
   "promote_title": "Promote your business",
   "promote_text": "Show your shop here. Weekly or monthly plans, pay by UPI.",
-  "promote_start": "Start"
+  "promote_start": "Start",
+  "home_bus_title": "Bus tickets",
+  "home_bus_sub": "Book intercity buses · pick your seat",
+  "home_rides_title": "Rides in your city",
+  "home_open_map": "Open map",
+  "home_where_to_sub": "Compare Bike, Auto and Cab fares",
+  "home_seat_count": "{count} seat(s)",
+  "home_bus_offers": "Bus offers for you",
+  "offer_code_copied": "Code {code} copied"
 }

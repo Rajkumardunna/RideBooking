@@ -712,5 +712,13 @@
   "ad_sponsored": "प्रायोजित",
   "promote_title": "अपना व्यवसाय प्रमोट करें",
   "promote_text": "अपनी दुकान यहाँ दिखाएँ। साप्ताहिक या मासिक प्लान, UPI से भुगतान करें।",
-  "promote_start": "शुरू करें"
+  "promote_start": "शुरू करें",
+  "home_bus_title": "बस टिकट",
+  "home_bus_sub": "शहर से शहर बसें · अपनी सीट चुनें",
+  "home_rides_title": "आपके शहर में सवारी",
+  "home_open_map": "मैप खोलें",
+  "home_where_to_sub": "बाइक, ऑटो और कैब किराए देखें",
+  "home_seat_count": "{count} सीट",
+  "home_bus_offers": "आपके लिए बस ऑफ़र",
+  "offer_code_copied": "कोड {code} कॉपी हुआ"
 }

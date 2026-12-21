@@ -712,5 +712,13 @@
   "ad_sponsored": "ప్రాయోజిత",
   "promote_title": "మీ వ్యాపారాన్ని ప్రమోట్ చేయండి",
   "promote_text": "మీ షాప్‌ని ఇక్కడ చూపించండి. వారం లేదా నెల ప్లాన్, UPI తో చెల్లించండి.",
-  "promote_start": "మొదలుపెట్టండి"
+  "promote_start": "మొదలుపెట్టండి",
+  "home_bus_title": "బస్ టికెట్లు",
+  "home_bus_sub": "ఊరి నుండి ఊరికి బస్సులు · మీ సీటు ఎంచుకోండి",
+  "home_rides_title": "మీ ఊరిలో ప్రయాణాలు",
+  "home_open_map": "మ్యాప్ తెరవండి",
+  "home_where_to_sub": "బైక్, ఆటో, క్యాబ్ ఛార్జీలు పోల్చండి",
+  "home_seat_count": "{count} సీటు(లు)",
+  "home_bus_offers": "మీ కోసం బస్ ఆఫర్లు",
+  "offer_code_copied": "కోడ్ {code} కాపీ అయింది"
 }

@@ -55,6 +55,18 @@ class Prefs {
   String? get splashState => _p.getString('splashState');
   Future<void> setSplashState(String v) => _p.setString('splashState', v);
 
+  /// Home bus search card: the last From/To the person searched ("id|name"), filled in again next time.
+  String? get lastBusFrom => _p.getString('lastBusFrom');
+  String? get lastBusTo => _p.getString('lastBusTo');
+  Future<void> setLastBusRoute(String from, String to) async {
+    await _p.setString('lastBusFrom', from);
+    await _p.setString('lastBusTo', to);
+  }
+
+  /// Recent bus searches the person cleared on the home screen ("fromId-toId-date"); hidden on this phone only.
+  List<String> get hiddenRecentSearches => _p.getStringList('hiddenRecentSearches') ?? const [];
+  Future<void> setHiddenRecentSearches(List<String> v) => _p.setStringList('hiddenRecentSearches', v);
+
   bool get faithQuotes => _p.getBool('faithQuotes') ?? true;
   Future<void> setFaithQuotes(bool v) => _p.setBool('faithQuotes', v);
 

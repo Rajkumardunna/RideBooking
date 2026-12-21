@@ -1,0 +1,165 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
+import 'package:ridebokking/core/models.dart';
+import 'package:ridebokking/features/bus/bus_search_screen.dart';
+import 'package:ridebokking/features/home/home_shell.dart';
+
+import 'helpers.dart';
+
+Map<String, Object?> _city(int id, String name, String state, double lat, double lng,
+        {bool bus = true, bool friendly = true, bool local = true}) =>
+    {
+      'id': id, 'name': name, 'state': state, 'code': name.substring(0, 3).toUpperCase(), 'latitude': lat, 'longitude': lng,
+      'busEnabled': bus, 'friendlyRideEnabled': friendly, 'localRideEnabled': local,
+    };
+
+http.Response _ok(Object body) =>
+    http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+
+void main() {
+  final cities = [
+    _city(1, 'Eluru', 'Andhra Pradesh', 16.71, 81.10),
+    _city(2, 'Hyderabad', 'Telangana', 17.385, 78.4867),
+  ];
+
+  /// Records the bus search the results screen sends.
+  Map<String, dynamic>? searched;
+  final recentCalls = <String>[];
+
+  Future<http.Response?> server(http.Request r) async {
+    final p = r.url.path;
+    if (p == '/api/public/cities') return _ok(cities);
+    if (p.endsWith('/bus/search')) {
+      searched = jsonDecode(r.body) as Map<String, dynamic>;
+      return _ok(const []);
+    }
+    if (p == '/api/bus/searches/recent') {
+      recentCalls.add(p);
+      return _ok([
+        {'fromCityId': 1, 'fromCity': 'Eluru', 'toCityId': 2, 'toCity': 'Hyderabad', 'journeyDate': '2099-01-05'},
+        {'fromCityId': 2, 'fromCity': 'Hyderabad', 'toCityId': 1, 'toCity': 'Eluru', 'journeyDate': '2099-01-09'},
+      ]);
+    }
+    return null;
+  }
+
+  setUp(() {
+    searched = null;
+    recentCalls.clear();
+  });
+
+  testWidgets('bus on: bus card comes first, From is the nearest city, rides card below; search sends date and filters',
+      (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = await makeState(prefs: {'language': 'en'}, client: fakeServer(server));
+    await s.loadServiceCities();
+    s.setServiceLocation(16.70, 81.09); // in Eluru
+
+    await tester.pumpWidget(wrap(s, const Scaffold(body: CustomerHome())));
+    await tester.pump(const Duration(seconds: 1));
+
+    // Order: bus card above the "Rides in your city" card; both ride tiles present.
+    final bus = find.byKey(const Key('service_bus'));
+    final whereTo = find.byKey(const Key('where_to'));
+    expect(bus, findsOneWidget);
+    expect(whereTo, findsOneWidget);
+    expect(tester.getTopLeft(bus).dy, lessThan(tester.getTopLeft(whereTo).dy));
+    expect(find.byKey(const Key('service_local')), findsOneWidget);
+    expect(find.byKey(const Key('service_friendly')), findsOneWidget);
+    expect(find.text('Bus tickets'), findsOneWidget);
+    expect(find.text('Rides in your city'), findsOneWidget);
+
+    // Location line and From filled with the nearest bus city.
+    expect(find.text('Eluru, Andhra Pradesh'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('home_bus_from')), matching: find.text('Eluru')), findsOneWidget);
+
+    // No "To" yet: a clear message, no search.
+    await tester.tap(find.byKey(const Key('bus_search')));
+    await tester.pump();
+    expect(find.text('Please choose both cities'), findsOneWidget);
+
+    // Choose To from the city list.
+    await tester.tap(find.byKey(const Key('home_bus_to')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Hyderabad'));
+    await tester.pumpAndSettle();
+
+    // Tomorrow + AC + Sleeper, then search.
+    await tester.tap(find.byKey(const Key('home_bus_day_1')));
+    await tester.tap(find.byKey(const Key('home_bus_ac')));
+    await tester.tap(find.byKey(const Key('home_bus_SLEEPER')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bus_search')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BusResultsScreen), findsOneWidget);
+    final tomorrow = DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 1));
+    expect(searched?['fromCityId'], 1);
+    expect(searched?['toCityId'], 2);
+    expect(searched?['date'], '${tomorrow.year}-${'${tomorrow.month}'.padLeft(2, '0')}-${'${tomorrow.day}'.padLeft(2, '0')}');
+    expect(searched?['ac'], true);
+    expect(searched?['seatType'], 'SLEEPER');
+    // The route is remembered for next time.
+    expect(s.prefs.lastBusFrom, '1|Eluru');
+    expect(s.prefs.lastBusTo, '2|Hyderabad');
+  });
+
+  testWidgets('swap exchanges From and To', (tester) async {
+    final s = await makeState(prefs: {'language': 'en', 'lastBusFrom': '1|Eluru', 'lastBusTo': '2|Hyderabad'}, client: fakeServer(server));
+    await tester.pumpWidget(wrap(s, const Scaffold(body: CustomerHome())));
+    await tester.pump(const Duration(seconds: 1));
+    Finder inRow(String key, String text) => find.descendant(of: find.byKey(Key(key)), matching: find.text(text));
+    expect(inRow('home_bus_from', 'Eluru'), findsOneWidget);
+    expect(inRow('home_bus_to', 'Hyderabad'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home_bus_swap')));
+    await tester.pump();
+    expect(inRow('home_bus_from', 'Hyderabad'), findsOneWidget);
+    expect(inRow('home_bus_to', 'Eluru'), findsOneWidget);
+  });
+
+  testWidgets('signed in: recent searches show as cards; Clear hides them on this phone', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final s = await makeState(prefs: {'language': 'en'}, client: fakeServer(server));
+    s.user = UserView.fromJson({'id': 7, 'phone': '9000000000', 'fullName': 'Raj Kumar', 'roles': ['CUSTOMER']});
+    await tester.pumpWidget(wrap(s, const Scaffold(body: CustomerHome())));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Recent searches'), findsOneWidget);
+    expect(find.text('Eluru → Hyderabad'), findsWidgets);
+    await tester.tap(find.byKey(const Key('recent_clear')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(find.text('Recent searches'), findsNothing);
+    expect(s.prefs.hiddenRecentSearches, containsAll(['1-2-2099-01-05', '2-1-2099-01-09']));
+
+    // Next time the home loads, the cleared ones stay hidden.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(wrap(s, const Scaffold(body: CustomerHome())));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('Recent searches'), findsNothing);
+    expect(recentCalls.length, 2);
+  });
+
+  testWidgets('BookTheBus off everywhere: the map-first home is kept, no bus card', (tester) async {
+    cities
+      ..clear()
+      ..add(_city(1, 'Eluru', 'Andhra Pradesh', 16.71, 81.10, bus: false));
+    final s = await makeState(prefs: {'language': 'en'}, client: fakeServer(server));
+    await s.loadServiceCities();
+    expect(s.services.bus, isFalse);
+    await tester.pumpWidget(wrap(s, const Scaffold(body: CustomerHome())));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('home_bus_from')), findsNothing);
+    expect(find.byKey(const Key('service_bus')), findsNothing);
+    expect(find.byKey(const Key('where_to')), findsOneWidget);
+    expect(find.byKey(const Key('service_local')), findsOneWidget);
+  });
+}
