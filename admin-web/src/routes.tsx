@@ -11,6 +11,7 @@ import { PaymentsPage } from './pages/PaymentPages';
 import { BookingsPage, PricingPage } from './pages/RidePages';
 import { ChatbotPage, LanguagesPage, SosPage, SupportPage } from './pages/SupportPages';
 import { AuditPage, SettingsPage } from './pages/SystemPages';
+import { SiteContentPage } from './pages/SiteContentPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { AuthPolicyPage, DevCodesPage } from './pages/AuthPages';
 import { CustomersPage, RolesPage } from './pages/UsersPages';
@@ -46,6 +47,7 @@ export const ROUTES: Record<string, React.ComponentType> = {
   '/roles': RolesPage,
   '/audit': AuditPage,
   '/settings': SettingsPage,
+  '/site-content': SiteContentPage,
   '/auth-policy': AuthPolicyPage,
   '/verification-codes': DevCodesPage,
 };

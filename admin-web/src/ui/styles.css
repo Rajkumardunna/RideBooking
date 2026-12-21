@@ -271,3 +271,17 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .combo-opt.active { background: var(--accent-soft); }
 .combo-opt.selected { font-weight: 600; }
 .combo-note { padding: 6px 10px; color: var(--text-2); font-size: 12px; }
+
+/* Admin > Website content: preview of website texts */
+.mt { margin-top: 16px; }
+.error-text { color: var(--bad); }
+.content-preview { color: var(--text-2, inherit); line-height: 1.55; }
+.content-preview h2 { font-size: 17px; margin: 14px 0 6px; }
+.content-preview h3 { font-size: 15px; margin: 12px 0 4px; }
+.content-preview > :first-child { margin-top: 0; }
+.content-preview ul, .content-preview ol { padding-left: 20px; margin: 6px 0; }
+.content-preview mark.ph { background: #fff3c4; color: #6b5200; border-radius: 4px; padding: 0 4px; }
+.preview-box { border: 1px dashed var(--border); border-radius: var(--radius); padding: 14px 16px; max-height: 560px; overflow: auto; }
+.preview-callout { background: var(--ok-soft); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.faq-topic { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 8px; }
+.faq-q { border-left: 3px solid var(--border); padding-left: 10px; display: grid; gap: 6px; }

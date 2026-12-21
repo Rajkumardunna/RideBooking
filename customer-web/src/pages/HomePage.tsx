@@ -5,6 +5,7 @@ import type { LatestRelease } from './DownloadPage';
 import { recentSearches, useServices } from '../lib/data';
 import { date as fmtDate, money, today } from '../lib/format';
 import { useAsync } from '../ui/components';
+import { RichText, useSiteContent } from '../lib/siteContent';
 import { BannerAds, HomeBanner, OffersRow, PromoteCard, visibleBanners } from '../ui/BannerAds';
 import { Icon } from '../ui/Icon';
 import { BusSearchForm, CarpoolSearchForm } from './SearchForms';
@@ -21,7 +22,10 @@ export function HomePage() {
   const apkUrl = (config as { latestRelease?: LatestRelease }).latestRelease?.apkUrl;
   const [picked, setTab] = useState<Tab>('bus');
   const services = useServices(api);
-  const tabs = ([['bus', 'BookTheBus', 'bus', 'Bus tickets'], ['carpool', 'FriendlyRide', 'car', 'Shared car seats'], ['local', 'LocalRide', 'bike', 'Bike · Auto · Cab']] as const)
+  // Texts: Admin > Website content > Home page.
+  const content = useSiteContent();
+  const [serviceBus, serviceCarpool, serviceLocal] = content.lines('home.services.text');
+  const tabs = ([['bus', 'BookTheBus', 'bus', serviceBus], ['carpool', 'FriendlyRide', 'car', serviceCarpool], ['local', 'LocalRide', 'bike', serviceLocal]] as const)
     .filter(([k]) => services[k]);
   // A service turned off in Admin > Cities has no tab; fall back to the first one shown.
   const tab: Tab | undefined = tabs.some(([k]) => k === picked) ? picked : tabs[0]?.[0];
@@ -33,6 +37,10 @@ export function HomePage() {
   const portal = user ? staffPortal(user.roles) : null;
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const [leadBus, leadCarpool, leadLocal] = content.lines('home.hero.lead');
+  const localCta = content.items('home.local.cta')[0];
+  const [titleRecent, titleRoutes, titleOffers] = content.lines('home.sections.titles');
+  const [helpSafety, helpSupport, helpApp, helpRegister] = content.items('home.help.items');
 
   return (
     <>
@@ -40,10 +48,10 @@ export function HomePage() {
         <div className="container">
           <div className="hero-copy">
             <p className="eyebrow">{user ? `${greet}, ${user.fullName.split(' ')[0]}` : tabs.map(([k]) => ({ bus: 'Bus', carpool: 'Carpool', local: 'Local rides' })[k]).join(' · ')}</p>
-            <h1>Where are you going today?</h1>
-            <p className="lead">{[services.bus && 'Book intercity buses', services.carpool && 'share a car ride between cities', services.local && 'get a Bike, Auto or Cab across town']
+            <h1>{content.text('home.hero.title')}</h1>
+            <p className="lead">{[services.bus && leadBus, services.carpool && leadCarpool, services.local && leadLocal]
               .filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}.
-              {!user && ' Look around freely — sign in only when you book.'}</p>
+              {!user && ' ' + content.text('home.hero.guest_note')}</p>
             {apkUrl && (
               <div className="hero-app">
                 <a className="btn btn-lg hero-app-btn" href={apkUrl} rel="noopener" download><Icon name="download" />Download the Android app</a>
@@ -67,8 +75,8 @@ export function HomePage() {
               {tab === 'local' && (
                 <div className="local-cta">
                   <div>
-                    <h2>Bike · Auto · Cab in your city</h2>
-                    <p className="muted">Pick your pickup and drop on the map, compare fares for all three, then book.</p>
+                    <h2>{localCta.title}</h2>
+                    <p className="muted"><RichText text={localCta.text} /></p>
                   </div>
                   <button className="btn btn-primary btn-lg" onClick={() => nav('/ride')}><Icon name="pin" />Choose pickup and drop</button>
                 </div>
@@ -93,7 +101,7 @@ export function HomePage() {
 
         {recent.length > 0 && (
           <section>
-            <h2 className="section-title">Recent searches</h2>
+            <h2 className="section-title">{titleRecent}</h2>
             <div className="chips">
               {recent.map((r) => (
                 <Link key={r.kind + r.from + r.to} className="chip"
@@ -108,7 +116,7 @@ export function HomePage() {
 
         {(routes.data?.length ?? 0) > 0 && (
           <section>
-            <h2 className="section-title">Popular bus routes</h2>
+            <h2 className="section-title">{titleRoutes}</h2>
             <div className="route-grid">
               {routes.data!.slice(0, 8).map((r) => (
                 <Link key={r.fromCityId + '-' + r.toCityId} className="route-card" to={`/bus/search?from=${r.fromCityId}&to=${r.toCityId}&date=${today()}&pax=1`}>
@@ -121,7 +129,7 @@ export function HomePage() {
 
         {(offers.data?.length ?? 0) > 0 && (
           <section>
-            <h2 className="section-title">Offers on BookTheBus</h2>
+            <h2 className="section-title">{titleOffers}</h2>
             <OffersCarousel offers={offers.data!} />
           </section>
         )}
@@ -131,20 +139,20 @@ export function HomePage() {
         <section className="help-row" aria-label="Help">
           <div className="help-card">
             <Icon name="shield" size={22} />
-            <div><b>Travel safely</b><div className="muted small">Share your trip and use SOS in the mobile app. In an emergency call 112.</div></div>
+            <div><b>{helpSafety.title}</b><div className="muted small"><RichText text={helpSafety.text} /></div></div>
           </div>
           <Link className="help-card" to={user ? '/support' : '/login?next=%2Fsupport'}>
             <Icon name="chat" size={22} />
-            <div><b>Help & support</b><div className="muted small">Raise a ticket about a booking, payment or refund.</div></div>
+            <div><b>{helpSupport.title}</b><div className="muted small"><RichText text={helpSupport.text} /></div></div>
           </Link>
           <Link className="help-card" to="/download">
             <Icon name="download" size={22} />
-            <div><b>Get the Android app</b><div className="muted small">Free download. Book and track rides on your phone.</div></div>
+            <div><b>{helpApp.title}</b><div className="muted small"><RichText text={helpApp.text} /></div></div>
           </Link>
           {!user && (
             <Link className="help-card accent" to="/register">
               <Icon name="user" size={22} />
-              <div><b>Create a free account</b><div className="muted small">Book, pay and see all your trips on web and mobile.</div></div>
+              <div><b>{helpRegister.title}</b><div className="muted small"><RichText text={helpRegister.text} /></div></div>
             </Link>
           )}
         </section>

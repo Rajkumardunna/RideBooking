@@ -16,6 +16,7 @@ import { DownloadPage } from './pages/DownloadPage';
 import { PromotePage, PromotePayPage } from './pages/PromotePages';
 import { AboutPage, ContactPage, DeliveryPolicyPage, FaqPage, PrivacyPage, RefundPolicyPage, TermsPage } from './pages/InfoPages';
 import { SplashIntro } from './ui/SplashIntro';
+import { SiteContentProvider } from './lib/siteContent';
 
 /** Pages that need a signed-in customer. Guests are sent to sign in and come back here afterwards. */
 export function Protected({ children }: { children: JSX.Element }) {
@@ -27,40 +28,42 @@ export function Protected({ children }: { children: JSX.Element }) {
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/bus/search" element={<BusResultsPage />} />
-        <Route path="/bus/trip/:id" element={<BusTripPage />} />
-        <Route path="/carpool" element={<CarpoolPage />} />
-        <Route path="/ride" element={<LocalRidePage />} />
-        <Route path="/trips" element={<Protected><TripsPage /></Protected>} />
-        <Route path="/trips/bus/:id" element={<Protected><BusBookingPage /></Protected>} />
-        <Route path="/trips/local/:id" element={<Protected><LocalRideTrackPage /></Protected>} />
-        <Route path="/account" element={<Protected><AccountPage /></Protected>} />
-        <Route path="/support" element={<Protected><SupportPage /></Protected>} />
-        <Route path="/safety" element={<Protected><SafetyPage /></Protected>} />
-        <Route path="/notifications" element={<Protected><NotificationsPage /></Protected>} />
-        <Route path="/share/:token" element={<SharedTripPage />} />
-        <Route path="/t/:token" element={<TicketPage />} />
-        <Route path="/b/:token" element={<BookingTicketPage />} />
-        <Route path="/download" element={<DownloadPage />} />
-        <Route path="/promote" element={<PromotePage />} />
-        <Route path="/promote/pay/:id" element={<Protected><PromotePayPage /></Protected>} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/contact" element={<ContactPage />} />
-        <Route path="/faq" element={<FaqPage />} />
-        <Route path="/terms" element={<TermsPage />} />
-        <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/refund-policy" element={<RefundPolicyPage />} />
-        <Route path="/delivery-policy" element={<DeliveryPolicyPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot" element={<ForgotPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="*" element={<div className="container state"><div className="state-title">Page not found</div><a href="/">Go home</a></div>} />
-      </Route>
-    </Routes>
+    <SiteContentProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/bus/search" element={<BusResultsPage />} />
+          <Route path="/bus/trip/:id" element={<BusTripPage />} />
+          <Route path="/carpool" element={<CarpoolPage />} />
+          <Route path="/ride" element={<LocalRidePage />} />
+          <Route path="/trips" element={<Protected><TripsPage /></Protected>} />
+          <Route path="/trips/bus/:id" element={<Protected><BusBookingPage /></Protected>} />
+          <Route path="/trips/local/:id" element={<Protected><LocalRideTrackPage /></Protected>} />
+          <Route path="/account" element={<Protected><AccountPage /></Protected>} />
+          <Route path="/support" element={<Protected><SupportPage /></Protected>} />
+          <Route path="/safety" element={<Protected><SafetyPage /></Protected>} />
+          <Route path="/notifications" element={<Protected><NotificationsPage /></Protected>} />
+          <Route path="/share/:token" element={<SharedTripPage />} />
+          <Route path="/t/:token" element={<TicketPage />} />
+          <Route path="/b/:token" element={<BookingTicketPage />} />
+          <Route path="/download" element={<DownloadPage />} />
+          <Route path="/promote" element={<PromotePage />} />
+          <Route path="/promote/pay/:id" element={<Protected><PromotePayPage /></Protected>} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/faq" element={<FaqPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/refund-policy" element={<RefundPolicyPage />} />
+          <Route path="/delivery-policy" element={<DeliveryPolicyPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot" element={<ForgotPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="*" element={<div className="container state"><div className="state-title">Page not found</div><a href="/">Go home</a></div>} />
+        </Route>
+      </Routes>
+    </SiteContentProvider>
   );
 }
 

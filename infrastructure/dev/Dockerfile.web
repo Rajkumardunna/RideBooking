@@ -11,6 +11,8 @@ RUN npm install
 COPY admin-web/src/lib/locations.ts /admin-web/src/lib/locations.ts
 COPY admin-web/src/data /admin-web/src/data
 COPY admin-web/public/geo /admin-web/public/geo
+# Admin > Website content reads the customer website's default texts (one copy, in customer-web).
+COPY customer-web/src/content /customer-web/src/content
 COPY ${APP_DIR}/ ./
 RUN npm run build
 

@@ -30,7 +30,8 @@ export function spaEntryPages(routes: string[]): Plugin {
 
 export default defineConfig({
   plugins: [react(), spaEntryPages([...LEGACY_PORTAL_PATHS, ...ALL_NAV_ITEMS.map((i) => i.path)])],
-  server: { port: 5173, strictPort: true },
+  // fs.allow '..': the Website content page reads the website's own texts from ../customer-web/src/content.
+  server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
   test: {
     environment: 'jsdom',
     globals: true,

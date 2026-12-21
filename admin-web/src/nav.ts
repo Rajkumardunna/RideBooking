@@ -53,6 +53,7 @@ export const NAV: NavGroup[] = [
     { path: '/roles', label: 'Roles & Permissions', icon: 'key', roles: [SUPER] },
     { path: '/audit', label: 'Audit Logs', icon: 'list', roles: [SUPER, SUPPORT] },
     { path: '/settings', label: 'System Configuration', icon: 'settings', roles: [SUPER] },
+    { path: '/site-content', label: 'Website content', icon: 'layout', roles: [SUPER] },
     { path: '/auth-policy', label: 'Sign-in & OTP', icon: 'key', roles: [SUPER] },
     { path: '/verification-codes', label: 'Verification Codes', icon: 'shield', roles: [SUPER, SUPPORT] },
   ] },

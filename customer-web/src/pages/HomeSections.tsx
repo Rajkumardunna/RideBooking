@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { DEFAULT_REFUND_TIERS, RefundTier, tierRows } from '../lib/company';
-import { FAQ } from '../lib/faq';
+import { RichText, useSiteContent } from '../lib/siteContent';
+import type { FaqTopic } from '../content/siteContent';
 import { useAsync } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { QrCode } from '../ui/QrCode';
@@ -14,19 +15,18 @@ export function useRefundTiers(): RefundTier[] {
   return Array.isArray(r.data) && r.data.length > 0 ? r.data : DEFAULT_REFUND_TIERS;
 }
 
+const TRUST_ICONS = ['check', 'pin', 'rupee', 'chat'];
+const WHY_ICONS = ['route', 'ticket', 'shield', 'bike'];
+
+/** Texts: Admin > Website content > Home page (icons stay in their places). */
 export function TrustStrip() {
-  const items = [
-    ['check', 'Verified travels', 'Every bus operator is approved before selling'],
-    ['pin', 'Live bus tracking', 'See where your bus is now'],
-    ['rupee', 'Easy refunds', 'Cancel online, money back to source'],
-    ['chat', 'Help when needed', 'Support tickets and SOS in the app'],
-  ] as const;
+  const items = useSiteContent().items('home.trust.items');
   return (
     <section className="trust-strip" aria-label="Why people trust RideBooking">
-      {items.map(([icon, title, text]) => (
-        <div key={title} className="trust-item">
-          <span className="trust-icon"><Icon name={icon} size={20} /></span>
-          <span><b>{title}</b><span className="muted small">{text}</span></span>
+      {items.map(({ title, text }, i) => (
+        <div key={i} className="trust-item">
+          <span className="trust-icon"><Icon name={TRUST_ICONS[i % TRUST_ICONS.length]} size={20} /></span>
+          <span><b>{title}</b><span className="muted small"><RichText text={text} /></span></span>
         </div>
       ))}
     </section>
@@ -34,23 +34,20 @@ export function TrustStrip() {
 }
 
 export function WhyUs({ operatorSignup }: { operatorSignup?: string }) {
-  const items = [
-    ['route', 'Any village to any city', 'Boarding points from mandals and villages, not only big bus stands.'],
-    ['ticket', 'One ticket for the whole booking', 'One QR for all seats. Share it as a PDF or on WhatsApp.'],
-    ['shield', 'Safer travel for women', 'Passenger gender on the seat map, trip sharing and SOS in the app.'],
-    ['bike', 'Bus, car and local ride', 'Reach the bus stand with LocalRide, go far by bus or FriendlyRide.'],
-  ] as const;
+  const content = useSiteContent();
+  const items = content.items('home.why.items');
+  const op = content.items('home.why.operator')[0];
   return (
     <section aria-labelledby="why-title">
-      <div className="home-head"><div><h2 id="why-title" className="home-title">Why RideBooking?</h2>
-        <p className="muted">Built for people travelling between villages, towns and cities</p></div></div>
+      <div className="home-head"><div><h2 id="why-title" className="home-title">{content.text('home.why.title')}</h2>
+        <p className="muted">{content.text('home.why.subtitle')}</p></div></div>
       <div className="why-grid">
-        {items.map(([icon, title, text]) => (
-          <div key={title} className="why-card"><Icon name={icon} size={24} /><b>{title}</b><p className="muted small">{text}</p></div>
+        {items.map(({ title, text }, i) => (
+          <div key={i} className="why-card"><Icon name={WHY_ICONS[i % WHY_ICONS.length]} size={24} /><b>{title}</b><p className="muted small"><RichText text={text} /></p></div>
         ))}
         {operatorSignup && (
-          <a className="why-card why-op" href={operatorSignup} rel="noopener"><Icon name="bus" size={24} /><b>Own a bus?</b>
-            <p className="small">Register your travels and sell seats on RideBooking <Icon name="arrow" size={14} /></p></a>
+          <a className="why-card why-op" href={operatorSignup} rel="noopener"><Icon name="bus" size={24} /><b>{op.title}</b>
+            <p className="small">{op.text} <Icon name="arrow" size={14} /></p></a>
         )}
       </div>
     </section>
@@ -59,12 +56,13 @@ export function WhyUs({ operatorSignup }: { operatorSignup?: string }) {
 
 export function RefundPromise() {
   const rows = tierRows(useRefundTiers());
+  const content = useSiteContent();
   return (
     <section className="refund-promise" aria-labelledby="refund-title">
       <span className="refund-shield"><Icon name="shield" size={34} /></span>
       <div>
-        <h2 id="refund-title">Our refund promise</h2>
-        <p className="muted">Cancel from <b>My trips</b> in two taps. Money goes back to the same UPI, card or bank. If the travels cancel the bus, you get a <b>100% refund</b>.</p>
+        <h2 id="refund-title">{content.text('home.refund.title')}</h2>
+        <p className="muted"><RichText text={content.text('home.refund.text')} /></p>
         <div className="tier-chips">
           {rows.map((r) => <span key={r.short}>{r.short}: <b>{r.refundPercent > 0 ? `${r.refundPercent}%` : 'no refund'}</b></span>)}
         </div>
@@ -76,15 +74,14 @@ export function RefundPromise() {
 
 export function LiveTracking() {
   const { user } = useAuth();
+  const content = useSiteContent();
   return (
     <section className="track-band" aria-labelledby="track-title">
       <div>
-        <h2 id="track-title">Track your bus live</h2>
-        <p>No more calling the driver. Open your ticket and see the bus moving on the map.</p>
+        <h2 id="track-title">{content.text('home.tracking.title')}</h2>
+        <p><RichText text={content.text('home.tracking.text')} /></p>
         <ul>
-          <li>Bus location shared by the bus staff's phone</li>
-          <li>Share the live link with family</li>
-          <li>Know when the bus is near your boarding point</li>
+          {content.lines('home.tracking.points').map((l, i) => <li key={i}><RichText text={l} /></li>)}
         </ul>
         <Link className="btn btn-gold" to={user ? '/trips' : '/login?next=%2Ftrips'}><Icon name="pin" size={18} />Track my bus</Link>
       </div>
@@ -106,11 +103,12 @@ export function LiveTracking() {
 export function DownloadBlock({ apkUrl }: { apkUrl?: string }) {
   const link = (typeof window !== 'undefined' ? window.location.origin : '') + '/download';
   const wa = `https://wa.me/?text=${encodeURIComponent('Download the RideBooking app: ' + link)}`;
+  const content = useSiteContent();
   return (
     <section className="download-band" aria-labelledby="dl-title">
       <div>
-        <h2 id="dl-title">Get the RideBooking app</h2>
-        <p className="muted">Book faster, get ride alerts, track your bus and keep tickets on your phone. Scan the QR with your phone camera or tap the button.</p>
+        <h2 id="dl-title">{content.text('home.download.title')}</h2>
+        <p className="muted"><RichText text={content.text('home.download.text')} /></p>
         <div className="row mt">
           {apkUrl ? <a className="btn btn-primary" href={apkUrl} rel="noopener" download><Icon name="download" size={18} />Download for Android</a>
             : <Link className="btn btn-primary" to="/download"><Icon name="download" size={18} />Download for Android</Link>}
@@ -126,12 +124,13 @@ export function DownloadBlock({ apkUrl }: { apkUrl?: string }) {
 }
 
 /** FAQ topics for the services that are on (a service turned off in Admin > Cities has no topic). */
-export function faqFor(services: { bus: boolean; carpool: boolean; local: boolean }) {
-  return FAQ.filter((f) => (f.key !== 'friendly' || services.carpool) && (f.key !== 'local' || services.local) && (f.key !== 'bus' || services.bus));
+export function faqFor(services: { bus: boolean; carpool: boolean; local: boolean }, topics: FaqTopic[]) {
+  return topics.filter((f) => f.items.length > 0).filter((f) => (f.key !== 'friendly' || services.carpool) && (f.key !== 'local' || services.local) && (f.key !== 'bus' || services.bus));
 }
 
 export function HomeFaq({ services }: { services: { bus: boolean; carpool: boolean; local: boolean } }) {
-  const topics = faqFor(services);
+  const content = useSiteContent();
+  const topics = faqFor(services, content.faq());
   const [topic, setTopic] = useState(topics[0]?.key);
   const [open, setOpen] = useState(0);
   const t = topics.find((x) => x.key === topic) ?? topics[0];
@@ -139,7 +138,7 @@ export function HomeFaq({ services }: { services: { bus: boolean; carpool: boole
   return (
     <section aria-labelledby="faq-title">
       <div className="home-head">
-        <div><h2 id="faq-title" className="home-title">Questions people ask</h2><p className="muted">Quick answers. Full list on the FAQ page.</p></div>
+        <div><h2 id="faq-title" className="home-title">{content.text('home.faq.title')}</h2><p className="muted">{content.text('home.faq.subtitle')}</p></div>
         <Link to="/faq" className="home-more">All FAQs <Icon name="arrow" size={15} /></Link>
       </div>
       <div className="faq-box">
@@ -159,7 +158,7 @@ export function FaqList({ items, open, onOpen }: { items: { q: string; a: string
   return (
     <div className="faq-list">
       {items.map((it, i) => (
-        <div key={it.q} className={'faq-item' + (open === i ? ' open' : '')}>
+        <div key={i} className={'faq-item' + (open === i ? ' open' : '')}>
           <button aria-expanded={open === i} onClick={() => onOpen(open === i ? -1 : i)}>
             <span>{it.q}</span><span aria-hidden="true">{open === i ? '−' : '+'}</span>
           </button>

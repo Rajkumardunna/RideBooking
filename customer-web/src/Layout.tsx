@@ -6,6 +6,7 @@ import { useServices } from './lib/data';
 import { Toaster } from './ui/components';
 import { BrandMark, Icon } from './ui/Icon';
 import { companyFrom } from './lib/company';
+import { RichText, useSiteContent } from './lib/siteContent';
 
 const MAIN = [
   { key: 'bus', to: '/bus/search', match: '/bus', label: 'BookTheBus', icon: 'bus' },
@@ -23,6 +24,7 @@ export function Layout() {
   const first = user?.fullName?.split(' ')[0];
   const services = useServices(api);
   const main = MAIN.filter((m) => services[m.key]);
+  const content = useSiteContent();
 
   return (
     <div className="site">
@@ -78,8 +80,8 @@ export function Layout() {
         <div className="container foot-grid">
           <div className="foot-brand">
             <div className="logo"><BrandMark size={30} /><span>RideBooking</span></div>
-            <p>Bus tickets, shared car rides (FriendlyRide) and local Bike · Auto · Cab rides (LocalRide). One account on web and mobile.</p>
-            <p className="small">In an emergency call {config.emergencyNumber ?? '112'}.</p>
+            <p><RichText text={content.text('footer.blurb')} /></p>
+            <p className="small"><RichText text={content.text('footer.emergency')} /></p>
           </div>
           <div>
             <h2 className="foot-h">Services</h2>
