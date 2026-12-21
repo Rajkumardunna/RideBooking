@@ -42,7 +42,7 @@ status of every feature. Anything marked PARTIAL, IMPLEMENTED or PENDING there i
 |---|---|---|
 | D1 | No SMS provider | Indian SMS needs DLT registration. DEV uses OTP mode TEST; notification SMS are only recorded (`TEST_ONLY`). |
 | D2 | Push notifications | FCM sender built; the app does not register a push token yet (needs the owner's Firebase project). |
-| D3 | Uploads on Render's local disk | Lost at each redeploy until `RB_STORAGE_PROVIDER=S3` is configured (owner approval). |
+| D3 | Uploads on Render's local disk | Fixed (V28): uploads are stored in PostgreSQL (`RB_STORAGE_PROVIDER=DATABASE`, default) and survive redeploys. Files uploaded before V28 on Render were already lost and must be uploaded again. Total limit `RB_STORAGE_DB_MAX_MB` (400). Move to `S3` when files grow. |
 | D4 | Render free database | No backups and it expires. Use `scripts/db/dev-db-backup.sh`; check the plan date. |
 | D5 | Scheduled health check | GitHub runs schedules only from `main`; run `dev-health` by hand until then. |
 | D6 | Customer website | No bus resale, waitlist, corporate or insurance pages (resale exists in the Android app; waitlist in neither). |

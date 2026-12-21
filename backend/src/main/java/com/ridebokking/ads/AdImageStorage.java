@@ -15,8 +15,8 @@ import org.springframework.web.multipart.MultipartFile;
  * Photos for ads. Only JPG and PNG (checked by the first bytes), at most {@link #MAX_BYTES}, saved under a random name.
  * Ad photos ("ad-images") are public: they are shown on the home screens. Payment screenshots ("ad-proofs") are
  * private and only Super Admin can open them.
- * On a server with local disk storage (RB_STORAGE_PROVIDER=LOCAL) files are lost at a redeploy; use S3 storage
- * or an image link for ads that must stay.
+ * Stored in the database by default (RB_STORAGE_PROVIDER=DATABASE), so they survive redeploys; only LOCAL disk
+ * storage loses them.
  */
 @Component
 public class AdImageStorage {
@@ -64,6 +64,8 @@ public class AdImageStorage {
         String name = UUID.randomUUID().toString().replace("-", "") + ext;
         try {
             store.put(folder + "/" + name, data, contentType(name));
+        } catch (ApiException e) {
+            throw e; // e.g. STORAGE_FULL
         } catch (RuntimeException e) {
             log.error("Ad photo storage ({}) could not save {}: {}", store.provider(), name, e.toString(), e);
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE", "The photo could not be saved right now. Please try again.");

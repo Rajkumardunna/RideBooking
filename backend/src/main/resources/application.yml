@@ -100,8 +100,12 @@ rb:
     admin-web-url: ${RB_PUBLIC_ADMIN_WEB_URL:}
     operator-web-url: ${RB_PUBLIC_OPERATOR_WEB_URL:}
   storage:
-    # LOCAL = folder rb.upload.dir (lost on a cloud redeploy). S3 = private S3-compatible bucket (R2, S3, B2, MinIO).
-    provider: ${RB_STORAGE_PROVIDER:LOCAL}
+    # DATABASE (default) = PostgreSQL table stored_files: survives redeploys, no extra account; keep files small.
+    # S3 = private S3-compatible bucket (R2, S3, B2, MinIO). LOCAL = folder rb.upload.dir (lost on a cloud redeploy).
+    provider: ${RB_STORAGE_PROVIDER:DATABASE}
+    database:
+      # All stored files together may use at most this much of the database (Render free PostgreSQL = 1 GB in total).
+      max-total-mb: ${RB_STORAGE_DB_MAX_MB:400}
     s3:
       endpoint: ${RB_STORAGE_S3_ENDPOINT:}
       bucket: ${RB_STORAGE_S3_BUCKET:}

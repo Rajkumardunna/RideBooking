@@ -39,7 +39,7 @@ Optional, when available:
 | Feature | Variables |
 |---|---|
 | Razorpay **test mode** | `RB_PAYMENT_PROVIDER=RAZORPAY`, `RB_RAZORPAY_KEY_ID` (`rzp_test_…` only – live keys are refused), `RB_RAZORPAY_KEY_SECRET`, `RB_RAZORPAY_WEBHOOK_SECRET`. Webhook URL in Razorpay: `https://<api>/api/public/payments/razorpay/webhook` |
-| Durable uploads | `RB_STORAGE_PROVIDER=S3`, `RB_STORAGE_S3_ENDPOINT`, `RB_STORAGE_S3_BUCKET`, `RB_STORAGE_S3_REGION`, `RB_STORAGE_S3_ACCESS_KEY`, `RB_STORAGE_S3_SECRET_KEY` (private bucket). Without it, uploaded documents are lost at every redeploy (the log warns at start-up). |
+| Durable uploads | Default `RB_STORAGE_PROVIDER=DATABASE` keeps uploads in PostgreSQL table `stored_files` (survives redeploys; limit `RB_STORAGE_DB_MAX_MB`, default 400 MB of the 1 GB free DB). Do NOT set `LOCAL` on Render. For many/large files: `RB_STORAGE_PROVIDER=S3`, `RB_STORAGE_S3_ENDPOINT`, `RB_STORAGE_S3_BUCKET`, `RB_STORAGE_S3_REGION`, `RB_STORAGE_S3_ACCESS_KEY`, `RB_STORAGE_S3_SECRET_KEY` (private bucket). Without it, uploaded documents are lost at every redeploy (the log warns at start-up). |
 | Email | `RB_EMAIL_PROVIDER=SMTP`, `RB_SMTP_HOST`, `RB_SMTP_PORT` (587), `RB_SMTP_USERNAME`, `RB_SMTP_PASSWORD`, `RB_SMTP_FROM` |
 | Push | `RB_PUSH_PROVIDER=FCM`, `RB_FCM_SERVICE_ACCOUNT_JSON_BASE64` (backend) + GitHub repository variables `RB_FIREBASE_API_KEY`, `RB_FIREBASE_APP_ID`, `RB_FIREBASE_SENDER_ID`, `RB_FIREBASE_PROJECT_ID` (APK build) |
 | Chat auto-translate | `RB_TRANSLATE_PROVIDER=GOOGLE` + `RB_TRANSLATE_API_KEY` (or `AZURE` + key + `RB_TRANSLATE_AZURE_REGION`) |

@@ -63,6 +63,8 @@ public class DocumentStorage {
         String name = UUID.randomUUID().toString().replace("-", "") + ext;
         try {
             store.put(FOLDER + "/" + name, data, type);
+        } catch (ApiException e) {
+            throw e; // e.g. STORAGE_FULL
         } catch (RuntimeException e) {
             // The user sees a friendly message; the real cause (folder not writable, bucket keys wrong ...) goes to the log.
             log.error("Document storage ({}) could not save {}: {}", store.provider(), name, e.toString(), e);
