@@ -18,6 +18,8 @@ public class AdPlan {
     private int days;
     private BigDecimal price;
     private boolean active = true;
+    /** Ads on this plan may add a video (Super Admin can keep video for a costlier plan only). */
+    private boolean videoAllowed = true;
     private int sortOrder;
     private Instant createdAt = Instant.now();
     private Instant updatedAt;

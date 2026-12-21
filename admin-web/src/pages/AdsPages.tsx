@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { BoolBadge, DataTable, PageHeader, ReasonDialog, Tabs, dateOnly, dateTime, errorText, money, useAsync, useToast } from '../ui/components';
-import { FormButton, FormField, toValues } from '../ui/resource';
+import { FormButton, FormField, toValues, youtubeId } from '../ui/resource';
 
 /** Ad plan that businesses buy on the customer website ("Promote my business"). */
-export interface AdPlan { id: number; name: string; days: number; price: number; active: boolean; sortOrder: number }
+export interface AdPlan { id: number; name: string; days: number; price: number; active: boolean; sortOrder: number; videoAllowed?: boolean }
 
 /** A paid ad request from a business (see AdvertiserAdService on the server). */
 export interface AdRequest {
-  id: number; ref: string; status: string; businessName: string; contactPhone: string; title: string; subtitle?: string | null; imageUrl: string;
+  id: number; ref: string; status: string; businessName: string; contactPhone: string; title: string; subtitle?: string | null; imageUrl: string; videoUrl?: string | null;
   linkType: string; linkValue?: string | null; cityName?: string | null; planName: string; days: number; startDate: string; endDate: string;
   price: number; gstAmount: number; total: number; paymentStatus: string; paymentUtr?: string | null; paymentApp?: string | null; hasProof: boolean;
   paymentSubmittedAt?: string | null; paymentNote?: string | null; reviewStatus: string; rejectReason?: string | null; views: number; taps: number;
@@ -18,7 +18,7 @@ export interface AdRequest {
 
 /** A change the advertiser made to an approved ad (2nd edit or later) that waits for Admin. The old ad keeps showing. */
 export interface PendingEdit {
-  title: string; subtitle?: string | null; imageUrl: string; linkType: string; linkValue?: string | null; cityName?: string | null;
+  title: string; subtitle?: string | null; imageUrl: string; videoUrl?: string | null; linkType: string; linkValue?: string | null; cityName?: string | null;
   cityId?: number | null; startDate?: string | null; endDate?: string | null; requestedAt?: string | null;
 }
 
@@ -68,7 +68,18 @@ const SETTING_LABELS: Record<string, { label: string; hint: string }> = {
   'ads.example_line': { label: 'Example ad: one line', hint: 'Small text under the example title. Example: Kaja & pootharekulu, 10% off on 1 kg.' },
   'ads.example_tap': { label: 'Example ad: tap opens', hint: 'Shown in the tips, like WhatsApp or Call.' },
   'ads.example_image': { label: 'Example ad: photo link', hint: 'A photo link starting with https://. - = the built-in sweet shop picture.' },
+  'ads.video_enabled': { label: 'Video ads', hint: 'true = ads can have a video (plays without sound). false = every ad shows only its photo; no video plays anywhere.' },
+  'ads.video_upload_enabled': { label: 'Video upload (MP4)', hint: 'true = advertisers can upload a short MP4. false = no new uploads and uploaded videos stop playing (saves server data). YouTube links still play.' },
+  'ads.video_youtube_enabled': { label: 'YouTube video links', hint: 'true = advertisers can paste a YouTube link (YouTube serves it: no cost for our server). false = YouTube videos are not accepted or played.' },
+  'ads.video_max_mb': { label: 'Largest video (MB)', hint: '1 to 20. Every view downloads the video once (the app keeps it on the phone after that). Render free plan has 5 GB data a month for everything, so keep this small (2).' },
+  'ads.video_max_seconds': { label: 'Longest video (seconds)', hint: '3 to 120. Short ads (10 to 15 seconds) work best.' },
 };
+
+/** "YouTube" or "Video file" for an ad's video link. */
+export function videoKind(url?: string | null): string | null {
+  if (!url) return null;
+  return youtubeId(url) ? 'YouTube' : 'Video file';
+}
 
 export function AdPlansPage() {
   const { api } = useAuth();
@@ -80,6 +91,7 @@ export function AdPlansPage() {
     { name: 'price', label: 'Price (₹)', type: 'number', required: true, min: 0, max: 1000000, step: '1', hint: 'Price without GST.' },
     { name: 'sortOrder', label: 'Order', type: 'number', min: 0, max: 999, hint: 'Small number shows first.' },
     { name: 'active', label: 'Active (OFF = advertisers cannot choose it)', type: 'checkbox' },
+    { name: 'videoAllowed', label: 'Video allowed (OFF = photo only; make a costlier plan for video)', type: 'checkbox' },
   ];
   const settingFields = (s: Setting): FormField[] => [s.valueType === 'BOOLEAN'
     ? { name: 'value', label: SETTING_LABELS[s.key]?.label ?? s.key, type: 'select', required: true, options: [{ value: 'true', label: 'true (ON)' }, { value: 'false', label: 'false (OFF)' }], hint: SETTING_LABELS[s.key]?.hint }
@@ -89,7 +101,7 @@ export function AdPlansPage() {
   return (
     <>
       <PageHeader title="Ad plans" subtitle={'Prices businesses see on "Promote my business" on the customer website. Change any time; requests already made keep their price.'}
-        actions={<FormButton label="Add plan" primary title="Add ad plan" fields={fields} reason initial={{ active: true, sortOrder: '0' }}
+        actions={<FormButton label="Add plan" primary title="Add ad plan" fields={fields} reason initial={{ active: true, sortOrder: '0', videoAllowed: true }}
           onSubmit={(p, r) => api.post('/api/admin/ad-plans', { ...p, reason: r })} onDone={plans.reload} />} />
       <div className="card">
         <DataTable<AdPlan> rows={plans.data} loading={plans.loading} error={plans.error} onRetry={plans.reload} rowKey={(p) => p.id} caption="Ad plans" emptyText="No plans yet"
@@ -97,12 +109,13 @@ export function AdPlansPage() {
             { key: 'name', header: 'Plan', render: (p) => <b>{p.name}</b> },
             { key: 'days', header: 'Days', render: (p) => String(p.days) },
             { key: 'price', header: 'Price', render: (p) => money(p.price) },
+            { key: 'video', header: 'Video', render: (p) => <BoolBadge value={p.videoAllowed !== false} yes="Allowed" no="Photo only" /> },
             { key: 'active', header: 'On', render: (p) => <BoolBadge value={p.active} yes="On" no="Off" /> },
             { key: 'act', header: '', render: (p) => <FormButton label="Edit" small title={'Edit ' + p.name} fields={fields} reason
               initial={toValues(p as unknown as Record<string, unknown>, fields)} onSubmit={(v, r) => api.put(`/api/admin/ad-plans/${p.id}`, { ...v, reason: r })} onDone={plans.reload} /> },
           ]} />
       </div>
-      <h2 className="section-title" style={{ marginTop: 24 }}>Payment and GST</h2>
+      <h2 className="section-title" style={{ marginTop: 24 }}>Payment, GST and video settings</h2>
       <p className="muted">Advertisers pay by UPI (scan QR or open their UPI app) to the UPI ID below. Then you check the money in your UPI/bank app and press Confirm money in Ad requests.</p>
       <div className="card">
         <DataTable<Setting> rows={ads} loading={settings.loading} error={settings.error} onRetry={settings.reload} rowKey={(s) => s.key} caption="Ad payment settings"
@@ -166,7 +179,8 @@ export function AdRequestsPage() {
               <div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                 <img src={api.abs(a.imageUrl)} alt="" loading="lazy" style={{ width: 110, height: 46, objectFit: 'cover', borderRadius: 6, background: '#eee' }} />
-                <div><b>{a.title}</b>{a.subtitle && <div className="small">{a.subtitle}</div>}<div className="small muted">{a.ref}</div></div>
+                <div><b>{a.title}</b>{a.subtitle && <div className="small">{a.subtitle}</div>}<div className="small muted">{a.ref}</div>
+                  {a.videoUrl && <a className="small" href={api.abs(a.videoUrl)} target="_blank" rel="noopener noreferrer">▶ {videoKind(a.videoUrl)}: watch</a>}</div>
               </div>
               {a.pendingEdit && <PendingEditBox ad={a} p={a.pendingEdit} abs={(x) => api.abs(x)} />}
               {a.editStatus === 'REJECTED' && a.editRejectReason && <div className="small muted">Last change rejected: {a.editRejectReason}</div>}
@@ -230,7 +244,8 @@ export function PendingEditBox({ ad, p, abs }: { ad: AdRequest; p: PendingEdit; 
       <div className="small"><b>New version waiting</b> (old ad keeps showing until you approve)</div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 4 }}>
         <img src={abs(p.imageUrl)} alt="" loading="lazy" style={{ width: 110, height: 46, objectFit: 'cover', borderRadius: 6, background: '#eee' }} />
-        <div className="small">{p.imageUrl !== ad.imageUrl && <div>New photo</div>}{changed.map((x) => <div key={x}>{x}</div>)}</div>
+        <div className="small">{p.imageUrl !== ad.imageUrl && <div>New photo</div>}
+          {(p.videoUrl ?? '') !== (ad.videoUrl ?? '') && <div>{p.videoUrl ? <a href={abs(p.videoUrl)} target="_blank" rel="noopener noreferrer">New video ({videoKind(p.videoUrl)})</a> : 'Video removed'}</div>}{changed.map((x) => <div key={x}>{x}</div>)}</div>
       </div>
     </div>
   );

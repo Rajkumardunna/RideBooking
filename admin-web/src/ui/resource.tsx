@@ -56,7 +56,7 @@ export function RunButton({ label, run, onDone, danger, primary, disabled }: { l
 }
 
 // ---------- schema-driven form ----------
-export type FieldType = 'text' | 'number' | 'select' | 'checkbox' | 'textarea' | 'date' | 'datetime' | 'time' | 'image';
+export type FieldType = 'text' | 'number' | 'select' | 'checkbox' | 'textarea' | 'date' | 'datetime' | 'time' | 'image' | 'video';
 export interface FormField {
   name: string; label: string; type?: FieldType; required?: boolean; hint?: string;
   options?: { value: string; label: string }[]; searchable?: boolean; min?: number; max?: number; step?: string; pattern?: RegExp; patternMessage?: string;
@@ -64,6 +64,12 @@ export interface FormField {
   upload?: (file: File) => Promise<string>;
   /** type 'image': turns a saved address into one the browser can open (server paths get the API address). */
   preview?: (url: string) => string;
+}
+
+/** YouTube video id from a youtube.com / youtu.be link, or null (same rule as the server). */
+export function youtubeId(url?: string | null): string | null {
+  const m = /^https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|embed\/|live\/)|youtube-nocookie\.com\/embed\/|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/]\S*)?$/i.exec((url ?? '').trim());
+  return m ? m[1] : null;
 }
 export type FormValues = Record<string, string | boolean>;
 
@@ -113,6 +119,7 @@ export function FormFields({ fields, values, setValues, errors }: { fields: Form
         if (f.type === 'select') return <SelectField key={f.name} label={label} value={String(v ?? '')} onChange={(x) => set(f.name, x)} options={[{ value: '', label: '— choose —' }, ...(f.options ?? [])]} error={errors[f.name]} hint={f.hint} />;
         if (f.type === 'textarea') return <div key={f.name} style={{ gridColumn: '1 / -1' }}><TextArea label={label} value={String(v ?? '')} onChange={(x) => set(f.name, x)} error={errors[f.name]} hint={f.hint} /></div>;
         if (f.type === 'image') return <ImageField key={f.name} field={f} label={label} value={String(v ?? '')} onChange={(x) => set(f.name, x)} error={errors[f.name]} />;
+        if (f.type === 'video') return <ImageField key={f.name} video field={f} label={label} value={String(v ?? '')} onChange={(x) => set(f.name, x)} error={errors[f.name]} />;
         const t = f.type === 'datetime' ? 'datetime-local' : f.type ?? 'text';
         return <TextField key={f.name} label={label} type={t} value={String(v ?? '')} onChange={(x) => set(f.name, x)} error={errors[f.name]} hint={f.hint} min={f.min} max={f.max} step={f.step} />;
       })}
@@ -120,8 +127,8 @@ export function FormFields({ fields, values, setValues, errors }: { fields: Form
   );
 }
 
-/** Photo address box with an "Upload photo" button and a small preview. */
-function ImageField({ field, label, value, onChange, error }: { field: FormField; label: string; value: string; onChange: (v: string) => void; error?: string }) {
+/** Photo (or video) address box with an "Upload photo" / "Upload video" button and a small preview. */
+function ImageField({ field, label, value, onChange, error, video }: { field: FormField; label: string; value: string; onChange: (v: string) => void; error?: string; video?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [upErr, setUpErr] = useState('');
   const pick = async (file?: File) => {
@@ -131,18 +138,23 @@ function ImageField({ field, label, value, onChange, error }: { field: FormField
     try { onChange(await field.upload(file)); } catch (e) { setUpErr(errorText(e)); } finally { setBusy(false); }
   };
   const src = value ? (field.preview ? field.preview(value) : value) : '';
+  const yt = video ? youtubeId(value) : null;
+  const previewStyle = { width: 160, height: 66, objectFit: 'cover' as const, borderRadius: 8, border: '1px solid var(--border, #ddd)' };
   return (
     <div style={{ gridColumn: '1 / -1' }} className="stack">
       <TextField label={label} value={value} onChange={onChange} error={error || upErr} hint={field.hint} />
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         {field.upload && (
           <label className="btn btn-sm" aria-busy={busy}>
-            {busy ? 'Uploading…' : 'Upload photo'}
-            <input type="file" accept="image/jpeg,image/png" style={{ display: 'none' }} aria-label="Upload photo" disabled={busy}
+            {busy ? 'Uploading…' : video ? 'Upload video (MP4)' : 'Upload photo'}
+            <input type="file" accept={video ? 'video/mp4' : 'image/jpeg,image/png'} style={{ display: 'none' }} aria-label={video ? 'Upload video' : 'Upload photo'} disabled={busy}
               onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
         )}
-        {src && <img src={src} alt="Preview" style={{ width: 160, height: 66, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border, #ddd)' }} />}
+        {video && value && <button type="button" className="btn btn-sm" onClick={() => onChange('')}>Remove video</button>}
+        {src && !video && <img src={src} alt="Preview" style={previewStyle} />}
+        {video && yt && <img src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`} alt="YouTube video" style={previewStyle} />}
+        {video && !yt && /\.mp4$/i.test(value) && <video src={src} muted loop autoPlay playsInline preload="metadata" aria-label="Video preview" style={previewStyle} />}
       </div>
     </div>
   );

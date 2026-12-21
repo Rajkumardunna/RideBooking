@@ -3,9 +3,17 @@ import { Link } from 'react-router-dom';
 import type { ApiClient } from '../lib/api';
 import type { Services } from '../lib/data';
 import { RichText, useSiteContent } from '../lib/siteContent';
+import { AdMedia, adVideo } from './AdMedia';
+
+/** A banner with a video stays longer before sliding on, so the short video can be seen. */
+export const VIDEO_SLIDE_MS = 15000;
 
 /** Banner ad from Admin > Banner Ads (GET /api/public/banners). */
-export interface HomeBanner { id: number; title: string; subtitle?: string | null; buttonLabel?: string | null; imageUrl: string; linkUrl?: string | null; service: string; cityId?: number | null }
+export interface HomeBanner {
+  id: number; title: string; subtitle?: string | null; buttonLabel?: string | null; imageUrl: string; linkUrl?: string | null; service: string; cityId?: number | null;
+  /** Optional video (see AdMedia): FILE = uploaded MP4, YOUTUBE = youtubeId. */
+  videoType?: string | null; videoUrl?: string | null; youtubeId?: string | null;
+}
 
 const SERVICE_KEY: Record<string, keyof Services | undefined> = { BUS: 'bus', FRIENDLY_RIDE: 'carpool', LOCAL_RIDE: 'local' };
 
@@ -46,7 +54,8 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
   };
   useEffect(() => {
     if (paused || banners.length < 2) return;
-    const t = setInterval(() => go(index + 1), every);
+    const wait = banners[index] && adVideo(banners[index]) ? Math.max(every, VIDEO_SLIDE_MS) : every;
+    const t = setInterval(() => go(index + 1), wait);
     return () => clearInterval(t);
   }, [index, paused, banners.length, every]);
   if (banners.length === 0) return null;
@@ -58,7 +67,7 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
         {banners.map((b, i) => (
           <div key={b.id} className="banner-slide" aria-roledescription="slide" aria-label={`${i + 1} of ${banners.length}: ${b.title}`}>
             <AdLink api={api} b={b}>
-              <img src={api.abs(b.imageUrl)} alt={b.title} loading={i === 0 ? 'eager' : 'lazy'} />
+              <AdMedia ad={b} abs={(u) => api.abs(u)} alt={b.title} eager={i === 0} />
               <span className="banner-text">
                 <span className="banner-title">{b.title}</span>
                 {b.subtitle && <span className="banner-sub">{b.subtitle}</span>}
@@ -124,7 +133,7 @@ export function OffersRow({ api, banners }: { api: ApiClient; banners: HomeBanne
           const t = bannerTarget(b.linkUrl);
           return (
             <AdLink key={b.id} api={api} b={b} className="ad-card">
-              <span className="ad-card-img"><img src={api.abs(b.imageUrl)} alt="" loading="lazy" /><span className="banner-ad-label left">Ad</span></span>
+              <span className="ad-card-img"><AdMedia ad={b} abs={(u) => api.abs(u)} /><span className="banner-ad-label left">Ad</span></span>
               <span className="ad-card-body">
                 <span className="ad-card-title">{b.title}</span>
                 <span className="ad-card-sub muted small">{b.subtitle || '\u00a0'}</span>

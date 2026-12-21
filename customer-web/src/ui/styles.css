@@ -751,3 +751,10 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
 .place-list li svg { margin-top: 3px; flex: none; color: var(--text-3); }
 .place-list .place-empty { cursor: default; }
 .place-tag { flex: none; font-size: 11.5px; font-weight: 700; color: var(--accent); border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; }
+/* Video ads: photo first, muted video on top when the ad is on screen (ui/AdMedia.tsx) */
+.ad-media { position: absolute; inset: 0; display: block; overflow: hidden; background: inherit; }
+.ad-media > img, .ad-media > .ad-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; border: 0; }
+.ad-media > iframe.ad-video { pointer-events: none; transform: scale(1.35); }
+.ad-video-badge { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; display: grid; place-items: center; pointer-events: none; }
+.banner-slide .ad-video-badge { top: auto; bottom: 10px; right: 10px; }
+.photo-preview.video { background: #000; }

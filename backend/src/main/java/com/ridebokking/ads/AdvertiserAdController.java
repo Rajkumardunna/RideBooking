@@ -3,6 +3,8 @@ package com.ridebokking.ads;
 import com.ridebokking.security.CurrentUser;
 import java.util.List;
 import java.util.Map;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,10 +20,12 @@ public class AdvertiserAdController {
 
     private final AdvertiserAdService service;
     private final AdImageStorage storage;
+    private final AdVideos videos;
 
-    public AdvertiserAdController(AdvertiserAdService service, AdImageStorage storage) {
+    public AdvertiserAdController(AdvertiserAdService service, AdImageStorage storage, AdVideos videos) {
         this.service = service;
         this.storage = storage;
+        this.videos = videos;
     }
 
     public record ReasonRequest(String reason) {}
@@ -38,7 +42,22 @@ public class AdvertiserAdController {
                 .contentType(MediaType.parseMediaType(AdImageStorage.contentType(name))).body(data);
     }
 
+    /** Uploaded ad video. Range requests are answered (phones and Safari ask for parts); browsers keep it 7 days. */
+    @GetMapping("/api/public/ad-videos/{name}")
+    public ResponseEntity<Resource> video(@PathVariable String name) {
+        byte[] data = videos.read(name);
+        return ResponseEntity.ok().header("Cache-Control", "public, max-age=604800, immutable")
+                .contentType(MediaType.parseMediaType("video/mp4")).body(new ByteArrayResource(data));
+    }
+
     // ---------------------------------------------------------------- advertiser (any signed-in user)
+
+    /** Upload an ad video (MP4, size and seconds from Admin settings). Returns {"url": "/api/public/ad-videos/..."}. */
+    @PostMapping(value = "/api/ads/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Map<String, String> uploadVideo(@RequestParam("file") MultipartFile file) {
+        CurrentUser.id();
+        return Map.of("url", videos.save(file));
+    }
 
     /** Upload an ad photo (advertisers and Admin). Returns {"url": "/api/public/ad-images/..."}. */
     @PostMapping(value = "/api/ads/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

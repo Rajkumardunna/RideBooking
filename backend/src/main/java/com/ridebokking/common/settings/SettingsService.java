@@ -138,6 +138,14 @@ public class SettingsService {
             case "bus.fee_gst.gstin" -> {
                 if (!v.equals("-") && !v.toUpperCase().matches("[0-9]{2}[A-Z0-9]{13}")) throw ApiException.badRequest("INVALID_GSTIN", "A GSTIN has 15 letters and digits, e.g. 36ABCDE1234F1Z5 (or - for not set)");
             }
+            case "ads.video_max_mb" -> {
+                int n = Integer.parseInt(v);
+                if (n < 1 || n > 20) throw ApiException.badRequest("VALIDATION_FAILED", "Video size must be 1 to 20 MB");
+            }
+            case "ads.video_max_seconds" -> {
+                int n = Integer.parseInt(v);
+                if (n < 3 || n > 120) throw ApiException.badRequest("VALIDATION_FAILED", "Video length must be 3 to 120 seconds");
+            }
             case "app.apk_url" -> {
                 if (!v.equals("-") && !v.matches("https?://[^\\s]+")) throw ApiException.badRequest("INVALID_URL", "Use a full link starting with https://");
             }

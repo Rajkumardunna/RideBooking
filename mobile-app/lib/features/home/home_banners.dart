@@ -10,6 +10,7 @@ import '../../core/services_availability.dart';
 import '../bus/bus_search_screen.dart';
 import '../friendly/friendly_home_screen.dart';
 import '../local/local_ride_screen.dart';
+import 'ad_video.dart';
 
 /// Banner ads from Admin > Banner Ads (GET /api/public/banners), also the paid ads from "Promote my business".
 /// The first one (Order 1) is the big top banner that slides by itself; all of them show as cards in
@@ -136,6 +137,11 @@ class _HomeBannersState extends State<HomeBanners> {
   Timer? _timer;
   int _page = 0;
   int _count = 0;
+  List<Map<String, dynamic>> _list = const [];
+  int _ticks = 0;
+
+  /// A banner with a video stays 3 slide times (15 s) so the short video can be seen.
+  static const videoTicks = 3;
 
   @override
   void initState() {
@@ -146,6 +152,9 @@ class _HomeBannersState extends State<HomeBanners> {
 
   void _next() {
     if (!mounted || !_pages.hasClients || _count < 2) return;
+    _ticks++;
+    if (_page < _list.length && adVideoOf(_list[_page]) != null && _ticks < videoTicks) return;
+    _ticks = 0;
     _pages.animateToPage((_page + 1) % _count, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
   }
 
@@ -164,6 +173,7 @@ class _HomeBannersState extends State<HomeBanners> {
       builder: (context, snap) {
         final list = visibleBanners(snap.data ?? const [], services);
         _count = list.length;
+        _list = list;
         if (list.isEmpty) return const SizedBox.shrink();
         if (_page >= list.length) _page = 0;
         final cs = Theme.of(context).colorScheme;
@@ -176,7 +186,10 @@ class _HomeBannersState extends State<HomeBanners> {
                 key: const Key('home_banners'),
                 controller: _pages,
                 itemCount: list.length,
-                onPageChanged: (i) => setState(() => _page = i),
+                onPageChanged: (i) => setState(() {
+                  _page = i;
+                  _ticks = 0;
+                }),
                 itemBuilder: (context, i) {
                   final b = list[i];
                   final hasLink = bannerAction(b['linkUrl'] as String?) != null;
@@ -190,6 +203,8 @@ class _HomeBannersState extends State<HomeBanners> {
                         borderRadius: BorderRadius.circular(18),
                         child: Stack(fit: StackFit.expand, children: [
                           _AdImage(b),
+                          // Video plays only on the banner that is showing
+                          AdVideoLayer(ad: b, server: context.read<AppState>().api.baseUrl(), active: i == _page),
                           const DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(colors: [Color(0xB3000000), Color(0x40000000), Color(0x00000000)], stops: [0, .55, .85]),
@@ -218,6 +233,7 @@ class _HomeBannersState extends State<HomeBanners> {
                             ]),
                           ),
                           const Positioned(top: 8, left: 8, child: _AdLabel()),
+                          if (adVideoOf(b) != null) const Positioned(bottom: 10, right: 10, child: AdVideoBadge()),
                         ]),
                       ),
                     ),
@@ -247,12 +263,47 @@ class _HomeBannersState extends State<HomeBanners> {
 }
 
 /// "Offers near you": every live ad as a card (photo, Ad tag, title, one line, button) in a row you swipe.
-class HomeOffers extends StatelessWidget {
+/// A card's video plays only while at least half of the card is in view.
+class HomeOffers extends StatefulWidget {
   const HomeOffers({super.key, required this.ads});
   final Future<List<Map<String, dynamic>>> ads;
 
+  static const cardWidth = 220.0;
+  static const gap = 12.0;
+
+  /// Cards (by index) at least half in view, for a row scrolled to [offset] and [width] wide.
+  static bool cardInView(int i, double offset, double width) {
+    final left = i * (cardWidth + gap);
+    return left + cardWidth / 2 > offset && left + cardWidth / 2 < offset + width;
+  }
+
+  @override
+  State<HomeOffers> createState() => _HomeOffersState();
+}
+
+class _HomeOffersState extends State<HomeOffers> {
+  final _scroll = ScrollController();
+  double _offset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      // Only rebuild when a card comes into or goes out of view (about every 116 px)
+      final step = (HomeOffers.cardWidth + HomeOffers.gap) / 2;
+      if ((_scroll.offset / step).floor() != (_offset / step).floor()) setState(() => _offset = _scroll.offset);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ads = widget.ads;
     final services = context.watch<AppState>().services;
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
@@ -269,17 +320,18 @@ class HomeOffers extends StatelessWidget {
             const SizedBox(height: 10),
             SizedBox(
               height: 214,
-              child: ListView.separated(
+              child: LayoutBuilder(builder: (context, box) => ListView.separated(
                 key: const Key('home_offers'),
+                controller: _scroll,
                 scrollDirection: Axis.horizontal,
                 itemCount: list.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                separatorBuilder: (_, _) => const SizedBox(width: HomeOffers.gap),
                 itemBuilder: (context, i) {
                   final b = list[i];
                   final hasLink = bannerAction(b['linkUrl'] as String?) != null;
                   final sub = '${b['subtitle'] ?? ''}'.trim();
                   return SizedBox(
-                    width: 220,
+                    width: HomeOffers.cardWidth,
                     child: Card(
                       margin: EdgeInsets.zero,
                       clipBehavior: Clip.antiAlias,
@@ -288,7 +340,12 @@ class HomeOffers extends StatelessWidget {
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           SizedBox(
                             height: 110,
-                            child: Stack(fit: StackFit.expand, children: [_AdImage(b, showTitleOnError: false), const Positioned(top: 8, left: 8, child: _AdLabel())]),
+                            child: Stack(fit: StackFit.expand, children: [
+                              _AdImage(b, showTitleOnError: false),
+                              AdVideoLayer(ad: b, server: context.read<AppState>().api.baseUrl(), active: HomeOffers.cardInView(i, _offset, box.maxWidth)),
+                              const Positioned(top: 8, left: 8, child: _AdLabel()),
+                              if (adVideoOf(b) != null) const Positioned(top: 8, right: 8, child: AdVideoBadge()),
+                            ]),
                           ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
@@ -317,7 +374,7 @@ class HomeOffers extends StatelessWidget {
                     ),
                   );
                 },
-              ),
+              )),
             ),
           ]),
         );

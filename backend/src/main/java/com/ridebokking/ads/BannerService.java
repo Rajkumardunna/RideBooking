@@ -35,15 +35,17 @@ public class BannerService {
     private final HomeBannerRepository banners;
     private final CityRepository cities;
     private final AuditService audit;
+    private final AdVideos videos;
 
-    public BannerService(HomeBannerRepository banners, CityRepository cities, AuditService audit) {
+    public BannerService(HomeBannerRepository banners, CityRepository cities, AuditService audit, AdVideos videos) {
         this.banners = banners;
         this.cities = cities;
         this.audit = audit;
+        this.videos = videos;
     }
 
     public record BannerRequest(String title, String subtitle, String buttonLabel, String imageUrl, String linkUrl, String advertiser, Long cityId, String service,
-                                Integer sortOrder, Instant validFrom, Instant validTo, Boolean active, String reason) {}
+                                Integer sortOrder, Instant validFrom, Instant validTo, Boolean active, String reason, String videoUrl) {}
 
     public List<HomeBanner> all() { return banners.findAllByOrderBySortOrderAscIdDesc(); }
 
@@ -55,6 +57,8 @@ public class BannerService {
         if (r.subtitle() != null) b.setSubtitle(r.subtitle().isBlank() ? null : r.subtitle().strip());
         if (r.buttonLabel() != null) b.setButtonLabel(r.buttonLabel().isBlank() ? null : r.buttonLabel().strip());
         if (r.imageUrl() != null) b.setImageUrl(r.imageUrl().strip());
+        // Admin may add any valid video (the on/off switches only decide what the apps play)
+        if (r.videoUrl() != null) b.setVideoUrl(videos.normalize(r.videoUrl(), false));
         if (r.linkUrl() != null) b.setLinkUrl(r.linkUrl().isBlank() ? null : r.linkUrl().strip());
         if (r.advertiser() != null) b.setAdvertiser(r.advertiser().isBlank() ? null : r.advertiser().strip());
         // The admin form sends cityId null for "All cities"
@@ -102,7 +106,7 @@ public class BannerService {
 
     private static String describe(HomeBanner b) {
         return b.getTitle() + " city=" + b.getCityId() + " service=" + b.getService() + " " + b.getValidFrom() + ".." + b.getValidTo()
-                + " active=" + b.isActive() + " image=" + b.getImageUrl() + " link=" + b.getLinkUrl();
+                + " active=" + b.isActive() + " image=" + b.getImageUrl() + " video=" + b.getVideoUrl() + " link=" + b.getLinkUrl();
     }
 
     /** Live banners for the home screen. lat/lng (phone position) or cityId (picked city) narrow city banners. Each one sent counts as a view. */
@@ -119,16 +123,17 @@ public class BannerService {
             return GeoUtils.distanceKm(lat, lng, c.getLatitude().doubleValue(), c.getLongitude().doubleValue()) <= NEAR_KM;
         }).toList();
         if (!shown.isEmpty()) banners.countViews(shown.stream().map(HomeBanner::getId).toList());
-        return shown.stream().map(BannerService::publicView).toList();
+        return shown.stream().map(this::publicView).toList();
     }
 
-    private static Map<String, Object> publicView(HomeBanner b) {
+    private Map<String, Object> publicView(HomeBanner b) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("id", b.getId());
         v.put("title", b.getTitle());
         v.put("subtitle", b.getSubtitle());
         v.put("buttonLabel", b.getButtonLabel());
         v.put("imageUrl", b.getImageUrl());
+        videos.putPublic(v, b.getVideoUrl());
         v.put("linkUrl", b.getLinkUrl());
         v.put("service", b.getService());
         v.put("cityId", b.getCityId());

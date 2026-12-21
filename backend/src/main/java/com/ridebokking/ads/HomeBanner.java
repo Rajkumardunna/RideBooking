@@ -19,6 +19,8 @@ public class HomeBanner {
     /** Word on the card button, e.g. Book now (optional; apps show View). */
     private String buttonLabel;
     private String imageUrl;
+    /** Optional video on top of the photo: /api/public/ad-videos/x.mp4 or a YouTube link (see AdVideos). */
+    private String videoUrl;
     private String linkUrl;
     private String advertiser;
     private Long cityId;

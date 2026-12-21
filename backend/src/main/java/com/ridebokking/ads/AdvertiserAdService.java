@@ -47,9 +47,11 @@ public class AdvertiserAdService {
     private final SettingsService settings;
     private final AdImageStorage storage;
     private final AuditService audit;
+    private final AdVideos videos;
 
     public AdvertiserAdService(AdvertiserAdRepository ads, AdPlanRepository plans, HomeBannerRepository banners, CityRepository cities,
-                               SettingsService settings, AdImageStorage storage, AuditService audit) {
+                               SettingsService settings, AdImageStorage storage, AuditService audit, AdVideos videos) {
+        this.videos = videos;
         this.ads = ads;
         this.plans = plans;
         this.banners = banners;
@@ -60,14 +62,15 @@ public class AdvertiserAdService {
     }
 
     public record CreateRequest(String businessName, String contactPhone, String title, String subtitle, String imageUrl,
-                                String linkType, String linkValue, Long cityId, Long planId, LocalDate startDate) {}
+                                String linkType, String linkValue, Long cityId, Long planId, LocalDate startDate, String videoUrl) {}
 
     /** Edit of the advertiser's own ad. There is no end date: it always follows the start date and the plan's days. */
-    public record UpdateRequest(String title, String subtitle, String imageUrl, String linkType, String linkValue, Long cityId, LocalDate startDate) {}
+    public record UpdateRequest(String title, String subtitle, String imageUrl, String linkType, String linkValue, Long cityId, LocalDate startDate, String videoUrl) {}
 
-    /** Checked ad words, photo, tap action and city. */
-    record Content(String title, String subtitle, String imageUrl, String linkType, String linkValue, Long cityId) {
+    /** Checked ad words, photo, video, tap action and city. */
+    record Content(String title, String subtitle, String imageUrl, String linkType, String linkValue, Long cityId, String videoUrl) {
         void applyTo(AdvertiserAd a) {
+            a.setVideoUrl(videoUrl);
             a.setTitle(title);
             a.setSubtitle(subtitle);
             a.setImageUrl(imageUrl);
@@ -79,13 +82,14 @@ public class AdvertiserAdService {
         boolean sameAs(AdvertiserAd a) {
             return java.util.Objects.equals(title, a.getTitle()) && java.util.Objects.equals(subtitle, a.getSubtitle())
                     && java.util.Objects.equals(imageUrl, a.getImageUrl()) && java.util.Objects.equals(linkType, a.getLinkType())
-                    && java.util.Objects.equals(linkValue, a.getLinkValue()) && java.util.Objects.equals(cityId, a.getCityId());
+                    && java.util.Objects.equals(linkValue, a.getLinkValue()) && java.util.Objects.equals(cityId, a.getCityId())
+                    && java.util.Objects.equals(videoUrl, a.getVideoUrl());
         }
     }
 
     public record PaidRequest(String utr, String paidFrom) {}
 
-    public record PlanRequest(String name, Integer days, BigDecimal price, Boolean active, Integer sortOrder, String reason) {}
+    public record PlanRequest(String name, Integer days, BigDecimal price, Boolean active, Integer sortOrder, String reason, Boolean videoAllowed) {}
 
     // ------------------------------------------------------------------ settings
 
@@ -116,12 +120,14 @@ public class AdvertiserAdService {
         m.put("gstEnabled", gst.signum() > 0);
         m.put("gstPercent", gst);
         m.put("example", example());
+        m.put("video", videos.rules());
         m.put("plans", plans.findByActiveTrueOrderBySortOrderAscIdAsc().stream().map(p -> {
             Map<String, Object> v = new LinkedHashMap<>();
             v.put("id", p.getId());
             v.put("name", p.getName());
             v.put("days", p.getDays());
             v.put("price", p.getPrice());
+            v.put("videoAllowed", p.isVideoAllowed());
             BigDecimal g = gstOn(p.getPrice(), gst);
             v.put("gstAmount", g);
             v.put("total", p.getPrice().add(g));
@@ -163,6 +169,7 @@ public class AdvertiserAdService {
         a.setBusinessName(required(r.businessName(), "Business name", 2, 120));
         a.setContactPhone(phone(r.contactPhone()));
         Content c = content(r.title(), r.subtitle(), r.imageUrl(), r.linkType(), r.linkValue(), r.cityId());
+        c = withVideo(c, r.videoUrl(), plan, null);
         c.applyTo(a);
         LocalDate start = checkStart(r.startDate() == null ? today() : r.startDate());
         a.setPlanId(plan.getId());
@@ -264,7 +271,21 @@ public class AdvertiserAdService {
         String value = "NONE".equals(type) ? null : linkValue == null ? null : linkValue.strip();
         linkUrl(type, value); // validates
         if (cityId != null && !cities.existsById(cityId)) throw ApiException.badRequest("INVALID_CITY", "Unknown city");
-        return new Content(t, sub == null || sub.isEmpty() ? null : sub, img, type, value, cityId);
+        return new Content(t, sub == null || sub.isEmpty() ? null : sub, img, type, value, cityId, null);
+    }
+
+    /**
+     * Adds the checked video. Needs video on (Admin switches) and a plan that allows video. A video the ad already has
+     * may stay even if the rules changed later (the advertiser paid for it).
+     */
+    Content withVideo(Content c, String videoUrl, AdPlan plan, String current) {
+        String raw = videoUrl == null ? "" : videoUrl.strip();
+        if (raw.isEmpty()) return c;
+        if (raw.equals(current)) return new Content(c.title(), c.subtitle(), c.imageUrl(), c.linkType(), c.linkValue(), c.cityId(), current);
+        if (!videos.enabled()) throw ApiException.badRequest("VIDEO_OFF", "Video ads are turned off right now. Your photo ad works without a video.");
+        if (plan != null && !plan.isVideoAllowed()) throw ApiException.badRequest("VIDEO_NOT_IN_PLAN", "The " + plan.getName() + " plan is photo only. Choose a plan with video, or remove the video.");
+        String v = videos.normalize(raw, true);
+        return new Content(c.title(), c.subtitle(), c.imageUrl(), c.linkType(), c.linkValue(), c.cityId(), v);
     }
 
     static LocalDate checkStart(LocalDate start) {
@@ -303,6 +324,7 @@ public class AdvertiserAdService {
             checkStart(start);
         }
         Content c = content(r.title(), r.subtitle(), r.imageUrl(), r.linkType(), r.linkValue(), r.cityId());
+        c = withVideo(c, r.videoUrl(), a.getPlanId() == null ? null : plans.findById(a.getPlanId()).orElse(null), a.getVideoUrl());
         if (!AdvertiserAd.APPROVED.equals(a.getReviewStatus())) {
             c.applyTo(a);
             setDates(a, start);
@@ -326,6 +348,7 @@ public class AdvertiserAdService {
         a.setPendingTitle(c.title());
         a.setPendingSubtitle(c.subtitle());
         a.setPendingImageUrl(c.imageUrl());
+        a.setPendingVideoUrl(c.videoUrl());
         a.setPendingLinkType(c.linkType());
         a.setPendingLinkValue(c.linkValue());
         a.setPendingCityId(c.cityId());
@@ -456,7 +479,8 @@ public class AdvertiserAdService {
     public Map<String, Object> approveEdit(Long id, Long actorId) {
         AdvertiserAd a = byId(id);
         if (!AdvertiserAd.PENDING.equals(a.getEditStatus())) throw ApiException.conflict("NO_EDIT_WAITING", "No edit is waiting for this ad");
-        new Content(a.getPendingTitle(), a.getPendingSubtitle(), a.getPendingImageUrl(), a.getPendingLinkType(), a.getPendingLinkValue(), a.getPendingCityId()).applyTo(a);
+        new Content(a.getPendingTitle(), a.getPendingSubtitle(), a.getPendingImageUrl(), a.getPendingLinkType(), a.getPendingLinkValue(), a.getPendingCityId(),
+                a.getPendingVideoUrl()).applyTo(a);
         clearPending(a);
         a.setEditStatus(null);
         a.setUpdatedAt(Instant.now());
@@ -484,6 +508,7 @@ public class AdvertiserAdService {
         a.setPendingTitle(null);
         a.setPendingSubtitle(null);
         a.setPendingImageUrl(null);
+        a.setPendingVideoUrl(null);
         a.setPendingLinkType(null);
         a.setPendingLinkValue(null);
         a.setPendingCityId(null);
@@ -506,6 +531,7 @@ public class AdvertiserAdService {
         b.setSubtitle(a.getSubtitle());
         b.setButtonLabel(buttonLabel(a.getLinkType()));
         b.setImageUrl(a.getImageUrl());
+        b.setVideoUrl(a.getVideoUrl());
         b.setLinkUrl(linkUrl(a.getLinkType(), a.getLinkValue()));
         b.setCityId(a.getCityId());
         b.setValidFrom(a.getStartDate().atStartOfDay(INDIA).toInstant());
@@ -534,6 +560,7 @@ public class AdvertiserAdService {
         if (r.price() != null) p.setPrice(r.price().setScale(2, RoundingMode.HALF_UP));
         if (r.active() != null) p.setActive(r.active());
         if (r.sortOrder() != null) p.setSortOrder(r.sortOrder());
+        if (r.videoAllowed() != null) p.setVideoAllowed(r.videoAllowed());
         if (p.getName() == null) throw ApiException.badRequest("VALIDATION_FAILED", "Plan name is required");
         if (p.getDays() < 1 || p.getDays() > 366) throw ApiException.badRequest("VALIDATION_FAILED", "Days must be 1 to 366");
         if (p.getPrice() == null || p.getPrice().signum() < 0 || p.getPrice().compareTo(BigDecimal.valueOf(1_000_000)) > 0) {
@@ -542,7 +569,7 @@ public class AdvertiserAdService {
         if (id != null) p.setUpdatedAt(Instant.now());
         plans.save(p);
         audit.record(actorId, id == null ? "AD_PLAN_CREATED" : "AD_PLAN_UPDATED", "AD_PLAN", p.getId(), before,
-                p.getName() + " " + p.getDays() + "d " + p.getPrice() + " active=" + p.isActive(), r.reason());
+                p.getName() + " " + p.getDays() + "d " + p.getPrice() + " active=" + p.isActive() + " video=" + p.isVideoAllowed(), r.reason());
         return p;
     }
 
@@ -613,6 +640,8 @@ public class AdvertiserAdService {
         v.put("title", a.getTitle());
         v.put("subtitle", a.getSubtitle());
         v.put("imageUrl", a.getImageUrl());
+        v.put("videoUrl", a.getVideoUrl());
+        v.put("videoType", AdVideos.type(a.getVideoUrl()));
         v.put("linkType", a.getLinkType());
         v.put("linkValue", a.getLinkValue());
         v.put("cityId", a.getCityId());
@@ -653,6 +682,7 @@ public class AdvertiserAdService {
             p.put("title", a.getPendingTitle());
             p.put("subtitle", a.getPendingSubtitle());
             p.put("imageUrl", a.getPendingImageUrl());
+            p.put("videoUrl", a.getPendingVideoUrl());
             p.put("linkType", a.getPendingLinkType());
             p.put("linkValue", a.getPendingLinkValue());
             p.put("cityId", a.getPendingCityId());

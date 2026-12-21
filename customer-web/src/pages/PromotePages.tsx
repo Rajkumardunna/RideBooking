@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiClient } from '../lib/api';
+import { AdMedia, youtubeId } from '../ui/AdMedia';
 import { useAuth } from '../lib/auth';
 import { loadCities } from '../lib/data';
 import { addDays, date as fmtDate, money, today } from '../lib/format';
@@ -8,14 +9,17 @@ import { Async, Field, errorText, toast, useAsync } from '../ui/components';
 import { PAGE_META } from '../seo';
 
 /** Plans from Admin > Ad plans and the price rules (GET /api/public/ad-plans). */
-export interface AdPlanInfo { id: number; name: string; days: number; price: number; gstAmount: number; total: number }
-export interface AdPlansResponse { enabled: boolean; payReady: boolean; gstEnabled: boolean; gstPercent: number; plans: AdPlanInfo[]; example?: AdExample | null }
+export interface AdPlanInfo { id: number; name: string; days: number; price: number; gstAmount: number; total: number; videoAllowed?: boolean }
+/** Video rules from Admin > Ad plans settings (switches, largest MB, longest seconds). */
+export interface VideoRules { enabled: boolean; upload: boolean; youtube: boolean; maxMb: number; maxSeconds: number }
+export interface AdPlansResponse { enabled: boolean; payReady: boolean; gstEnabled: boolean; gstPercent: number; plans: AdPlanInfo[]; example?: AdExample | null; video?: VideoRules | null }
 /** Example ad words and photo from Admin > Ad plans (imageUrl null = built-in picture). */
 export interface AdExample { title?: string | null; line?: string | null; tap?: string | null; imageUrl?: string | null }
 
 /** One of my ads (GET /api/ads/mine). */
 export interface MyAd {
   id: number; ref: string; status: string; businessName: string; contactPhone: string; title: string; subtitle?: string | null; imageUrl: string;
+  videoUrl?: string | null; videoType?: string | null;
   linkType: string; linkValue?: string | null; cityId?: number | null; cityName?: string | null; planId?: number | null; planName: string; days: number;
   startDate: string; endDate: string; price: number; gstAmount: number; total: number; paymentStatus: string; paymentUtr?: string | null;
   paymentNote?: string | null; rejectReason?: string | null; views: number; taps: number;
@@ -26,7 +30,7 @@ export interface MyAd {
 
 /** A change waiting for our team's OK (the old ad keeps showing until then). */
 export interface PendingAdEdit {
-  title: string; subtitle?: string | null; imageUrl: string; linkType: string; linkValue?: string | null; cityId?: number | null;
+  title: string; subtitle?: string | null; imageUrl: string; videoUrl?: string | null; linkType: string; linkValue?: string | null; cityId?: number | null;
   startDate?: string | null; endDate?: string | null;
 }
 
@@ -76,18 +80,18 @@ export function isPhone(ua = typeof navigator === 'undefined' ? '' : navigator.u
 }
 
 interface AdForm {
-  businessName: string; contactPhone: string; title: string; subtitle: string; imageUrl: string;
+  businessName: string; contactPhone: string; title: string; subtitle: string; imageUrl: string; videoUrl: string;
   linkType: string; linkValue: string; cityId: string; planId: string; startDate: string;
 }
 
 export function emptyAdForm(phone = ''): AdForm {
-  return { businessName: '', contactPhone: phone, title: '', subtitle: '', imageUrl: '', linkType: 'WHATSAPP', linkValue: phone, cityId: '', planId: '', startDate: addDays(today(), 1) };
+  return { businessName: '', contactPhone: phone, title: '', subtitle: '', imageUrl: '', videoUrl: '', linkType: 'WHATSAPP', linkValue: phone, cityId: '', planId: '', startDate: addDays(today(), 1) };
 }
 
 /** Form values for "Run again" from an old ad (new start date). */
 export function formFromAd(a: MyAd): AdForm {
   return {
-    businessName: a.businessName, contactPhone: a.contactPhone, title: a.title, subtitle: a.subtitle ?? '', imageUrl: a.imageUrl,
+    businessName: a.businessName, contactPhone: a.contactPhone, title: a.title, subtitle: a.subtitle ?? '', imageUrl: a.imageUrl, videoUrl: a.videoUrl ?? '',
     linkType: a.linkType, linkValue: a.linkValue ?? '', cityId: a.cityId == null ? '' : String(a.cityId), planId: a.planId == null ? '' : String(a.planId),
     startDate: addDays(today(), 1),
   };
@@ -109,7 +113,7 @@ export function editFormFromAd(a: MyAd): AdForm {
   const p = a.pendingEdit;
   const src = p ?? a;
   return {
-    businessName: a.businessName, contactPhone: a.contactPhone, title: src.title, subtitle: src.subtitle ?? '', imageUrl: src.imageUrl,
+    businessName: a.businessName, contactPhone: a.contactPhone, title: src.title, subtitle: src.subtitle ?? '', imageUrl: src.imageUrl, videoUrl: src.videoUrl ?? '',
     linkType: src.linkType, linkValue: src.linkValue ?? '', cityId: src.cityId == null ? '' : String(src.cityId),
     planId: a.planId == null ? '' : String(a.planId), startDate: (p?.startDate ?? a.startDate) || a.startDate,
   };
@@ -130,6 +134,8 @@ export function checkAdForm(f: AdForm): Record<string, string> {
   const e: Record<string, string> = {};
   if (!f.imageUrl.trim()) e.imageUrl = 'Upload a photo or paste a photo link';
   else if (!/^(https?:\/\/\S+|\/api\/public\/ad-images\/\S+)$/i.test(f.imageUrl.trim())) e.imageUrl = 'Photo link must start with https://';
+  const v = f.videoUrl.trim();
+  if (v && !/^\/api\/public\/ad-videos\/[a-f0-9]{32}\.mp4$/i.test(v) && !youtubeId(v)) e.videoUrl = 'Upload an MP4, or paste a YouTube link (https://youtu.be/…)';
   if (f.businessName.trim().length < 2) e.businessName = 'Business name is required';
   if (!/^\+?[0-9 ]{10,15}$/.test(f.contactPhone.trim())) e.contactPhone = 'Enter a 10-digit mobile number';
   if (f.title.trim().length < 2) e.title = 'Title is required';
@@ -140,6 +146,34 @@ export function checkAdForm(f: AdForm): Record<string, string> {
   if (!f.planId) e.planId = 'Choose a plan';
   if (!f.startDate || f.startDate < today()) e.startDate = 'Choose today or a later date';
   return e;
+}
+
+/**
+ * Why this video cannot be used now (switches off, or the plan is photo only), or null when it is fine.
+ * {@code current} = the video the ad already has (it may stay even if the rules changed later).
+ */
+export function videoProblem(videoUrl: string, rules?: VideoRules | null, plan?: { name: string; videoAllowed?: boolean } | null, current?: string | null): string | null {
+  const v = videoUrl.trim();
+  if (!v || v === (current ?? '')) return null;
+  if (!rules?.enabled) return 'Video ads are turned off right now. Your photo ad works without a video.';
+  if (plan && plan.videoAllowed === false) return `The ${plan.name} plan is photo only. Choose a plan with video, or remove the video.`;
+  if (youtubeId(v)) return rules.youtube ? null : 'YouTube videos are turned off right now. Remove the video or upload a short MP4.';
+  return rules.upload ? null : 'Video upload is turned off right now. Paste a YouTube link or remove the video.';
+}
+
+/** Length of a chosen video file in seconds (read by the browser), or null when it cannot be read. */
+export function videoSeconds(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') { resolve(null); return; }
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    const done = (n: number | null) => { URL.revokeObjectURL(url); resolve(n); };
+    const timer = setTimeout(() => done(null), 8000);
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => { clearTimeout(timer); done(Number.isFinite(v.duration) ? v.duration : null); };
+    v.onerror = () => { clearTimeout(timer); done(null); };
+    v.src = url;
+  });
 }
 
 /** For an edit: the same checks, but a live ad keeps its (already passed) start date. */
@@ -165,6 +199,7 @@ export function PromotePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
   const [formErr, setFormErr] = useState('');
   const [editing, setEditing] = useState<MyAd | null>(null);
   const set = (k: keyof AdForm, v: string) => setF((x) => ({ ...x, [k]: v }));
@@ -179,6 +214,9 @@ export function PromotePage() {
   const ex = exampleAd(data?.example);
   const plan = editing ? { id: editing.planId ?? 0, name: editing.planName, days: editing.days, price: editing.price, gstAmount: editing.gstAmount, total: editing.total }
     : data?.plans.find((p) => String(p.id) === f.planId);
+  const rules = data?.video ?? null;
+  const videoPlan = editing ? data?.plans.find((p) => p.id === editing.planId) ?? { name: editing.planName } : plan;
+  const vProblem = videoProblem(f.videoUrl, rules, videoPlan, editing?.videoUrl);
   const canChangeDate = !editing || editing.canChangeDate === true;
   const canChangeCity = !editing || editing.canChangeCity === true;
   const startEdit = (a: MyAd) => {
@@ -193,13 +231,14 @@ export function PromotePage() {
   const saveEdit = async () => {
     if (!editing) return;
     const e = checkEditForm(f, canChangeDate);
+    if (vProblem) e.videoUrl = vProblem;
     setErrors(e);
     if (Object.keys(e).length) { setFormErr('Please fix the boxes marked in red.'); return; }
     setBusy(true);
     setFormErr('');
     try {
       const ad = await api.put<MyAd>(`/api/ads/${editing.id}`, {
-        title: f.title, subtitle: f.subtitle, imageUrl: f.imageUrl.trim(), linkType: f.linkType, linkValue: f.linkType === 'NONE' ? '' : f.linkValue,
+        title: f.title, subtitle: f.subtitle, imageUrl: f.imageUrl.trim(), videoUrl: f.videoUrl.trim(), linkType: f.linkType, linkValue: f.linkType === 'NONE' ? '' : f.linkValue,
         cityId: canChangeCity ? (f.cityId ? Number(f.cityId) : null) : editing.cityId ?? null, startDate: canChangeDate ? f.startDate : editing.startDate,
       });
       toast(ad.editStatus === 'PENDING' ? 'Change sent. Our team will check it; your current ad keeps showing.' : 'Saved. Your ad is updated.');
@@ -217,15 +256,28 @@ export function PromotePage() {
     finally { setUploading(false); }
   };
 
+  /** Checks size and seconds in the browser first (saves a slow upload), then the server checks again. */
+  const uploadVideo = async (file?: File) => {
+    if (!file || !rules) return;
+    if (file.size > rules.maxMb * 1024 * 1024) { setErrors((x) => ({ ...x, videoUrl: `Video is too large (max ${rules.maxMb} MB). Make it shorter or smaller.` })); return; }
+    const secs = await videoSeconds(file);
+    if (secs != null && secs > rules.maxSeconds + 0.5) { setErrors((x) => ({ ...x, videoUrl: `Video is ${Math.round(secs)} seconds. Max ${rules.maxSeconds} seconds: please cut it shorter.` })); return; }
+    setVideoBusy(true);
+    try { set('videoUrl', (await api.upload<{ url: string }>('/api/ads/videos', file)).url); setErrors((e) => ({ ...e, videoUrl: '' })); }
+    catch (e) { setErrors((x) => ({ ...x, videoUrl: errorText(e) })); }
+    finally { setVideoBusy(false); }
+  };
+
   const submit = async () => {
     const e = checkAdForm(f);
+    if (vProblem) e.videoUrl = vProblem;
     setErrors(e);
     if (Object.keys(e).length) { setFormErr('Please fix the boxes marked in red.'); return; }
     setBusy(true);
     setFormErr('');
     try {
       const ad = await api.post<MyAd>('/api/ads', {
-        businessName: f.businessName, contactPhone: f.contactPhone, title: f.title, subtitle: f.subtitle, imageUrl: f.imageUrl.trim(),
+        businessName: f.businessName, contactPhone: f.contactPhone, title: f.title, subtitle: f.subtitle, imageUrl: f.imageUrl.trim(), videoUrl: f.videoUrl.trim(),
         linkType: f.linkType, linkValue: f.linkType === 'NONE' ? '' : f.linkValue, cityId: f.cityId ? Number(f.cityId) : null,
         planId: Number(f.planId), startDate: f.startDate,
       });
@@ -271,6 +323,30 @@ export function PromotePage() {
                     <Field id="ad-photo-link" label="…or paste a photo link" hint="Only if the photo is already online (starts with https://).">
                       <input id="ad-photo-link" className="input" value={f.imageUrl.startsWith('/api/') ? '' : f.imageUrl} placeholder="https://…/my-shop-photo.jpg" onChange={(e) => set('imageUrl', e.target.value)} />
                     </Field>
+                    {rules?.enabled && (rules.upload || rules.youtube || f.videoUrl) && (
+                      <Field id="ad-video-link" label="Video (optional)" error={errors.videoUrl || vProblem || undefined}
+                        hint={`Plays without sound on the app and website; your photo shows until it loads.${rules.upload ? ` Upload an MP4 of max ${rules.maxSeconds} seconds and ${rules.maxMb} MB` : ''}${rules.upload && rules.youtube ? ', or' : ''}${rules.youtube ? ' paste a YouTube link' : ''}.`}>
+                        <div className="photo-pick">
+                          {rules.upload && (
+                            <label className="photo-drop">
+                              <input type="file" accept="video/mp4" aria-label="Upload video" disabled={videoBusy}
+                                onChange={(e) => { void uploadVideo(e.target.files?.[0]); e.target.value = ''; }} />
+                              <b>{videoBusy ? 'Uploading video…' : 'Upload video (MP4)'}</b>
+                            </label>
+                          )}
+                          {f.videoUrl && (
+                            <span className="photo-preview video ad-card-img" style={{ position: 'relative' }}>
+                              <AdMedia ad={{ imageUrl: f.imageUrl || EXAMPLE_AD.image, videoUrl: f.videoUrl }} abs={(u) => (u.startsWith('data:') ? u : api.abs(u))} alt="Your ad video" />
+                            </span>
+                          )}
+                          {f.videoUrl && <button type="button" className="btn btn-sm" onClick={() => { set('videoUrl', ''); setErrors((e) => ({ ...e, videoUrl: '' })); }}>Remove video</button>}
+                        </div>
+                        {rules.youtube && (
+                          <input id="ad-video-link" className="input" value={f.videoUrl.startsWith('/api/') ? '' : f.videoUrl} placeholder="https://youtu.be/…"
+                            aria-label="YouTube link" onChange={(e) => set('videoUrl', e.target.value)} />
+                        )}
+                      </Field>
+                    )}
                     <div className="grid-2">
                       <Field id="ad-biz" label="Business name" error={errors.businessName} hint="Only our team sees this.">
                         <input id="ad-biz" className="input" disabled={!!editing} value={f.businessName} onChange={(e) => set('businessName', e.target.value)} />
@@ -326,6 +402,7 @@ export function PromotePage() {
                         <button key={p.id} type="button" role="radio" aria-checked={f.planId === String(p.id)} className={'plan' + (f.planId === String(p.id) ? ' on' : '')}
                           onClick={() => set('planId', String(p.id))}>
                           <b>{p.name}</b><span className="plan-price">{money(p.price)}</span><span className="muted small">{p.days} days</span>
+                          {rules?.enabled && <span className="muted small">{p.videoAllowed === false ? 'Photo only' : 'Photo or video'}</span>}
                         </button>
                       ))}
                     </div>
@@ -376,7 +453,7 @@ export function PromotePage() {
                   <div className="card card-pad">
                     <b>Preview</b>
                     <div className="ad-card preview">
-                      <span className="ad-card-img">{f.imageUrl ? <img src={api.abs(f.imageUrl)} alt="" /> : null}<span className="banner-ad-label left">Ad</span></span>
+                      <span className="ad-card-img">{f.imageUrl ? <AdMedia ad={{ imageUrl: f.imageUrl, videoUrl: vProblem ? null : f.videoUrl }} abs={(u) => api.abs(u)} /> : null}<span className="banner-ad-label left">Ad</span></span>
                       <span className="ad-card-body"><span className="ad-card-title">{f.title || 'Your title'}</span><span className="ad-card-sub muted small">{f.subtitle || '\u00a0'}</span></span>
                     </div>
                   </div>
@@ -395,7 +472,7 @@ export function PromotePage() {
               <div key={a.id} className="card card-pad my-ad">
                 <img src={api.abs(a.imageUrl)} alt="" />
                 <div className="my-ad-body">
-                  <b>{a.title}</b>
+                  <b>{a.title}</b>{a.videoUrl && <span className="badge" style={{ marginLeft: 6 }}>▶ Video</span>}
                   <div className="muted small">{a.ref} · {a.planName} · {fmtDate(a.startDate)} to {fmtDate(a.endDate)} · {money(a.total)}</div>
                   {(a.status === 'LIVE' || a.status === 'ENDED') && <div className="small">👁 {a.views} views · 👆 {a.taps} taps</div>}
                   <div className="small muted">{AD_STATUS[a.status]?.help}</div>

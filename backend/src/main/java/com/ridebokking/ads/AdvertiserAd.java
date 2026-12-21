@@ -32,6 +32,8 @@ public class AdvertiserAd {
     private String title;
     private String subtitle;
     private String imageUrl;
+    /** Optional video (uploaded MP4 or YouTube link); the photo stays as its cover. */
+    private String videoUrl;
     /** NONE, WHATSAPP, CALL, WEBSITE or MAPS. */
     private String linkType = "NONE";
     private String linkValue;
@@ -68,6 +70,7 @@ public class AdvertiserAd {
     private String pendingTitle;
     private String pendingSubtitle;
     private String pendingImageUrl;
+    private String pendingVideoUrl;
     private String pendingLinkType;
     private String pendingLinkValue;
     private Long pendingCityId;

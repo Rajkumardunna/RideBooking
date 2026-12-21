@@ -4,12 +4,14 @@ import { FormButton, FormField, toValues } from '../ui/resource';
 
 /** Banner ad shown on the customer app home and the customer website home (Super Admin only). */
 export interface Banner {
-  id: number; title: string; subtitle?: string | null; buttonLabel?: string | null; imageUrl: string; viewCount?: number; advertiserAdId?: number | null; linkUrl?: string | null; advertiser?: string | null; cityId?: number | null;
+  id: number; title: string; subtitle?: string | null; buttonLabel?: string | null; imageUrl: string; videoUrl?: string | null; viewCount?: number; advertiserAdId?: number | null; linkUrl?: string | null; advertiser?: string | null; cityId?: number | null;
   service: string; sortOrder: number; validFrom: string; validTo: string; active: boolean; clickCount: number;
 }
 
 /** https://… or a photo uploaded with the Upload photo button. */
 export const BANNER_IMAGE = /^(https?:\/\/\S+|\/api\/public\/ad-images\/[a-f0-9]{32}\.(jpg|png))$/i;
+/** Empty, an uploaded MP4, or a YouTube link. */
+export const BANNER_VIDEO = /^(\/api\/public\/ad-videos\/[a-f0-9]{32}\.mp4|https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\/\S+)$/i;
 /** https://…, tel:+91…, or a page of the customer site. */
 export const BANNER_LINK = /^(https?:\/\/\S+|tel:\+?\d{6,15}|\/\S*)$/i;
 
@@ -39,6 +41,7 @@ export function bannerPayload(p: Record<string, unknown>, reason: string) {
     advertiser: p.advertiser ?? '',
     subtitle: p.subtitle ?? '',
     buttonLabel: p.buttonLabel ?? '',
+    videoUrl: p.videoUrl ?? '',
     reason,
   };
 }
@@ -52,6 +55,9 @@ export function BannersPage() {
     { name: 'imageUrl', label: 'Image address (photo)', type: 'image', required: true, pattern: BANNER_IMAGE, patternMessage: 'Upload a photo, or paste a link starting with https://',
       upload: (f) => api.upload<{ url: string }>('/api/ads/images', f).then((r) => r.url), preview: (u) => api.abs(u),
       hint: 'The photo shown in the ad. Press Upload photo, or paste the photo link (must start with https://). Wide photo, 1200 × 500 looks best (JPG/PNG, max 2 MB).' },
+    { name: 'videoUrl', label: 'Video (optional)', type: 'video', pattern: BANNER_VIDEO, patternMessage: 'Upload an MP4, or paste a YouTube link (https://youtu.be/…)',
+      upload: (f) => api.upload<{ url: string }>('/api/ads/videos', f).then((r) => r.url), preview: (u) => api.abs(u),
+      hint: 'Plays without sound on the app and website; the photo shows until it loads. Paste a YouTube link (free for our server), or upload a short MP4 (size and seconds limits are in Ad plans > Video settings). Empty = photo only.' },
     { name: 'title', label: 'Title', required: true,
       hint: 'Big text on the ad. Example: shop name, or "Sankranthi offer 10% off".' },
     { name: 'subtitle', label: 'One-line text (optional)',
@@ -86,7 +92,8 @@ export function BannersPage() {
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                 <img src={api.abs(b.imageUrl)} alt="" loading="lazy" style={{ width: 96, height: 40, objectFit: 'cover', borderRadius: 6, background: 'var(--surface-2, #eee)' }} />
                 <div><b>{b.title}</b>{b.subtitle && <div className="small">{b.subtitle}</div>}{b.advertiser && <div className="small muted">{b.advertiser}</div>}
-                  {b.advertiserAdId != null && <span className="badge">Paid ad</span>}</div>
+                  {b.advertiserAdId != null && <span className="badge">Paid ad</span>}
+                  {b.videoUrl && <span className="badge">▶ Video</span>}</div>
               </div>) },
             { key: 'where', header: 'Shown to', render: (b) => `${cityName(b.cityId)} · ${BANNER_SERVICES.find((s) => s.value === b.service)?.label ?? b.service}` },
             { key: 'dates', header: 'Dates', render: (b) => `${dateTime(b.validFrom)} – ${dateTime(b.validTo)}` },
