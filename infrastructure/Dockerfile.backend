@@ -23,4 +23,12 @@ ENV SPRING_PROFILES_ACTIVE=production
 EXPOSE 8080
 # The app listens on PORT (set by Render), else RB_PORT, else 8080; the health check follows the same order.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=180s CMD sh -c 'wget -qO- "http://127.0.0.1:${PORT:-${RB_PORT:-8080}}/actuator/health" || exit 1'
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+# Memory: sized for a small 512 MB instance (Render free / $7 plan). The old 75% heap setting let the heap
+# reach 384 MB; Spring + Hibernate also need ~230 MB outside the heap (classes, code, threads), so the container
+# went over 512 MB and Render restarted it. Measured locally at 512 MB: these settings use ~410-440 MB in total
+# with a live heap of ~90 MB. On a bigger machine (2 GB+), set JAVA_OPTS in the host's environment instead, e.g.
+# "-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError".
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=35 -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m -XX:TieredStopAtLevel=1 -XX:MaxDirectMemorySize=32m -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError" \
+    MALLOC_ARENA_MAX=2
+# sh -c so JAVA_OPTS can be changed from the host's environment; exec keeps java as PID 1 (gets stop signals).
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

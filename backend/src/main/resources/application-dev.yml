@@ -4,6 +4,14 @@ spring:
     url: ${RB_DB_URL}
     username: ${RB_DB_USER}
     password: ${RB_DB_PASSWORD}
+    # Small pool for the 512 MB DEV instance (default 10). RB_DB_POOL_SIZE raises it on a bigger plan.
+    hikari:
+      maximum-pool-size: ${RB_DB_POOL_SIZE:5}
+      minimum-idle: ${RB_DB_POOL_MIN_IDLE:2}
+  jpa:
+    properties:
+      # Fewer cached query plans (default 2048) keeps the heap small.
+      hibernate.query.plan_cache_max_size: ${RB_HIBERNATE_PLAN_CACHE:256}
   flyway:
     locations: classpath:db/migration,classpath:db/dev
     # DEV reference data uses 9100+ numbers so it never collides with the next core migration.
@@ -14,6 +22,11 @@ server:
   address: ${RB_BIND_ADDRESS:0.0.0.0}
   # Behind Render's proxy: take the client IP from X-Forwarded-For (trusted internal proxies only), for rate limits.
   forward-headers-strategy: ${RB_FORWARD_HEADERS_STRATEGY:native}
+  # Fewer request threads than the default 200: each idle thread costs stack memory on the 512 MB instance.
+  tomcat:
+    threads:
+      max: ${RB_TOMCAT_MAX_THREADS:40}
+      min-spare: 5
 
 # Swagger UI on DEV (set RB_SWAGGER_ENABLED=false to hide it).
 springdoc:

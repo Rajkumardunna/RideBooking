@@ -47,6 +47,12 @@ Optional, when available:
 
 Health check path for Render: `/actuator/health`.
 
+**Memory (512 MB instance).** The backend image starts Java with `JAVA_OPTS` (heap 35% of RAM, capped metaspace and
+code cache, small thread stacks) and the `dev` profile uses 5 DB connections and 40 request threads. Measured locally at
+512 MB: ~400 MB after start, ~440 MB under load. Only change these on a bigger plan: `JAVA_OPTS` (e.g.
+`-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError` on 2 GB), `RB_DB_POOL_SIZE`, `RB_TOMCAT_MAX_THREADS`.
+`RB_SWAGGER_ENABLED=false` saves about 30 MB more.
+
 ## 3. Portal settings
 
 Build command `npm ci && npm run build`, publish folder `dist`, build variable `VITE_API_BASE=https://<api>`.
