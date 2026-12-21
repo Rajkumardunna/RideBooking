@@ -286,7 +286,8 @@ class _HomeBusCardState extends State<HomeBusCard> {
           height: 54,
           child: FilledButton(
             key: const Key('bus_search'),
-            style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+            style: FilledButton.styleFrom(
+                foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
             onPressed: () => _search(s),
             child: Text(context.tr('search_buses'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ),
@@ -605,7 +606,11 @@ class _RideTile extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                   ),
-                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(subtitle, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
+                  ),
                 ]),
               ),
             ]),
