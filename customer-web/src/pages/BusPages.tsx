@@ -420,7 +420,7 @@ export function SeatMap({ seats, selected, onTap }: { seats: Seat[]; selected: s
   );
 }
 
-interface Quote { seatFares?: { label: string; amount: number }[]; baseAmount: number; offerCode?: string; offerDiscount: number; corporateDiscount: number; birthdayDiscount: number; loyaltyDiscount: number; cashbackPoints: number; totalAmount: number; notes?: string[] }
+interface Quote { seatFares?: { label: string; amount: number }[]; baseAmount: number; offerCode?: string; offerDiscount: number; corporateDiscount: number; birthdayDiscount: number; loyaltyDiscount: number; cashbackPoints: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; feeNote?: string | null; totalAmount: number; notes?: string[] }
 
 function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: number; detail: TripDetail; seats: Seat[]; lockUntil: string; onBack: () => void }) {
   const { api, user } = useAuth();
@@ -555,9 +555,12 @@ function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: 
             {quote.birthdayDiscount > 0 && <Row k="Birthday discount" v={'− ' + money(quote.birthdayDiscount)} />}
             {quote.loyaltyDiscount > 0 && <Row k="Reward points" v={'− ' + money(quote.loyaltyDiscount)} />}
             {quote.cashbackPoints > 0 && <Row k="Cashback points" v={String(quote.cashbackPoints)} />}
+            {Number(quote.convenienceFee ?? 0) > 0 && <Row k={quote.feeLabel || 'Convenience fee'} v={money(quote.convenienceFee)} />}
+            {Number(quote.feeGstAmount ?? 0) > 0 && <Row k={`${quote.gstLabel || 'GST'} ${Number(quote.feeGstPercent ?? 0)}% on ${(quote.feeLabel || 'convenience fee').toLowerCase()}`} v={money(quote.feeGstAmount)} />}
             <Row k="Total" v={money(quote.totalAmount)} strong />
           </dl>
         ) : <p className="muted">Fill in the passengers, then see the final fare with offers applied.</p>}
+        {quote?.feeNote && Number(quote.convenienceFee ?? 0) > 0 && <p className="muted small">{quote.feeNote}</p>}
         {(quote?.notes ?? []).map((n) => <p key={n} className="muted small">• {n}</p>)}
         {!quote
           ? <button className="btn btn-primary btn-lg block" type="submit" disabled={busy}>{busy ? 'Checking…' : 'See final fare'}</button>

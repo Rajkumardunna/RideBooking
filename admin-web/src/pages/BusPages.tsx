@@ -19,6 +19,7 @@ interface PassengerView { id: number; seatNumber: string; name: string; age: num
 export interface BookingView {
   id: number; bookingRef: string; status: string; source?: string; passengers: PassengerView[]; baseAmount: number; offerCode?: string; offerDiscount?: number;
   totalAmount: number; refundedAmount: number; createdAt: string; paymentStatus?: string;
+  convenienceFee?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string;
   trip: { tripId: number; fromCity: string; toCity: string; departureAt: string; operatorName: string; busNumber: string; tripStatus: string; boardingPoint?: string; droppingPoint?: string };
 }
 interface RoutePerf { routeId: number; from: string; to: string; trips: number; ticketsSold: number; revenue: number }
@@ -343,7 +344,9 @@ function BusBookingDetail({ booking: b, onClose, onChanged }: { booking: Booking
     </>}>
       <div className="stack">
         <KeyValues data={{ Status: b.status, Operator: b.trip?.operatorName, Trip: `${b.trip?.fromCity} → ${b.trip?.toCity}`, Departure: dateTime(b.trip?.departureAt), 'Trip status': b.trip?.tripStatus,
-          Bus: b.trip?.busNumber, Offer: b.offerCode, Total: money(b.totalAmount), Refunded: money(b.refundedAmount), Payment: b.paymentStatus }} />
+          Bus: b.trip?.busNumber, Offer: b.offerCode,
+          ...(Number(b.convenienceFee ?? 0) > 0 ? { [b.feeLabel || 'Convenience fee']: money(b.convenienceFee) } : {}),
+          ...(Number(b.feeGstAmount ?? 0) > 0 ? { [b.gstLabel || 'GST']: money(b.feeGstAmount) } : {}), Total: money(b.totalAmount), Refunded: money(b.refundedAmount), Payment: b.paymentStatus }} />
         <DataTable<PassengerView> rows={b.passengers} rowKey={(p) => p.id} caption="Passengers"
           columns={[
             { key: 'seat', header: 'Seat', render: (p) => <b>{p.seatNumber}</b> }, { key: 'name', header: 'Name', render: (p) => `${p.name} (${p.gender}, ${p.age})` },
@@ -450,6 +453,38 @@ export function OperatorSettlements() {
               { name: 'note', label: 'Bank reference or failure reason', type: 'textarea', required: true }]}
             onSubmit={(p) => api.post(`/api/admin/bus/settlements/${s.id}/status`, p)} onDone={reload} /> },
         ]} />
+    </div>
+  );
+}
+
+export interface FeeReport { from: string; to: string; bookings: number; feeCollected: number; gstCollected: number; feeRefunded: number; gstRefunded: number; netFee: number; netGst: number }
+
+/** Super Admin: RideBooking's own convenience fee + GST on bus tickets. Not part of operator settlements. */
+export function BusFeeReport() {
+  const { api } = useAuth();
+  const ist = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const [from, setFrom] = useState(ist(new Date()).slice(0, 8) + '01');
+  const [to, setTo] = useState(ist(new Date()));
+  const { data, error, loading, reload } = useAsync(() => api.get<FeeReport>('/api/admin/bus/fee-report' + query({ from, to })), [from, to]);
+  return (
+    <div className="card">
+      <div className="card-head"><h2>Bus convenience fee &amp; GST</h2></div>
+      <div className="card-pad">
+        <p className="muted small">Fee and GST that customers paid on bus tickets (bookings paid in these dates). This money stays with RideBooking and is not in any operator settlement.
+          Turn the fee or GST on/off and change amounts in <b>Settings → BUS_FEES</b>. Ask your CA how to file the GST.</p>
+        <div className="filters" style={{ marginBottom: 16 }}>
+          <TextField label="From" type="date" value={from} onChange={setFrom} />
+          <TextField label="To" type="date" value={to} onChange={setTo} />
+        </div>
+        {error ? <ErrorState error={error} onRetry={reload} /> : loading || !data ? <LoadingState /> : (
+          <div className="grid grid-4">
+            <StatTile label="Bookings with a fee" value={Number(data.bookings).toLocaleString('en-IN')} />
+            <StatTile label="Fee collected" value={money(data.feeCollected)} hint={'Refunded ' + money(data.feeRefunded) + ' · Net ' + money(data.netFee)} />
+            <StatTile label="GST collected" value={money(data.gstCollected)} hint={'Refunded ' + money(data.gstRefunded) + ' · Net ' + money(data.netGst)} />
+            <StatTile label="Fee + GST kept" value={money(Number(data.netFee) + Number(data.netGst))} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

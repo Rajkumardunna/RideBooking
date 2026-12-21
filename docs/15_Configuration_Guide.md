@@ -70,3 +70,22 @@ The DEV (Render) values and which are required are in `22_DEV_Runbook_and_Recove
 | App push (build, GitHub repository variables) | `RB_FIREBASE_API_KEY`, `RB_FIREBASE_APP_ID`, `RB_FIREBASE_SENDER_ID`, `RB_FIREBASE_PROJECT_ID` (from the Firebase Android app). Empty = APK without push. |
 
 New business settings: the **BRANDING** and **SPLASH** groups (see `10_Admin_Dashboard_Guide.md` and `24_Splash_and_Branding_Guide.md`).
+
+### Bus convenience fee and GST (Admin > Settings, category BUS_FEES)
+
+Both are **OFF** by default. Only Super Admin can change them (reason required, audit-logged). Changes apply to new bookings at once; booked tickets keep the fee they were sold with.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `bus.convenience_fee.enabled` | false | Add a convenience fee to app/website bus bookings |
+| `bus.convenience_fee.type` | PER_SEAT | PER_SEAT (Rs per seat), PER_BOOKING (Rs once), PERCENT (% of seat fares) |
+| `bus.convenience_fee.value` | 0 | Rs, or % for PERCENT |
+| `bus.convenience_fee.min` / `.max` | 0 / 0 | Smallest / largest fee per booking in Rs (0 = none) |
+| `bus.convenience_fee.label` / `.note` | Convenience fee / - | Line name and small note shown to customers |
+| `bus.convenience_fee.refund_on_customer_cancel` | false | Customer cancels: fee + its GST refunded at the ticket's refund % |
+| `bus.convenience_fee.refund_on_admin_cancel` | true | Admin override cancel: fee refunded at the Admin's % |
+| `bus.convenience_fee.refund_on_trip_cancel` | true | Operator/Admin cancels the trip: fee refunded in full |
+| `bus.fee_gst.enabled` / `.percent` / `.label` | false / 18 / GST | GST on the fee only (never on the seat fare). Ask a CA first. |
+| `bus.fee_gst.gstin` | - | GSTIN printed on the ticket PDF when GST is on |
+
+The fee is worked out on the seat fares before discounts. It is paid with the ticket but is RideBooking's money: it is not in `booking_passengers.paid_amount`, so operator settlements (sales − refunds − commission) never include it. Report: Admin > Settlements > "Bus convenience fee & GST" (`GET /api/admin/bus/fee-report?from&to`, Super Admin).

@@ -506,6 +506,7 @@
   "referral_code": "आपका रेफ़रल कोड: {code}",
   "referral_optional": "रेफ़रल कोड (वैकल्पिक)",
   "refund_preview": "रिफ़ंड: {amount} (प्रस्थान से {hours} घंटे पहले)। जारी रखें?",
+  "fee_not_refunded": "{fee} (और उसका GST) वापस नहीं होगा।",
   "refund_started": "रिफ़ंड {amount} – {status}",
   "refunded": "रिफ़ंड हुआ",
   "registration_number": "रजिस्ट्रेशन नंबर",

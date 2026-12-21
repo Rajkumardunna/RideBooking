@@ -360,6 +360,7 @@
   "referral_code": "Your referral code: {code}",
   "referral_optional": "Referral code (optional)",
   "refund_preview": "Refund: {amount} ({hours} h before departure). Continue?",
+  "fee_not_refunded": "{fee} (and its GST) is not refunded.",
   "refund_started": "Refund {amount} – {status}",
   "refunded": "Refunded",
   "register_step1": "Verify your number",

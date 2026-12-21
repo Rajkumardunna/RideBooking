@@ -303,7 +303,8 @@ export function ChatbotPanel({ onTicket }: { onTicket: (category?: string) => vo
 
 interface PublicTicket { bookingRef: string; ticketNo?: string; status: string; valid: boolean; boardedAt?: string; passengerName: string; age: number; gender: string;
   seatNumber: string; fare: number; fromCity: string; toCity: string; departureAt: string; arrivalAt: string; operatorName: string; busName?: string;
-  busNumber?: string; ac: boolean; boardingPoint?: string; droppingPoint?: string; tripStatus: string; delayMinutes: number }
+  busNumber?: string; ac: boolean; boardingPoint?: string; droppingPoint?: string; tripStatus: string; delayMinutes: number;
+  convenienceFee?: number; feeGst?: number; feeLabel?: string; gstLabel?: string; gstin?: string | null }
 
 /** Public ticket page: opened by scanning the ticket QR or from the WhatsApp message (no sign-in). */
 export function TicketPage() {
@@ -335,6 +336,9 @@ export function TicketPage() {
                 <dt>Operator</dt><dd>{t.operatorName}</dd>
                 <dt>Bus</dt><dd>{[t.busName, t.busNumber].filter(Boolean).join(' · ')}{t.ac ? ' (AC)' : ''}</dd>
                 <dt>Fare</dt><dd>{money(t.fare)}</dd>
+                {Number(t.convenienceFee ?? 0) > 0 && <><dt>{t.feeLabel || 'Convenience fee'}</dt><dd>{money(t.convenienceFee)}</dd></>}
+                {Number(t.feeGst ?? 0) > 0 && <><dt>{t.gstLabel || 'GST'}</dt><dd>{money(t.feeGst)}</dd></>}
+                {t.gstin && <><dt>GSTIN</dt><dd className="mono">{t.gstin}</dd></>}
               </dl>
               {t.valid && <img src={base + '/qr.png'} alt={`QR code for ticket ${t.ticketNo ?? ''}`} width={200} height={200} style={{ alignSelf: 'center' }} />}
               {t.valid && <p className="muted small" style={{ textAlign: 'center' }}>Show this QR to the bus staff when you board.</p>}
@@ -352,7 +356,8 @@ export function TicketPage() {
 
 interface PublicBookingTicket { bookingRef: string; status: string; valid: boolean; validSeats: number; boardedSeats: number; fromCity: string; toCity: string;
   departureAt: string; arrivalAt: string; operatorName: string; busName?: string; busNumber?: string; ac: boolean; boardingPoint?: string;
-  droppingPoint?: string; tripStatus: string; delayMinutes: number; tickets: PublicTicket[] }
+  droppingPoint?: string; tripStatus: string; delayMinutes: number; tickets: PublicTicket[];
+  convenienceFee?: number; feeGst?: number; feeLabel?: string; gstLabel?: string; gstin?: string | null }
 
 /** Booking ticket page: every seat of one booking with ONE QR (opened from the booking QR or the WhatsApp message; no sign-in). */
 export function BookingTicketPage() {
@@ -394,6 +399,14 @@ export function BookingTicketPage() {
                   </tbody>
                 </table>
               </div>
+              {Number(b.convenienceFee ?? 0) + Number(b.feeGst ?? 0) > 0 && (
+                <dl className="kv">
+                  <dt>Seat fares</dt><dd>{money(b.tickets.reduce((a, t) => a + Number(t.fare ?? 0), 0))}</dd>
+                  <dt>{b.feeLabel || 'Convenience fee'}</dt><dd>{money(b.convenienceFee)}</dd>
+                  {Number(b.feeGst ?? 0) > 0 && <><dt>{b.gstLabel || 'GST'}</dt><dd>{money(b.feeGst)}</dd></>}
+                  {b.gstin && <><dt>GSTIN</dt><dd className="mono">{b.gstin}</dd></>}
+                </dl>
+              )}
               {b.valid && <img src={base + '/qr.png'} alt={`QR code for all seats of booking ${b.bookingRef}`} width={220} height={220} style={{ alignSelf: 'center' }} />}
               {b.valid && <p className="muted small" style={{ textAlign: 'center' }}>One QR for all {b.validSeats} {b.validSeats === 1 ? 'seat' : 'seats'}. Show it to the bus staff when you board.</p>}
               <div className="row">

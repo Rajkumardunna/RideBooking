@@ -36,6 +36,10 @@ public class BookingPassenger {
     private Instant boardedAt;
     private Long boardedBy;
     private BigDecimal refundAmount = BigDecimal.ZERO;
+    /** This ticket's part of the booking's convenience fee and its GST (not in paidAmount), and how much of it was refunded. */
+    private BigDecimal feeShare = BigDecimal.ZERO;
+    private BigDecimal feeGstShare = BigDecimal.ZERO;
+    private BigDecimal feeRefundAmount = BigDecimal.ZERO;
     private Instant cancelledAt;
     private Instant createdAt = Instant.now();
     @Version

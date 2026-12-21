@@ -85,6 +85,29 @@ public class BusBusinessService {
                 .map(o -> analytics(o.getId(), from, to)).toList();
     }
 
+    // ---------------- convenience fee + GST report ----------------
+
+    /** RideBooking's own convenience fee and GST on it, for bookings paid in the period (IST dates). Not part of any settlement. */
+    public record FeeReport(LocalDate from, LocalDate to, long bookings, BigDecimal feeCollected, BigDecimal gstCollected,
+                            BigDecimal feeRefunded, BigDecimal gstRefunded, BigDecimal netFee, BigDecimal netGst) {}
+
+    public FeeReport feeReport(LocalDate from, LocalDate to) {
+        LocalDate today = LocalDate.now(PricingService.IST);
+        LocalDate f = from == null ? today.withDayOfMonth(1) : from;
+        LocalDate t = to == null ? today : to;
+        if (t.isBefore(f)) throw ApiException.badRequest("VALIDATION_FAILED", "From date must be on or before To date");
+        Instant s = f.atStartOfDay(PricingService.IST).toInstant(), e = t.plusDays(1).atStartOfDay(PricingService.IST).toInstant();
+        Object[] c = stats.feeCollected(s, e).get(0);
+        Object[] r = stats.feeRefunded(s, e).get(0);
+        BigDecimal fee = dec(c[1]), gst = dec(c[2]), refundedAll = dec(r[0]), gstRefunded = dec(r[1]);
+        BigDecimal feeRefunded = refundedAll.subtract(gstRefunded);
+        return new FeeReport(f, t, ((Number) c[0]).longValue(), fee, gst, feeRefunded, gstRefunded, fee.subtract(feeRefunded), gst.subtract(gstRefunded));
+    }
+
+    private static BigDecimal dec(Object o) {
+        return (o instanceof BigDecimal b ? b : new BigDecimal(String.valueOf(o))).setScale(2, RoundingMode.HALF_UP);
+    }
+
     // ---------------- settlements ----------------
 
     /**

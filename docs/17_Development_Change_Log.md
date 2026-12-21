@@ -164,3 +164,11 @@ Simple English. Newest entries at the bottom of each day.
 - **New tests**: OTP flows (register, OTP login, reset, staff onboarding), Razorpay flow with a stub server (forged proof, idempotent verify, retry plus late webhook, subscription payment), document storage validation, branding permissions, push token lifecycle, splash timing and layout.
 - **Found and fixed during verification**: a stale build copy of the old `db/dev/V7__dev_hyderabad_seed.sql` in `backend/target` made the DEV profile fail with "more than one migration with version 7". Source was already correct; always build with `mvn clean package`.
 - Results: backend 153/153, admin web 49, operator web 32, customer web 35, Flutter 65, API end-to-end 94/94, browser smoke 243 views with 0 problems, DEV-profile start-up check passed. All local; hosted DEV not tested.
+
+## 21-Dec-2026
+
+### Bus convenience fee and GST on the fee
+- **Feature:** Super Admin can add a convenience fee (per seat, per booking or % with min/max) and GST on that fee to bus tickets. Both OFF by default; every value, label and refund rule is in Admin > Settings (BUS_FEES). See `15_Configuration_Guide.md`.
+- **Files:** migration `V31__bus_convenience_fee_gst.sql`, `bus/service/ConvenienceFees.java`, `BookingService` (fare lines, payment amount, per-ticket fee share), `CancellationService` (refund rules), `BusBusinessService` + `BusAdminController` (`/api/admin/bus/fee-report`), `TicketPdf`, settings validation; customer site fare/booking/ticket pages; app fare card, booking details, cancel message; admin Settlements tab and booking details.
+- **Money:** customer pays fare + fee + GST in one payment; operator settlement uses fares only; fee refunds kept in `booking_passengers.fee_refund_amount` (not in operator refunds).
+- **Tests:** backend `ConvenienceFeeIT` (3) + `ConvenienceFeesTest` (2); admin `busfees.test.tsx`.

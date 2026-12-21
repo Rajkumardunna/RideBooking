@@ -506,6 +506,7 @@
   "referral_code": "మీ రెఫరల్ కోడ్: {code}",
   "referral_optional": "రెఫరల్ కోడ్ (ఐచ్ఛికం)",
   "refund_preview": "రీఫండ్: {amount} (బయలుదేరే {hours} గం. ముందు). కొనసాగించాలా?",
+  "fee_not_refunded": "{fee} (దాని GST తో సహా) తిరిగి రాదు.",
   "refund_started": "రీఫండ్ {amount} – {status}",
   "refunded": "రీఫండ్ అయింది",
   "registration_number": "రిజిస్ట్రేషన్ నంబర్",

@@ -233,6 +233,14 @@ public class BusAdminController {
         return business.allOperators(from, to);
     }
 
+    /** Convenience fee + GST collected by RideBooking on bus tickets (Super Admin). Dates are IST, default this month. */
+    @GetMapping("/fee-report")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public BusBusinessService.FeeReport feeReport(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return business.feeReport(from, to);
+    }
+
     @GetMapping("/settlements")
     public List<OperatorSettlement> settlements(@RequestParam(required = false) Long operatorId) { return business.settlements(operatorId); }
 

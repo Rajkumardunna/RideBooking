@@ -12,7 +12,8 @@ interface TripSummary { tripId: number; fromCity: string; toCity: string; depart
 interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo?: string; qrValid: boolean; refundAmount?: number; qrToken?: string | null; qrContent?: string | null }
 export interface BookingView {
   id: number; bookingRef: string; status: string; trip: TripSummary; passengers: PassengerView[]; baseAmount: number; offerCode?: string;
-  offerDiscount: number; totalAmount: number; refundedAmount?: number; createdAt: string; expiresAt?: string; paymentStatus?: string;
+  offerDiscount: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string;
+  totalAmount: number; refundedAmount?: number; createdAt: string; expiresAt?: string; paymentStatus?: string;
   /** Booking ticket (all seats, one QR); only for the booking's owner while a seat is valid. */
   ticketToken?: string | null; ticketQrContent?: string | null;
 }
@@ -135,7 +136,7 @@ function CarpoolList() {
   );
 }
 
-interface CancelResult { totalRefund: number; refundStatus?: string; hoursBeforeDeparture: number; passengers?: { refund?: number; refundAmount?: number }[] }
+interface CancelResult { totalRefund: number; refundStatus?: string; hoursBeforeDeparture: number; passengers?: { refund?: number; refundAmount?: number; feeRefund?: number; feeRefunded?: boolean }[] }
 
 export function BusBookingPage() {
   const { id } = useParams();
@@ -202,6 +203,8 @@ export function BusBookingPage() {
                 </div>
                 <dl className="kv">
                   {b.offerDiscount > 0 && <Row k={`Offer ${b.offerCode ?? ''}`} v={'− ' + money(b.offerDiscount)} />}
+                  {Number(b.convenienceFee ?? 0) > 0 && <Row k={b.feeLabel || 'Convenience fee'} v={money(b.convenienceFee)} />}
+                  {Number(b.feeGstAmount ?? 0) > 0 && <Row k={`${b.gstLabel || 'GST'} ${Number(b.feeGstPercent ?? 0)}%`} v={money(b.feeGstAmount)} />}
                   <Row k="Total" v={money(b.totalAmount)} strong />
                   <Row k="Payment" v={label(b.paymentStatus ?? '—')} />
                   {Number(b.refundedAmount ?? 0) > 0 && <Row k="Refunded" v={money(b.refundedAmount)} />}
@@ -221,6 +224,8 @@ export function BusBookingPage() {
                   footer={<><button className="btn" onClick={() => setCancel(null)}>Keep ticket</button><button className="btn btn-danger" disabled={busy} onClick={confirmCancel}>{busy ? 'Cancelling…' : 'Cancel now'}</button></>}>
                   <p>You will get back <b>{money(cancel.preview.totalRefund)}</b> under the operator's cancellation policy
                     ({Math.round(cancel.preview.hoursBeforeDeparture)} hours before departure).</p>
+                  {Number(b.convenienceFee ?? 0) > 0 && !(cancel.preview.passengers ?? []).some((x) => x.feeRefunded) &&
+                    <p className="muted small">The {(b.feeLabel || 'convenience fee').toLowerCase()}{Number(b.feeGstAmount ?? 0) > 0 ? ` and its ${b.gstLabel || 'GST'}` : ''} is not refunded.</p>}
                   <p className="muted small">This cannot be undone.</p>
                 </Modal>
               )}

@@ -15,6 +15,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../local/local_ride_screen.dart' show osmTiles, pin;
 import '../payment/payment_screens.dart';
+import 'bus_booking_screens.dart' show feeRows;
 
 /// Customer's bus bookings (GET /api/bus/bookings).
 class MyBookingsList extends StatelessWidget {
@@ -130,7 +131,10 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       final pv = await api.post('/api/bus/bookings/${b['id']}/cancel/preview', body) as Map<String, dynamic>;
       if (!mounted) return;
       final sure = await confirm(context, context.tr('cancel_tickets'),
-          context.tr('refund_preview', {'amount': Fmt.money(toDouble(pv['totalRefund'])), 'hours': toDouble(pv['hoursBeforeDeparture']).round()}));
+          context.tr('refund_preview', {'amount': Fmt.money(toDouble(pv['totalRefund'])), 'hours': toDouble(pv['hoursBeforeDeparture']).round()}) +
+              (toDouble(b['convenienceFee']) > 0 && !((pv['passengers'] as List?) ?? const []).any((x) => (x as Map)['feeRefunded'] == true)
+                  ? '\n${context.tr('fee_not_refunded', {'fee': (b['feeLabel'] as String?) ?? 'Convenience fee'})}'
+                  : ''));
       if (!sure || !mounted) return;
       final reason = await promptText(context, title: context.tr('cancel_reason'), requiredField: false);
       if (reason == null) return;
@@ -219,6 +223,8 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   KeyValueRow(context.tr('dropping_point'), '${t['droppingPoint'] ?? '-'}'),
                   KeyValueRow(context.tr('trip_status'), '${t['tripStatus'] ?? ''}'),
                   if (toInt(t['delayMinutes']) > 0) KeyValueRow(context.tr('delay'), '${t['delayMinutes']} min'),
+                  ...feeRows(b),
+                  if (toDouble(b['convenienceFee']) > 0) KeyValueRow(context.tr('total'), Fmt.money(toDouble(b['totalAmount'])), bold: true),
                   KeyValueRow(context.tr('payment'), '${b['paymentStatus'] ?? '-'}'),
                   if (toDouble(b['refundedAmount']) > 0) KeyValueRow(context.tr('refunded'), Fmt.money(toDouble(b['refundedAmount']))),
                 ]),

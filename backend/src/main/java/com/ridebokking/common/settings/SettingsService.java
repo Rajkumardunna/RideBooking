@@ -116,6 +116,28 @@ public class SettingsService {
                 BigDecimal p = new BigDecimal(v);
                 if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(28)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "GST % must be between 0 and 28");
             }
+            case "bus.convenience_fee.type" -> {
+                if (!v.equals("PER_SEAT") && !v.equals("PER_BOOKING") && !v.equals("PERCENT")) {
+                    throw ApiException.badRequest("INVALID_VALUE", "Use PER_SEAT, PER_BOOKING or PERCENT");
+                }
+            }
+            case "bus.convenience_fee.value", "bus.convenience_fee.min", "bus.convenience_fee.max" -> {
+                BigDecimal p = new BigDecimal(v);
+                if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(10000)) > 0) throw ApiException.badRequest("INVALID_AMOUNT", "Use an amount from 0 to 10000");
+            }
+            case "bus.fee_gst.percent" -> {
+                BigDecimal p = new BigDecimal(v);
+                if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(28)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "GST % must be between 0 and 28");
+            }
+            case "bus.convenience_fee.label", "bus.fee_gst.label" -> {
+                if (v.isEmpty() || v.length() > 40) throw ApiException.badRequest("VALIDATION_FAILED", "Label must be 1 to 40 letters");
+            }
+            case "bus.convenience_fee.note" -> {
+                if (v.length() > 120) throw ApiException.badRequest("VALIDATION_FAILED", "Note is too long (max 120)");
+            }
+            case "bus.fee_gst.gstin" -> {
+                if (!v.equals("-") && !v.toUpperCase().matches("[0-9]{2}[A-Z0-9]{13}")) throw ApiException.badRequest("INVALID_GSTIN", "A GSTIN has 15 letters and digits, e.g. 36ABCDE1234F1Z5 (or - for not set)");
+            }
             case "app.apk_url" -> {
                 if (!v.equals("-") && !v.matches("https?://[^\\s]+")) throw ApiException.badRequest("INVALID_URL", "Use a full link starting with https://");
             }

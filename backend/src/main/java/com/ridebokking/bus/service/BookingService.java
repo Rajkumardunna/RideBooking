@@ -59,6 +59,7 @@ public class BookingService implements PaymentHandler {
     private final NotificationService notifications;
     private final UserRepository users;
     private final CityRepository cities;
+    private final ConvenienceFees fees;
     @org.springframework.beans.factory.annotation.Autowired
     private com.ridebokking.payment.PaymentRepositories.PaymentRepository paymentRepo;
     @org.springframework.beans.factory.annotation.Autowired
@@ -92,6 +93,7 @@ public class BookingService implements PaymentHandler {
         this.notifications = notifications;
         this.users = users;
         this.cities = cities;
+        this.fees = new ConvenienceFees(settings);
     }
 
     // ------------------------------------------------------------------ requests / views
@@ -107,12 +109,14 @@ public class BookingService implements PaymentHandler {
 
     public record FareBreakdown(List<FareLine> seatFares, BigDecimal baseAmount, String offerCode, BigDecimal offerDiscount,
                                 int cashbackPoints, BigDecimal corporateDiscount, BigDecimal birthdayDiscount, int loyaltyPointsUsed,
-                                BigDecimal loyaltyDiscount, BigDecimal insurance, BigDecimal totalAmount, List<String> notes) {}
+                                BigDecimal loyaltyDiscount, BigDecimal insurance, BigDecimal convenienceFee, BigDecimal feeGstPercent,
+                                BigDecimal feeGstAmount, String feeLabel, String gstLabel, String feeNote, BigDecimal totalAmount,
+                                List<String> notes) {}
 
     public record PassengerView(Long id, String seatNumber, String name, int age, String gender, String assistance,
                                 boolean lowerBerthPref, BigDecimal fare, BigDecimal paidAmount, String status, String ticketNo,
                                 String qrToken, boolean qrValid, Instant boardedAt, BigDecimal refundAmount, boolean listedForResale,
-                                String qrContent) {}
+                                String qrContent, BigDecimal feeShare, BigDecimal feeGstShare, BigDecimal feeRefundAmount) {}
 
     public record TripSummary(Long tripId, String fromCity, String toCity, Instant departureAt, Instant arrivalAt, String operatorName,
                               String operatorPhone, String busName, String busNumber, boolean ac, String tripStatus, int delayMinutes,
@@ -123,7 +127,8 @@ public class BookingService implements PaymentHandler {
                               int cashbackPoints, BigDecimal corporateDiscount, BigDecimal birthdayDiscount, int loyaltyPointsUsed,
                               BigDecimal loyaltyDiscount, BigDecimal totalAmount, BigDecimal refundedAmount, Instant createdAt,
                               Instant expiresAt, Instant confirmedAt, Instant cancelledAt, String paymentStatus,
-                              String ticketToken, String ticketQrContent) {}
+                              String ticketToken, String ticketQrContent, BigDecimal convenienceFee, BigDecimal feeGstPercent,
+                              BigDecimal feeGstAmount, String feeLabel, String gstLabel) {}
 
     // ------------------------------------------------------------------ quote
 
@@ -214,9 +219,12 @@ public class BookingService implements PaymentHandler {
         if (Boolean.TRUE.equals(r.wantInsurance())) {
             notes.add("Travel insurance is not available yet: no authorised insurance partner is connected. No insurance is included.");
         }
+        // Convenience fee + GST on it (Admin > Settings, BUS_FEES; off by default): on the seat fares, after all discounts.
+        ConvenienceFees.Charge fee = fees.charge(base, rows.size());
         FareBreakdown fb = new FareBreakdown(lines, base, applied == null ? null : applied.offer().getCode(),
                 applied == null ? BigDecimal.ZERO.setScale(2) : applied.discount(), applied == null ? 0 : applied.cashbackPoints(),
-                corpDisc, bday, points, BigDecimal.valueOf(points).setScale(2), BigDecimal.ZERO.setScale(2), remaining.setScale(2), notes);
+                corpDisc, bday, points, BigDecimal.valueOf(points).setScale(2), BigDecimal.ZERO.setScale(2), fee.fee(), fee.gstPercent(),
+                fee.gst(), fee.feeLabel(), fee.gstLabel(), fee.note(), remaining.add(fee.total()).setScale(2), notes);
         return new Computed(trip, rows, bySeat, fb, applied, corp);
     }
 
@@ -281,6 +289,9 @@ public class BookingService implements PaymentHandler {
         b.setBirthdayDiscount(f.birthdayDiscount());
         b.setLoyaltyPointsUsed(f.loyaltyPointsUsed());
         b.setLoyaltyDiscount(f.loyaltyDiscount());
+        b.setConvenienceFee(f.convenienceFee());
+        b.setFeeGstPercent(f.feeGstPercent());
+        b.setFeeGstAmount(f.feeGstAmount());
         b.setTotalAmount(f.totalAmount());
         b.setContactPhone(r.contactPhone() == null || r.contactPhone().isBlank() ? user.getPhone() : r.contactPhone().trim());
         b.setContactEmail(r.contactEmail() == null || r.contactEmail().isBlank() ? user.getEmail() : r.contactEmail().trim());
@@ -300,9 +311,11 @@ public class BookingService implements PaymentHandler {
         if (f.loyaltyPointsUsed() > 0) loyalty.redeem(userId, f.loyaltyPointsUsed(), "booking:" + b.getId());
         if (f.birthdayDiscount().signum() > 0) adjustBirthdayBudget(f.birthdayDiscount());
 
-        // Split the amount actually paid across tickets in proportion to the seat price.
+        // Split the amount actually paid across tickets in proportion to the seat price. The convenience fee and its
+        // GST are split the same way but kept apart (fee_share / fee_gst_share): paid_amount is the operator's fare.
+        BigDecimal fareTotal = f.totalAmount().subtract(f.convenienceFee()).subtract(f.feeGstAmount());
         List<BookingPassenger> created = new ArrayList<>();
-        BigDecimal allocated = BigDecimal.ZERO;
+        BigDecimal allocated = BigDecimal.ZERO, feeAllocated = BigDecimal.ZERO, gstAllocated = BigDecimal.ZERO;
         for (int i = 0; i < c.seatRows().size(); i++) {
             TripSeat s = c.seatRows().get(i);
             PassengerInput p = c.bySeat().get(s.getSeatNumber());
@@ -318,16 +331,28 @@ public class BookingService implements PaymentHandler {
             bp.setAssistance(p.assistance() == null ? (p.age() >= 60 ? "SENIOR" : "NONE") : p.assistance());
             bp.setLowerBerthPref(Boolean.TRUE.equals(p.lowerBerthPref()));
             bp.setFare(s.getLockedFare());
-            BigDecimal share = i == c.seatRows().size() - 1 ? f.totalAmount().subtract(allocated)
-                    : s.getLockedFare().multiply(f.totalAmount()).divide(f.baseAmount(), 2, RoundingMode.HALF_UP);
+            boolean last = i == c.seatRows().size() - 1;
+            BigDecimal share = last ? fareTotal.subtract(allocated) : split(s.getLockedFare(), fareTotal, f.baseAmount());
+            BigDecimal feeShare = last ? f.convenienceFee().subtract(feeAllocated) : split(s.getLockedFare(), f.convenienceFee(), f.baseAmount());
+            BigDecimal gstShare = last ? f.feeGstAmount().subtract(gstAllocated) : split(s.getLockedFare(), f.feeGstAmount(), f.baseAmount());
             allocated = allocated.add(share);
+            feeAllocated = feeAllocated.add(feeShare);
+            gstAllocated = gstAllocated.add(gstShare);
             bp.setPaidAmount(share);
+            bp.setFeeShare(feeShare);
+            bp.setFeeGstShare(gstShare);
             created.add(passengers.save(bp));
             s.setBookingId(b.getId());
             if (Boolean.TRUE.equals(p.saveForLater()) && p.savedPassengerId() == null) savePassenger(userId, p.name(), p.age(), p.gender(), bp.getAssistance());
         }
         seats.saveAll(c.seatRows());
         return view(b, userId);
+    }
+
+    /** amount x (seatFare / allFares), to 2 decimals. All seats free (base 0): equal split is done by the last seat. */
+    private static BigDecimal split(BigDecimal seatFare, BigDecimal amount, BigDecimal allFares) {
+        if (allFares.signum() == 0) return BigDecimal.ZERO.setScale(2);
+        return seatFare.multiply(amount).divide(allFares, 2, RoundingMode.HALF_UP);
     }
 
     private String waitlistSource(Long tripId, Long userId) {
@@ -508,7 +533,8 @@ public class BookingService implements PaymentHandler {
         return new BookingView(b.getId(), b.getBookingRef(), b.getStatus(), b.getSource(), ts, pv, b.getBaseAmount(), b.getOfferCode(),
                 b.getOfferDiscount(), b.getCashbackPoints(), b.getCorporateDiscount(), b.getBirthdayDiscount(), b.getLoyaltyPointsUsed(),
                 b.getLoyaltyDiscount(), b.getTotalAmount(), b.getRefundedAmount(), b.getCreatedAt(), b.getExpiresAt(), b.getConfirmedAt(),
-                b.getCancelledAt(), payStatus, bookingToken, TicketQr.bookingContent(bookingToken, customerWebUrl));
+                b.getCancelledAt(), payStatus, bookingToken, TicketQr.bookingContent(bookingToken, customerWebUrl),
+                nz(b.getConvenienceFee()), nz(b.getFeeGstPercent()), nz(b.getFeeGstAmount()), fees.feeLabel(), fees.gstLabel());
     }
 
     /** The booking ticket (all seats, one QR) is shown only to the booking's owner, and only while at least one of its seats is a valid ticket they hold. */
@@ -522,8 +548,11 @@ public class BookingService implements PaymentHandler {
         boolean listed = BookingPassenger.CONFIRMED.equals(p.getStatus()) && resaleRepo.openForPassenger(p.getId()).isPresent();
         return new PassengerView(p.getId(), p.getSeatNumber(), p.getName(), p.getAge(), p.getGender(), p.getAssistance(), p.isLowerBerthPref(),
                 p.getFare(), p.getPaidAmount(), p.getStatus(), p.getTicketNo(), holder ? p.getQrToken() : null, p.isQrValid(), p.getBoardedAt(),
-                p.getRefundAmount(), listed, holder ? TicketQr.content(p.getQrToken(), customerWebUrl) : null);
+                p.getRefundAmount().add(nz(p.getFeeRefundAmount())), listed, holder ? TicketQr.content(p.getQrToken(), customerWebUrl) : null,
+                nz(p.getFeeShare()), nz(p.getFeeGstShare()), nz(p.getFeeRefundAmount()));
     }
+
+    private static BigDecimal nz(BigDecimal v) { return v == null ? BigDecimal.ZERO.setScale(2) : v; }
 
     String cityName(Long id) { return cities.findById(id).map(City::getName).orElse("?"); }
 
@@ -534,7 +563,8 @@ public class BookingService implements PaymentHandler {
                                String passengerName, int age, String gender, String seatNumber, BigDecimal fare,
                                String fromCity, String toCity, Instant departureAt, Instant arrivalAt, String operatorName,
                                String busName, String busNumber, boolean ac, String boardingPoint, String droppingPoint,
-                               String tripStatus, int delayMinutes, String qrContent) {}
+                               String tripStatus, int delayMinutes, String qrContent, BigDecimal convenienceFee, BigDecimal feeGst,
+                               String feeLabel, String gstLabel, String gstin) {}
 
     public String qrContent(String token) { return TicketQr.content(token, customerWebUrl); }
 
@@ -554,14 +584,16 @@ public class BookingService implements PaymentHandler {
                 p.getGender(), p.getSeatNumber(), p.getPaidAmount() != null && p.getPaidAmount().signum() > 0 ? p.getPaidAmount() : p.getFare(),
                 cityName(t.getFromCityId()), cityName(t.getToCityId()), t.getDepartureAt(), t.getArrivalAt(), op.getName(),
                 bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, t.getStatus(), t.getDelayMinutes(),
-                TicketQr.content(p.getQrToken(), customerWebUrl));
+                TicketQr.content(p.getQrToken(), customerWebUrl), nz(p.getFeeShare()), nz(p.getFeeGstShare()), fees.feeLabel(), fees.gstLabel(),
+                gstinIf(p.getFeeGstShare()));
     }
 
     /** Booking ticket: every seat of one booking on one page / PDF, with one QR. Same privacy as {@link PublicTicket}. */
     public record PublicBookingTicket(String bookingRef, String status, boolean valid, int validSeats, int boardedSeats,
                                       String fromCity, String toCity, Instant departureAt, Instant arrivalAt, String operatorName,
                                       String busName, String busNumber, boolean ac, String boardingPoint, String droppingPoint,
-                                      String tripStatus, int delayMinutes, List<PublicTicket> tickets, String qrContent) {}
+                                      String tripStatus, int delayMinutes, List<PublicTicket> tickets, String qrContent,
+                                      BigDecimal convenienceFee, BigDecimal feeGst, String feeLabel, String gstLabel, String gstin) {}
 
     @Transactional(readOnly = true)
     public PublicBookingTicket publicBookingTicket(String scannedOrToken) {
@@ -584,15 +616,21 @@ public class BookingService implements PaymentHandler {
             return new PublicTicket(b.getBookingRef(), p.getTicketNo(), p.getStatus(), valid, p.getBoardedAt(), p.getName(), p.getAge(),
                     p.getGender(), p.getSeatNumber(), p.getPaidAmount() != null && p.getPaidAmount().signum() > 0 ? p.getPaidAmount() : p.getFare(),
                     from, to, t.getDepartureAt(), t.getArrivalAt(), op.getName(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp,
-                    t.getStatus(), t.getDelayMinutes(), null);
+                    t.getStatus(), t.getDelayMinutes(), null, nz(p.getFeeShare()), nz(p.getFeeGstShare()), fees.feeLabel(), fees.gstLabel(), null);
         }).toList();
         int validSeats = (int) tickets.stream().filter(PublicTicket::valid).count();
         int boarded = (int) tickets.stream().filter(x -> x.boardedAt() != null).count();
         boolean valid = validSeats > 0 && !BusTrip.CANCELLED.equals(t.getStatus());
         return new PublicBookingTicket(b.getBookingRef(), b.getStatus(), valid, validSeats, boarded, from, to, t.getDepartureAt(), t.getArrivalAt(),
                 op.getName(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, t.getStatus(), t.getDelayMinutes(), tickets,
-                TicketQr.bookingContent(b.getTicketToken(), customerWebUrl));
+                TicketQr.bookingContent(b.getTicketToken(), customerWebUrl),
+                tickets.stream().map(PublicTicket::convenienceFee).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add),
+                tickets.stream().map(PublicTicket::feeGst).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add),
+                fees.feeLabel(), fees.gstLabel(), gstinIf(nz(b.getFeeGstAmount())));
     }
+
+    /** The GSTIN is printed only on tickets that carry GST. */
+    private String gstinIf(BigDecimal gst) { return gst != null && gst.signum() > 0 ? fees.gstin() : null; }
 
     // ------------------------------------------------------------------ saved passengers
 

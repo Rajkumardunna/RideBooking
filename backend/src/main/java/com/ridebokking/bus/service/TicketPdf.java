@@ -61,7 +61,7 @@ public final class TicketPdf {
         cell(grid, "Dropping point", nz(t.droppingPoint()), label, value);
         cell(grid, "Operator", nz(t.operatorName()), label, value);
         cell(grid, "Bus", nz(t.busName()) + (t.busNumber() == null ? "" : " - " + t.busNumber()) + (t.ac() ? " (AC)" : ""), label, value);
-        cell(grid, "Fare", money(t.fare()), label, value);
+        cell(grid, "Fare", fareText(t.fare(), t.convenienceFee(), t.feeGst(), t.feeLabel(), t.gstLabel()), label, value);
         cell(grid, "Trip", nz(t.tripStatus()) + (t.delayMinutes() > 0 ? " - " + t.delayMinutes() + " min late" : ""), label, value);
         doc.add(grid);
 
@@ -80,7 +80,7 @@ public final class TicketPdf {
             p.setAlignment(Element.ALIGN_CENTER);
             doc.add(p);
         }
-        Paragraph note = new Paragraph("Carry a photo ID. Reach the boarding point 15 minutes early. Scanning the QR opens this ticket's details.", small);
+        Paragraph note = new Paragraph("Carry a photo ID. Reach the boarding point 15 minutes early. Scanning the QR opens this ticket's details." + gstinText(t.gstin()), small);
         note.setSpacingBefore(10);
         doc.add(note);
         doc.close();
@@ -147,6 +147,15 @@ public final class TicketPdf {
             }
         }
         doc.add(list);
+        BigDecimal fee = zero(b.convenienceFee()), gst = zero(b.feeGst());
+        if (fee.add(gst).signum() > 0) {
+            BigDecimal fares = b.tickets().stream().map(BookingService.PublicTicket::fare).filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+            Paragraph sum = new Paragraph("Seat fares " + money(fares) + "   " + nz(b.feeLabel()) + " " + money(fee)
+                    + (gst.signum() > 0 ? "   " + nz(b.gstLabel()) + " " + money(gst) : "") + "   Total " + money(fares.add(fee).add(gst)), body);
+            sum.setAlignment(Element.ALIGN_RIGHT);
+            sum.setSpacingBefore(6);
+            doc.add(sum);
+        }
 
         if (b.valid() && b.qrContent() != null) {
             Image qr;
@@ -163,7 +172,8 @@ public final class TicketPdf {
             p.setAlignment(Element.ALIGN_CENTER);
             doc.add(p);
         }
-        Paragraph note = new Paragraph("Carry a photo ID. Reach the boarding point 15 minutes early. Scanning the QR opens these tickets' details.", small);
+        Paragraph note = new Paragraph("Carry a photo ID. Reach the boarding point 15 minutes early. Scanning the QR opens these tickets' details."
+                + gstinText(b.gstin()), small);
         note.setSpacingBefore(10);
         doc.add(note);
         doc.close();
@@ -186,6 +196,16 @@ public final class TicketPdf {
         grid.addCell(c);
     }
 
+    /** "Rs. 599" or, with a convenience fee, "Rs. 599 + Convenience fee Rs. 15 + GST Rs. 2.7 = Rs. 616.7". */
+    static String fareText(BigDecimal fare, BigDecimal fee, BigDecimal gst, String feeLabel, String gstLabel) {
+        BigDecimal f = zero(fee), g = zero(gst);
+        if (fare == null || f.add(g).signum() == 0) return money(fare);
+        return money(fare) + " + " + nz(feeLabel) + " " + money(f) + (g.signum() > 0 ? " + " + nz(gstLabel) + " " + money(g) : "")
+                + " = " + money(fare.add(f).add(g));
+    }
+
+    private static String gstinText(String gstin) { return gstin == null || gstin.isBlank() ? "" : " GSTIN: " + gstin.toUpperCase() + "."; }
+    private static BigDecimal zero(BigDecimal b) { return b == null ? BigDecimal.ZERO : b; }
     private static String nz(String s) { return s == null || s.isBlank() ? "-" : s; }
     private static String when(Instant i) { return i == null ? "-" : WHEN.format(i); }
     private static String money(BigDecimal b) { return b == null ? "-" : "Rs. " + b.stripTrailingZeros().toPlainString(); }

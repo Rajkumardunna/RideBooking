@@ -279,6 +279,23 @@ public final class BusRepositories {
             """, nativeQuery = true)
         long bookings(Long op, Instant start, Instant end);
 
+        /** Convenience fee report: [bookings, fee, gst] for bookings paid in the period (all operators). */
+        @Query(value = """
+            select count(*), coalesce(sum(b.convenience_fee),0), coalesce(sum(b.fee_gst_amount),0) from bus_bookings b
+            where b.confirmed_at >= :start and b.confirmed_at < :end and b.convenience_fee > 0
+            """, nativeQuery = true)
+        List<Object[]> feeCollected(Instant start, Instant end);
+
+        /** Convenience fee report: [fee + GST refunded, GST part of it] on bookings paid in the period. */
+        @Query(value = """
+            select coalesce(sum(p.fee_refund_amount),0),
+                   coalesce(sum(case when p.fee_share + p.fee_gst_share > 0
+                                     then round(p.fee_refund_amount * p.fee_gst_share / (p.fee_share + p.fee_gst_share), 2) else 0 end),0)
+            from booking_passengers p join bus_bookings b on b.id = p.booking_id
+            where b.confirmed_at >= :start and b.confirmed_at < :end and p.fee_refund_amount > 0
+            """, nativeQuery = true)
+        List<Object[]> feeRefunded(Instant start, Instant end);
+
         @Query(value = """
             select count(*) from booking_passengers p join bus_trips t on t.id = p.trip_id
             where t.operator_id = :op and t.departure_at >= :start and t.departure_at < :end and p.status = 'CANCELLED'

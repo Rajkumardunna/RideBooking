@@ -38,6 +38,8 @@ public class CancellationService {
     private final WaitlistService waitlist;
     private final NotificationService notifications;
     private final AuditService audit;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ConvenienceFees fees;
 
     public CancellationService(BookingRepository bookings, PassengerRepository passengers, TripRepository trips, TripSeatRepository seats,
                                ResaleRepository resale, InventoryService inventory, PaymentService payments, LoyaltyService loyalty,
@@ -56,7 +58,9 @@ public class CancellationService {
         this.audit = audit;
     }
 
-    public record PassengerRefund(Long passengerId, String seatNumber, BigDecimal paid, int refundPercent, BigDecimal refund, BigDecimal charge) {}
+    /** paid/refund/charge include the convenience fee and its GST; fareRefund + feeRefund = refund. */
+    public record PassengerRefund(Long passengerId, String seatNumber, BigDecimal paid, int refundPercent, BigDecimal refund, BigDecimal charge,
+                                  BigDecimal fareRefund, BigDecimal feeRefund, boolean feeRefunded) {}
     public record CancelResult(String bookingRef, String bookingStatus, List<PassengerRefund> passengers, BigDecimal totalRefund,
                                String refundStatus, double hoursBeforeDeparture) {}
 
@@ -75,7 +79,8 @@ public class CancellationService {
         BusTrip trip = trips.findById(b.getTripId()).orElseThrow();
         List<BookingPassenger> chosen = choose(b, passengers.findByBookingIdOrderByIdAsc(b.getId()), passengerIds, userId);
         int pct = refundPercent(trip, Instant.now());
-        List<PassengerRefund> lines = chosen.stream().map(p -> line(p, pct)).toList();
+        boolean feeBack = feeRefundable(ConvenienceFees.CancelKind.CUSTOMER);
+        List<PassengerRefund> lines = chosen.stream().map(p -> line(p, pct, feeBack)).toList();
         return new CancelResult(b.getBookingRef(), b.getStatus(), lines, lines.stream().map(PassengerRefund::refund).reduce(BigDecimal.ZERO, BigDecimal::add),
                 "PREVIEW", hours(trip));
     }
@@ -89,7 +94,7 @@ public class CancellationService {
         }
         List<BookingPassenger> chosen = choose(b, passengers.lockByBooking(b.getId()), passengerIds, userId);
         int pct = refundPercent(trip, Instant.now());
-        return cancel(b, trip, chosen, pct, "Customer cancellation" + (reason == null || reason.isBlank() ? "" : ": " + reason), userId, "CUSTOMER_CANCEL");
+        return cancel(b, trip, chosen, pct, "Customer cancellation" + (reason == null || reason.isBlank() ? "" : ": " + reason), userId, "CUSTOMER_CANCEL", ConvenienceFees.CancelKind.CUSTOMER);
     }
 
     @Transactional
@@ -99,7 +104,7 @@ public class CancellationService {
         BusBooking b = bookings.lockById(bookingId).orElseThrow(() -> ApiException.notFound("Booking"));
         BusTrip trip = trips.findById(b.getTripId()).orElseThrow();
         List<BookingPassenger> chosen = choose(b, passengers.lockByBooking(b.getId()), passengerIds, null);
-        return cancel(b, trip, chosen, refundPercent, "Admin override: " + reason, actorId, "ADMIN_CANCEL");
+        return cancel(b, trip, chosen, refundPercent, "Admin override: " + reason, actorId, "ADMIN_CANCEL", ConvenienceFees.CancelKind.ADMIN);
     }
 
     /** Operator cancels a whole trip: every confirmed ticket gets a 100% refund, nobody is left silently. */
@@ -138,7 +143,7 @@ public class CancellationService {
             List<BookingPassenger> pax = passengers.lockByBooking(b.getId()).stream()
                     .filter(p -> BookingPassenger.CONFIRMED.equals(p.getStatus())).toList();
             if (pax.isEmpty()) continue;
-            CancelResult r = cancel(b, trip, pax, 100, "Trip cancelled by operator: " + reason, actorId, "TRIP_CANCEL");
+            CancelResult r = cancel(b, trip, pax, 100, "Trip cancelled by operator: " + reason, actorId, "TRIP_CANCEL", ConvenienceFees.CancelKind.TRIP);
             tickets += r.passengers().size();
             refunded = refunded.add(r.totalRefund());
         }
@@ -166,12 +171,25 @@ public class CancellationService {
         return chosen;
     }
 
-    private static PassengerRefund line(BookingPassenger p, int pct) {
-        BigDecimal refund = p.getPaidAmount().multiply(BigDecimal.valueOf(pct)).divide(BigDecimal.valueOf(100), 2, RoundingMode.DOWN);
-        return new PassengerRefund(p.getId(), p.getSeatNumber(), p.getPaidAmount(), pct, refund, p.getPaidAmount().subtract(refund));
+    private boolean feeRefundable(ConvenienceFees.CancelKind kind) { return fees == null || fees.refundable(kind); }
+
+    /** Fare part refunded at pct; the convenience fee + its GST at the same pct only when the Admin's refund rule allows it. */
+    static PassengerRefund line(BookingPassenger p, int pct, boolean feeBack) {
+        BigDecimal hundred = BigDecimal.valueOf(100);
+        BigDecimal fareRefund = p.getPaidAmount().multiply(BigDecimal.valueOf(pct)).divide(hundred, 2, RoundingMode.DOWN);
+        BigDecimal feePaid = nz(p.getFeeShare()).add(nz(p.getFeeGstShare()));
+        BigDecimal feeRefund = feeBack ? feePaid.multiply(BigDecimal.valueOf(pct)).divide(hundred, 2, RoundingMode.DOWN) : BigDecimal.ZERO.setScale(2);
+        BigDecimal paid = p.getPaidAmount().add(feePaid);
+        BigDecimal refund = fareRefund.add(feeRefund);
+        return new PassengerRefund(p.getId(), p.getSeatNumber(), paid, pct, refund, paid.subtract(refund), fareRefund, feeRefund,
+                feeBack && feePaid.signum() > 0);
     }
 
-    private CancelResult cancel(BusBooking b, BusTrip trip, List<BookingPassenger> chosen, int pct, String reason, Long actorId, String action) {
+    private static BigDecimal nz(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
+
+    private CancelResult cancel(BusBooking b, BusTrip trip, List<BookingPassenger> chosen, int pct, String reason, Long actorId, String action,
+                                ConvenienceFees.CancelKind kind) {
+        boolean feeBack = feeRefundable(kind);
         Instant now = Instant.now();
         List<PassengerRefund> lines = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
@@ -179,12 +197,13 @@ public class CancellationService {
         Map<Long, TripSeat> seatById = new HashMap<>();
         rows.forEach(s -> seatById.put(s.getId(), s));
         for (BookingPassenger p : chosen) {
-            PassengerRefund l = line(p, pct);
+            PassengerRefund l = line(p, pct, feeBack);
             lines.add(l);
             total = total.add(l.refund());
             p.setStatus(BookingPassenger.CANCELLED);
             p.setQrValid(false);
-            p.setRefundAmount(l.refund());
+            p.setRefundAmount(l.fareRefund());
+            p.setFeeRefundAmount(l.feeRefund());
             p.setCancelledAt(now);
             TripSeat s = seatById.get(p.getTripSeatId());
             if (s != null && !BusTrip.CANCELLED.equals(trip.getStatus())) s.release();

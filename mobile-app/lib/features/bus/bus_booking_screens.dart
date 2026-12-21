@@ -758,10 +758,27 @@ class _PassengersScreenState extends State<PassengersScreen> {
         if (toDouble(q['birthdayDiscount']) > 0) KeyValueRow(context.tr('birthday_discount'), '− ${m('birthdayDiscount')}'),
         if (toDouble(q['loyaltyDiscount']) > 0) KeyValueRow(context.tr('loyalty_discount'), '− ${m('loyaltyDiscount')}'),
         if (toInt(q['cashbackPoints']) > 0) KeyValueRow(context.tr('cashback_points'), '${q['cashbackPoints']}'),
+        ...feeRows(q),
         const Divider(),
         KeyValueRow(context.tr('total'), m('totalAmount'), bold: true),
+        if (q['feeNote'] != null && toDouble(q['convenienceFee']) > 0)
+          Align(alignment: Alignment.centerLeft, child: Text('${q['feeNote']}', style: Theme.of(context).textTheme.bodySmall)),
         for (final n in notes) Align(alignment: Alignment.centerLeft, child: Text('• $n', style: Theme.of(context).textTheme.bodySmall)),
       ]),
     );
   }
+}
+
+/// Convenience fee and GST lines (Admin > Settings, BUS_FEES). Empty when the fee is off.
+/// Works for a quote (feeGstAmount) and a booking (same keys).
+List<Widget> feeRows(Map<String, dynamic> q) {
+  final fee = toDouble(q['convenienceFee']);
+  final gst = toDouble(q['feeGstAmount']);
+  final feeLabel = (q['feeLabel'] as String?) ?? 'Convenience fee';
+  final gstLabel = (q['gstLabel'] as String?) ?? 'GST';
+  final pct = toDouble(q['feeGstPercent']);
+  return [
+    if (fee > 0) KeyValueRow(feeLabel, Fmt.money(fee)),
+    if (gst > 0) KeyValueRow('$gstLabel ${pct == pct.roundToDouble() ? pct.toStringAsFixed(0) : pct}%', Fmt.money(gst)),
+  ];
 }

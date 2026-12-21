@@ -4,18 +4,20 @@ import { useAuth, useCan } from '../lib/auth';
 import { SUPER } from '../nav';
 import { DataTable, PageHeader, SelectField, StatTile, StatusBadge, Tabs, TextField, dateTime, display, money, useAsync } from '../ui/components';
 import { ApiTable, FormButton } from '../ui/resource';
-import { BusAnalytics, OperatorSettlements } from './BusPages';
+import { BusAnalytics, BusFeeReport, OperatorSettlements } from './BusPages';
 import { DashboardPage } from './DashboardPage';
 
 interface DriverSettlement { id: number; driverUserId: number; cycle: string; periodEnd: string; amount: number; entryCount: number; status: string; reference?: string; failureReason?: string; processedAt?: string; createdAt: string }
 
 export function SettlementsPage() {
-  const [tab, setTab] = useState<'drivers' | 'operators'>('drivers');
+  const [tab, setTab] = useState<'drivers' | 'operators' | 'fees'>('drivers');
+  const isSuper = useCan(SUPER);
   return (
     <>
       <PageHeader title="Settlements" subtitle="Money owed to drivers and bus operators. Bank transfers are made outside the app (no payout provider is connected – automatic payout is BLOCKED)." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'drivers', label: 'Driver settlements' }, { id: 'operators', label: 'Bus operator settlements' }]} />
-      {tab === 'drivers' ? <DriverSettlements /> : <OperatorSettlements />}
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'drivers', label: 'Driver settlements' }, { id: 'operators', label: 'Bus operator settlements' },
+        ...(isSuper ? [{ id: 'fees' as const, label: 'Bus convenience fee & GST' }] : [])]} />
+      {tab === 'drivers' ? <DriverSettlements /> : tab === 'fees' && isSuper ? <BusFeeReport /> : <OperatorSettlements />}
     </>
   );
 }

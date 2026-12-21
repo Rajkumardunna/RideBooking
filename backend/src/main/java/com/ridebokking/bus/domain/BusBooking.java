@@ -35,6 +35,10 @@ public class BusBooking {
     private BigDecimal loyaltyDiscount = BigDecimal.ZERO;
     private BigDecimal totalAmount;
     private BigDecimal refundedAmount = BigDecimal.ZERO;
+    /** Convenience fee and GST on it (RideBooking's money, not the operator's). Included in totalAmount. */
+    private BigDecimal convenienceFee = BigDecimal.ZERO;
+    private BigDecimal feeGstPercent = BigDecimal.ZERO;
+    private BigDecimal feeGstAmount = BigDecimal.ZERO;
     private String contactPhone;
     private String contactEmail;
     private Long paymentId;
