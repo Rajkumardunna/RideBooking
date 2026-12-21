@@ -64,6 +64,10 @@ const SETTING_LABELS: Record<string, { label: string; hint: string }> = {
   'ads.upi_name': { label: 'Name shown in the UPI app', hint: 'As in your bank account. - = RideBooking.' },
   'ads.gst_enabled': { label: 'Add GST on ads', hint: 'false = no GST line (default). true = GST % below is added to the plan price.' },
   'ads.gst_percent': { label: 'GST %', hint: 'Only used when "Add GST on ads" is true. Usually 18.' },
+  'ads.example_title': { label: 'Example ad: title', hint: 'Shown on the "Promote my business" form so advertisers know what to write. Example: Sri Sai Sweets, Kakinada.' },
+  'ads.example_line': { label: 'Example ad: one line', hint: 'Small text under the example title. Example: Kaja & pootharekulu, 10% off on 1 kg.' },
+  'ads.example_tap': { label: 'Example ad: tap opens', hint: 'Shown in the tips, like WhatsApp or Call.' },
+  'ads.example_image': { label: 'Example ad: photo link', hint: 'A photo link starting with https://. - = the built-in sweet shop picture.' },
 };
 
 export function AdPlansPage() {

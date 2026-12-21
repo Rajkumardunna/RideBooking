@@ -37,6 +37,23 @@ class AdvertiserAdIT extends IntegrationTestBase {
         String sa = login(TestAccounts.SUPER_ADMIN);
         setting(sa, "ads.upi_id", "-");
         setting(sa, "ads.gst_enabled", "false");
+        setting(sa, "ads.example_title", "Sri Sai Sweets, Kakinada");
+        setting(sa, "ads.example_image", "-");
+    }
+
+    @Test
+    void exampleAdWordsAndPhotoComeFromAdminSettings() throws Exception {
+        String sa = login(TestAccounts.SUPER_ADMIN);
+        get("/api/public/ad-plans", null).andExpect(jsonPath("$.example.title").value("Sri Sai Sweets, Kakinada"))
+                .andExpect(jsonPath("$.example.line").value("Kaja & pootharekulu, 10% off on 1 kg"))
+                .andExpect(jsonPath("$.example.tap").value("WhatsApp"))
+                .andExpect(jsonPath("$.example.imageUrl").doesNotExist());
+        setting(sa, "ads.example_title", "Ravi Mobiles, Guntur");
+        setting(sa, "ads.example_image", "https://cdn.example.com/shop.jpg");
+        putJson("/api/admin/settings/ads.example_image", sa, Map.of("value", "javascript:x", "reason", "IT")).andExpect(status().isBadRequest());
+        putJson("/api/admin/settings/ads.example_title", sa, Map.of("value", "x".repeat(61), "reason", "IT")).andExpect(status().isBadRequest());
+        get("/api/public/ad-plans", null).andExpect(jsonPath("$.example.title").value("Ravi Mobiles, Guntur"))
+                .andExpect(jsonPath("$.example.imageUrl").value("https://cdn.example.com/shop.jpg"));
     }
 
     private ResultActions upload(String url, String token, byte[] data) throws Exception {

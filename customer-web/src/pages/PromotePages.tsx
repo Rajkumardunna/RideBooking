@@ -9,7 +9,9 @@ import { PAGE_META } from '../seo';
 
 /** Plans from Admin > Ad plans and the price rules (GET /api/public/ad-plans). */
 export interface AdPlanInfo { id: number; name: string; days: number; price: number; gstAmount: number; total: number }
-export interface AdPlansResponse { enabled: boolean; payReady: boolean; gstEnabled: boolean; gstPercent: number; plans: AdPlanInfo[] }
+export interface AdPlansResponse { enabled: boolean; payReady: boolean; gstEnabled: boolean; gstPercent: number; plans: AdPlanInfo[]; example?: AdExample | null }
+/** Example ad words and photo from Admin > Ad plans (imageUrl null = built-in picture). */
+export interface AdExample { title?: string | null; line?: string | null; tap?: string | null; imageUrl?: string | null }
 
 /** One of my ads (GET /api/ads/mine). */
 export interface MyAd {
@@ -91,6 +93,17 @@ export function formFromAd(a: MyAd): AdForm {
   };
 }
 
+/** Admin's example ad, with the built-in Sri Sai Sweets text and picture for anything not set. */
+export function exampleAd(e?: AdExample | null) {
+  const t = (v?: string | null) => (v && v.trim() && v.trim() !== '-' ? v.trim() : null);
+  return {
+    title: t(e?.title) ?? EXAMPLE_AD.title,
+    subtitle: t(e?.line) ?? EXAMPLE_AD.subtitle,
+    tap: t(e?.tap) ?? EXAMPLE_AD.tap,
+    image: t(e?.imageUrl),
+  };
+}
+
 /** Form values to edit an ad: a waiting change (if any) is shown, else the ad as it is now. Dates stay as they are. */
 export function editFormFromAd(a: MyAd): AdForm {
   const p = a.pendingEdit;
@@ -163,6 +176,7 @@ export function PromotePage() {
     if (data?.plans.length && !f.planId) set('planId', String((data.plans.find((p) => p.days >= 28) ?? data.plans[0]).id));
   }, [data]);
   // While editing, the plan cannot change (it is paid); its days come from the ad itself
+  const ex = exampleAd(data?.example);
   const plan = editing ? { id: editing.planId ?? 0, name: editing.planName, days: editing.days, price: editing.price, gstAmount: editing.gstAmount, total: editing.total }
     : data?.plans.find((p) => String(p.id) === f.planId);
   const canChangeDate = !editing || editing.canChangeDate === true;
@@ -347,14 +361,14 @@ export function PromotePage() {
                   <div className="card card-pad ad-example" aria-label="Example ad">
                     <b>Example: how a good ad looks</b>
                     <div className="ad-card preview">
-                      <span className="ad-card-img"><img src={EXAMPLE_AD.image} alt="Example ad photo: sweet shop" /><span className="banner-ad-label left">Ad</span></span>
-                      <span className="ad-card-body"><span className="ad-card-title">{EXAMPLE_AD.title}</span><span className="ad-card-sub muted small">{EXAMPLE_AD.subtitle}</span></span>
+                      <span className="ad-card-img"><img src={ex.image ? api.abs(ex.image) : EXAMPLE_AD.image} alt="Example ad photo" /><span className="banner-ad-label left">Ad</span></span>
+                      <span className="ad-card-body"><span className="ad-card-title">{ex.title}</span><span className="ad-card-sub muted small">{ex.subtitle}</span></span>
                     </div>
                     <ul className="small muted ad-example-tips">
                       <li><b>Photo:</b> a clear, wide photo of your shop or product (no small text on it).</li>
-                      <li><b>Title:</b> your shop name and place, like “{EXAMPLE_AD.title}”.</li>
-                      <li><b>One line:</b> your offer, like “{EXAMPLE_AD.subtitle}”.</li>
-                      <li><b>Tap:</b> {EXAMPLE_AD.tap}, so customers can message you in one tap.</li>
+                      <li><b>Title:</b> your shop name and place, like “{ex.title}”.</li>
+                      <li><b>One line:</b> your offer, like “{ex.subtitle}”.</li>
+                      <li><b>Tap:</b> {ex.tap}, so customers can message you in one tap.</li>
                     </ul>
                   </div>
                 )}

@@ -115,6 +115,7 @@ public class AdvertiserAdService {
         m.put("payReady", upiId() != null);
         m.put("gstEnabled", gst.signum() > 0);
         m.put("gstPercent", gst);
+        m.put("example", example());
         m.put("plans", plans.findByActiveTrueOrderBySortOrderAscIdAsc().stream().map(p -> {
             Map<String, Object> v = new LinkedHashMap<>();
             v.put("id", p.getId());
@@ -127,6 +128,17 @@ public class AdvertiserAdService {
             return v;
         }).toList());
         return m;
+    }
+
+    /** Example ad on the form (Admin > Ad plans settings). imageUrl null = the website's built-in picture. */
+    Map<String, Object> example() {
+        Map<String, Object> e = new LinkedHashMap<>();
+        e.put("title", settings.getString("ads.example_title", "Sri Sai Sweets, Kakinada"));
+        e.put("line", settings.getString("ads.example_line", "Kaja & pootharekulu, 10% off on 1 kg"));
+        e.put("tap", settings.getString("ads.example_tap", "WhatsApp"));
+        String img = settings.getString("ads.example_image", "-").trim();
+        e.put("imageUrl", img.isEmpty() || "-".equals(img) ? null : img);
+        return e;
     }
 
     static BigDecimal gstOn(BigDecimal price, BigDecimal percent) {

@@ -98,6 +98,20 @@ public class SettingsService {
             case "ads.upi_name" -> {
                 if (v.length() > 60) throw ApiException.badRequest("VALIDATION_FAILED", "Name is too long (max 60)");
             }
+            case "ads.example_title" -> {
+                if (v.length() < 2 || v.length() > 60) throw ApiException.badRequest("VALIDATION_FAILED", "Example title must be 2 to 60 letters");
+            }
+            case "ads.example_line" -> {
+                if (v.length() > 100) throw ApiException.badRequest("VALIDATION_FAILED", "Example line is too long (max 100)");
+            }
+            case "ads.example_tap" -> {
+                if (v.length() > 30) throw ApiException.badRequest("VALIDATION_FAILED", "Example tap is too long (max 30)");
+            }
+            case "ads.example_image" -> {
+                if (!v.equals("-") && !v.matches("(https://[^\\s]{3,490}|/api/public/ad-images/[a-f0-9]{32}\\.(jpg|png))")) {
+                    throw ApiException.badRequest("INVALID_IMAGE_URL", "Use a photo link starting with https:// (or - for the built-in picture)");
+                }
+            }
             case "ads.gst_percent" -> {
                 BigDecimal p = new BigDecimal(v);
                 if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(28)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "GST % must be between 0 and 28");

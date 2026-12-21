@@ -5,7 +5,7 @@ import { AppRoutes } from '../App';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider } from '../lib/auth';
 import { addDays, today } from '../lib/format';
-import { checkAdForm, checkEditForm, editFormFromAd, editNotice, emptyAdForm, EXAMPLE_AD, formFromAd, isPhone, MyAd } from '../pages/PromotePages';
+import { checkAdForm, checkEditForm, editFormFromAd, editNotice, emptyAdForm, EXAMPLE_AD, exampleAd, formFromAd, isPhone, MyAd } from '../pages/PromotePages';
 import { bannerTarget } from '../ui/BannerAds';
 
 class MemStorage implements Storage {
@@ -149,7 +149,10 @@ describe('Promote my business', () => {
     renderAt('/promote', true);
     const ex = await screen.findByLabelText('Example ad');
     expect(within(ex).getByText(EXAMPLE_AD.title)).toBeInTheDocument();
-    expect(within(ex).getByAltText('Example ad photo: sweet shop').getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    expect(within(ex).getByAltText('Example ad photo').getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    expect(exampleAd(null)).toEqual({ title: EXAMPLE_AD.title, subtitle: EXAMPLE_AD.subtitle, tap: 'WhatsApp', image: null });
+    expect(exampleAd({ title: 'Ravi Mobiles, Guntur', line: '-', imageUrl: 'https://cdn.test/s.jpg' }))
+      .toEqual({ title: 'Ravi Mobiles, Guntur', subtitle: EXAMPLE_AD.subtitle, tap: 'WhatsApp', image: 'https://cdn.test/s.jpg' });
     expect(editNotice({ ...AD })).toBe('You can change anything until you pay.');
     expect(editNotice({ ...LIVE_AD, nextEditNeedsApproval: false })).toMatch(/first change after approval goes live at once.*Paid dates, plan and city stay the same/);
     expect(editNotice(LIVE_AD)).toMatch(/needs our team's OK/);
