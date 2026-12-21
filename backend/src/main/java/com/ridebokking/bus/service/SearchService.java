@@ -251,7 +251,8 @@ public class SearchService {
         List<TripSeat> all = seats.findByTripIdOrderByDeckAscRowNoAscColNoAsc(tripId);
         boolean genderRule = settings.getBool(SeatGenderRule.SETTING, true);
         return all.stream().map(s -> {
-            String status = s.getStatus();
+            // A cancelled trip cannot be booked: show every seat as blocked, not as free.
+            String status = BusTrip.CANCELLED.equals(t.getStatus()) ? TripSeat.BLOCKED : s.getStatus();
             boolean mine = false;
             if (TripSeat.LOCKED.equals(status)) {
                 boolean expired = s.getLockExpiresAt() != null && s.getLockExpiresAt().isBefore(now) && s.getBookingId() == null;

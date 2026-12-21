@@ -25,6 +25,6 @@ class ConvenienceFeesTest {
     void ticketFareTextShowsFeeAndGst() {
         assertThat(TicketPdf.fareText(new BigDecimal("599"), BigDecimal.ZERO, BigDecimal.ZERO, "Convenience fee", "GST")).isEqualTo("Rs. 599");
         assertThat(TicketPdf.fareText(new BigDecimal("599"), new BigDecimal("15"), new BigDecimal("2.70"), "Convenience fee", "GST"))
-                .isEqualTo("Rs. 599 + Convenience fee Rs. 15 + GST Rs. 2.7 = Rs. 616.7");
+                .isEqualTo("Rs. 599 + Convenience fee Rs. 15 + GST Rs. 2.70 = Rs. 616.70");
     }
 }

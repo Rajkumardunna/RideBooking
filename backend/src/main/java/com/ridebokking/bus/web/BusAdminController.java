@@ -7,6 +7,7 @@ import com.ridebokking.bus.repo.BusRepositories.PricingRuleRepository;
 import com.ridebokking.bus.repo.BusRepositories.ResaleRepository;
 import com.ridebokking.bus.repo.BusRepositories.RouteRepository;
 import com.ridebokking.bus.repo.BusRepositories.StopRepository;
+import com.ridebokking.bus.repo.BusRepositories.TripRepository;
 import com.ridebokking.geo.AdminScope;
 import com.ridebokking.bus.service.*;
 import com.ridebokking.common.ApiException;
@@ -40,6 +41,8 @@ public class BusAdminController {
     private final RouteRepository routes;
     private final StopRepository stops;
     private final AdminScope scope;
+    @org.springframework.beans.factory.annotation.Autowired
+    private TripRepository tripRepo;
     private final SettingsService settings;
 
     /** Super Admin switch (System Configuration, BUS): may City Admins approve/reject operators of their cities? */
@@ -174,12 +177,15 @@ public class BusAdminController {
     @GetMapping("/bookings")
     public Page<BookingService.BookingView> bookings(@RequestParam(required = false) String status, @RequestParam(required = false) String ref,
                                                      @RequestParam(required = false) Long operatorId, @RequestParam(defaultValue = "0") int page) {
-        return bookingRepo.adminSearch(status, ref, operatorId != null, operatorId, PageRequest.of(page, 30)).map(b -> bookings.view(b, null));
+        return bookingRepo.adminSearchInCities(status, ref, operatorId != null, operatorId, !scope.isCityLimited(), scope.queryCities(),
+                PageRequest.of(page, 30)).map(b -> bookings.view(b, null));
     }
 
     @GetMapping("/bookings/{id}")
     public BookingService.BookingView booking(@PathVariable Long id) {
-        return bookings.view(bookingRepo.findById(id).orElseThrow(() -> ApiException.notFound("Booking")), null);
+        BusBooking b = bookingRepo.findById(id).orElseThrow(() -> ApiException.notFound("Booking"));
+        checkTripCity(b.getTripId());
+        return bookings.view(b, null);
     }
 
     public record OverrideRequest(List<Long> passengerIds, int refundPercent, String reason) {}
@@ -187,6 +193,7 @@ public class BusAdminController {
     @PostMapping("/bookings/{id}/cancel")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public CancellationService.CancelResult cancelBooking(@PathVariable Long id, @RequestBody OverrideRequest r) {
+        checkTripCity(bookingRepo.findById(id).orElseThrow(() -> ApiException.notFound("Booking")).getTripId());
         return cancellations.adminCancel(CurrentUser.id(), id, r.passengerIds(), r.refundPercent(), r.reason());
     }
 
@@ -195,7 +202,19 @@ public class BusAdminController {
     @PostMapping("/trips/{tripId}/cancel")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','CITY_ADMIN')")
     public Map<String, Object> cancelTrip(@PathVariable Long tripId, @RequestBody ReasonRequest r) {
+        checkTripCity(tripId);
         return cancellations.adminCancelTrip(CurrentUser.id(), tripId, r.reason());
+    }
+
+    /** City rule for cancelling: a city-limited admin may only cancel trips whose route starts or ends in one of their cities. */
+    private void checkTripCity(Long tripId) {
+        List<Long> cities = scope.cityFilter();
+        if (cities == null) return;
+        BusTrip trip = tripRepo.findById(tripId).orElseThrow(() -> ApiException.notFound("Trip"));
+        BusRoute route = routes.findById(trip.getRouteId()).orElse(null);
+        if (route == null || !(cities.contains(route.getFromCityId()) || cities.contains(route.getToCityId()))) {
+            throw ApiException.forbidden("This trip is not in your cities");
+        }
     }
 
     /** Resale listings: for one trip, or (without tripId) the newest 200 across all trips, optionally by status. */

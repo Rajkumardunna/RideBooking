@@ -196,7 +196,7 @@ public final class TicketPdf {
         grid.addCell(c);
     }
 
-    /** "Rs. 599" or, with a convenience fee, "Rs. 599 + Convenience fee Rs. 15 + GST Rs. 2.7 = Rs. 616.7". */
+    /** "Rs. 599" or, with a convenience fee, "Rs. 599 + Convenience fee Rs. 15 + GST Rs. 2.70 = Rs. 616.70". */
     static String fareText(BigDecimal fare, BigDecimal fee, BigDecimal gst, String feeLabel, String gstLabel) {
         BigDecimal f = zero(fee), g = zero(gst);
         if (fare == null || f.add(g).signum() == 0) return money(fare);
@@ -208,7 +208,12 @@ public final class TicketPdf {
     private static BigDecimal zero(BigDecimal b) { return b == null ? BigDecimal.ZERO : b; }
     private static String nz(String s) { return s == null || s.isBlank() ? "-" : s; }
     private static String when(Instant i) { return i == null ? "-" : WHEN.format(i); }
-    private static String money(BigDecimal b) { return b == null ? "-" : "Rs. " + b.stripTrailingZeros().toPlainString(); }
+    /** Whole rupees without paise ("Rs. 599"), otherwise always two decimals ("Rs. 2.70", never "Rs. 2.7"). */
+    private static String money(BigDecimal b) {
+        if (b == null) return "-";
+        BigDecimal s = b.stripTrailingZeros();
+        return "Rs. " + (s.scale() <= 0 ? s.setScale(0).toPlainString() : b.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+    }
     private static String gender(String g) {
         if (g == null) return "-";
         return switch (g) { case "MALE" -> "Male"; case "FEMALE" -> "Female"; default -> "Other"; };

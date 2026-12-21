@@ -733,7 +733,7 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
 .help-zone .help-row { margin-top: 0; }
 .help-zone .city-links { margin-top: 28px; }
 @media (max-width: 900px) {
-  .quick-zone.two { grid-template-columns: 1fr; gap: 28px; }
+  .quick-zone.two { grid-template-columns: minmax(0, 1fr); gap: 28px; }
 }
 @media (max-width: 640px) {
   .home-zone { margin-top: 36px; }

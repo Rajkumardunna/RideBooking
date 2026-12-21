@@ -164,6 +164,16 @@ public final class BusRepositories {
             order by b.createdAt desc
             """)
         Page<BusBooking> adminSearch(String status, String ref, boolean opFilter, Long op, Pageable p);
+        /** Admin list: like adminSearch, and for a city-limited admin only trips whose route starts or ends in one of their cities. */
+        @Query("""
+            select b from BusBooking b where (cast(:status as string) is null or b.status = :status)
+              and (cast(:ref as string) is null or b.bookingRef = :ref)
+              and (:opFilter = false or b.tripId in (select t.id from BusTrip t where t.operatorId = :op))
+              and (:allCities = true or b.tripId in (select t.id from BusTrip t, BusRoute r where t.routeId = r.id
+                   and (r.fromCityId in :cities or r.toCityId in :cities)))
+            order by b.createdAt desc
+            """)
+        Page<BusBooking> adminSearchInCities(String status, String ref, boolean opFilter, Long op, boolean allCities, Collection<Long> cities, Pageable p);
         List<BusBooking> findByCorporateAccountIdOrderByCreatedAtDesc(Long accountId);
     }
 

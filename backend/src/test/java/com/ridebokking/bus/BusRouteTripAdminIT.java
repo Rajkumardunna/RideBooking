@@ -121,4 +121,45 @@ class BusRouteTripAdminIT extends BusItSupport {
         found = read(postJson("/api/public/bus/search", null, search).andExpect(status().isOk()), "$[?(@.tripId==" + t.getId() + ")]");
         assertThat(found).hasSize(1);
     }
+
+    @Test
+    void cityAdminCancelsOnlyTripsOfTheirCitiesAndCancelledTripShowsNoFreeSeats() throws Exception {
+        String owner = login(TestAccounts.OPERATOR_OWNER);
+        Long blr = cities.findByCodeIgnoreCase("BLR").orElseThrow().getId();
+        Long maa = cities.findByCodeIgnoreCase("MAA").orElseThrow().getId();
+        String tag = java.util.UUID.randomUUID().toString().substring(0, 6);
+        Number routeId = read(postJson("/api/operator/routes", owner, Map.of("fromCityId", blr, "toCityId", maa, "distanceKm", 350, "durationMinutes", 360,
+                "stops", List.of(
+                        Map.of("cityId", blr, "name", "IT Majestic " + tag, "address", "Majestic", "latitude", 12.9767, "longitude", 77.5713,
+                                "stopType", "BOARDING", "minutesFromStart", 0),
+                        Map.of("cityId", maa, "name", "IT CMBT " + tag, "address", "CMBT", "latitude", 13.0694, "longitude", 80.1948,
+                                "stopType", "DROPPING", "minutesFromStart", 360))))
+                .andExpect(status().isOk()), "$.route.id");
+        BusTrip hydTrip = newTrip(70);
+        BusTrip other = inventory.createTripInternal(op1(), routeId.longValue(), hydTrip.getBusId(), Instant.now().plus(Duration.ofHours(120)),
+                new BigDecimal("900"), null);
+
+        String ca = login(TestAccounts.CITY_ADMIN_HYD);
+        // City Admin sees bookings of their city only (list and detail)
+        String cust = login(TestAccounts.CUSTOMER_MALE);
+        long hydBooking = bookAndPay(cust, hydTrip.getId(), pax("U7", "Ravi", 30, "MALE"));
+        long otherBooking = bookAndPay(cust, other.getId(), pax("U7", "Ravi", 30, "MALE"));
+        List<Number> seen = read(get("/api/admin/bus/bookings", ca).andExpect(status().isOk()), "$.content[*].id");
+        assertThat(seen.stream().map(Number::longValue).toList()).contains(hydBooking).doesNotContain(otherBooking);
+        get("/api/admin/bus/bookings/" + otherBooking, ca).andExpect(status().isForbidden());
+        get("/api/admin/bus/bookings/" + hydBooking, ca).andExpect(status().isOk());
+        List<Number> all = read(get("/api/admin/bus/bookings", login(TestAccounts.SUPER_ADMIN)), "$.content[*].id");
+        assertThat(all.stream().map(Number::longValue).toList()).contains(hydBooking, otherBooking);
+
+        postJson("/api/admin/bus/trips/" + other.getId() + "/cancel", ca, Map.of("reason", "IT not my city"))
+                .andExpect(status().isForbidden());
+        postJson("/api/admin/bus/trips/" + hydTrip.getId() + "/cancel", ca, Map.of("reason", "IT road closed"))
+                .andExpect(status().isOk());
+        // Super Admin may cancel any city's trip
+        postJson("/api/admin/bus/trips/" + other.getId() + "/cancel", login(TestAccounts.SUPER_ADMIN), Map.of("reason", "IT"))
+                .andExpect(status().isOk());
+
+        List<String> statuses = read(get("/api/public/bus/trips/" + hydTrip.getId() + "/seats", null).andExpect(status().isOk()), "$[*].status");
+        assertThat(statuses).isNotEmpty().allMatch("BLOCKED"::equals);
+    }
 }
