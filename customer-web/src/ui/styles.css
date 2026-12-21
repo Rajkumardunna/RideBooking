@@ -36,7 +36,7 @@ p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: -999px; top: 8px; background: var(--surface); padding: 8px 12px; border-radius: 8px; z-index: 100; }
 .skip:focus { left: 8px; }
-.container { width: min(1180px, 100% - 32px); margin-inline: auto; }
+.container { width: min(1280px, 100% - 32px); margin-inline: auto; }
 .page { padding: 24px 0 56px; }
 .narrow { width: min(860px, 100% - 32px); }
 .muted { color: var(--text-2); }
@@ -638,3 +638,54 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
 }
 .ad-example .ad-card { margin-top: 8px; max-width: 320px; }
 .ad-example-tips { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+
+/* Home: services first (21-Dec-2026). Big service tiles in the hero switch the search form. */
+.hero { padding: 30px 0 40px; }
+.hero-copy { max-width: none; margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
+.hero-copy > :not(.hero-app) { flex-basis: 100%; }
+.hero-copy .lead { flex: 1 1 520px; }
+.hero h1 { font-size: clamp(28px, 4vw, 44px); }
+.hero-app { margin-top: 0; }
+.search-card { padding: 20px 22px 24px; }
+.svc-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.svc-tabs.n2 { grid-template-columns: repeat(2, 1fr); }
+.svc-tabs.n1 { grid-template-columns: 1fr; }
+.svc-tab { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 16px; border: 2px solid var(--border); background: var(--surface-2);
+  font: inherit; color: var(--text); cursor: pointer; text-align: left; transition: border-color .15s, background .15s, box-shadow .15s; }
+.svc-tab:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.svc-tab.on { background: var(--surface); border-color: var(--accent); box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 22%, transparent); }
+.svc-tab-icon { width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center; color: #fff; flex: none; }
+.st-bus .svc-tab-icon { background: var(--bus); }
+.st-carpool .svc-tab-icon { background: var(--carpool); }
+.st-local .svc-tab-icon { background: var(--local); }
+.svc-tab-text { display: flex; flex-direction: column; min-width: 0; }
+.svc-tab-title { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.svc-tab-sub { font-size: 14px; color: var(--text-2); }
+.svc-tab.on .svc-tab-title { color: var(--accent); }
+.search-card .search-form { margin-top: 18px; }
+.search-card .field label { font-size: 14px; }
+.search-card .input { min-height: 52px; font-size: 16px; }
+.search-card .swap-btn { height: 52px; width: 46px; }
+.search-card .search-go { height: 54px; font-size: 17px; padding-inline: 26px; }
+.search-card .local-cta h2 { font-size: 22px; }
+.home-page { padding-top: 22px; }
+.home-page > .top-banner { padding-top: 0; margin-top: 24px; }
+.trust-item { padding: 16px 18px; gap: 14px; }
+.trust-item b { font-size: 16px; }
+.trust-icon { width: 48px; height: 48px; border-radius: 14px; }
+@media (max-width: 820px) {
+  .svc-tabs, .svc-tabs.n2 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .svc-tab { flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 12px 6px; }
+  .svc-tab-text { align-items: center; }
+  .svc-tab-icon { width: 44px; height: 44px; border-radius: 13px; }
+  .svc-tab-title { font-size: 15px; }
+  .svc-tab-sub { font-size: 11.5px; }
+  .hero { padding: 20px 0 26px; }
+}
+@media (max-width: 420px) { .svc-tab-sub { display: none; } .svc-tab-title { font-size: 13.5px; } }
+@media (max-width: 640px) {
+  .hero .lead, .hero .eyebrow { display: none; }
+  .hero-copy { margin-bottom: 14px; gap: 10px; }
+  .hero-app { gap: 10px; }
+  .hero-app-btn { padding: 9px 14px; font-size: 14.5px; }
+}

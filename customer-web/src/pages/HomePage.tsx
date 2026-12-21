@@ -21,7 +21,7 @@ export function HomePage() {
   const apkUrl = (config as { latestRelease?: LatestRelease }).latestRelease?.apkUrl;
   const [picked, setTab] = useState<Tab>('bus');
   const services = useServices(api);
-  const tabs = ([['bus', 'BookTheBus', 'bus'], ['carpool', 'FriendlyRide', 'car'], ['local', 'LocalRide', 'bike']] as const)
+  const tabs = ([['bus', 'BookTheBus', 'bus', 'Bus tickets'], ['carpool', 'FriendlyRide', 'car', 'Shared car seats'], ['local', 'LocalRide', 'bike', 'Bike · Auto · Cab']] as const)
     .filter(([k]) => services[k]);
   // A service turned off in Admin > Cities has no tab; fall back to the first one shown.
   const tab: Tab | undefined = tabs.some(([k]) => k === picked) ? picked : tabs[0]?.[0];
@@ -36,7 +36,6 @@ export function HomePage() {
 
   return (
     <>
-      {ads.length > 0 && <div className="container top-banner"><BannerAds api={api} banners={ads} /></div>}
       <section className="hero">
         <div className="container">
           <div className="hero-copy">
@@ -53,10 +52,12 @@ export function HomePage() {
             )}
           </div>
           <div className="search-card">
-            <div className="seg" role="tablist" aria-label="Choose a service">
-              {tabs.map(([k, l, i]) => (
-                <button key={k} role="tab" aria-selected={tab === k} className={'seg-btn' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
-                  <Icon name={i} size={18} /><span>{l}</span>
+            {/* The three services are the main choice of the site: big tiles that also switch the search form. */}
+            <div className={'svc-tabs n' + tabs.length} role="tablist" aria-label="Choose a service">
+              {tabs.map(([k, l, i, sub]) => (
+                <button key={k} role="tab" aria-selected={tab === k} aria-label={l} className={'svc-tab st-' + k + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>
+                  <span className="svc-tab-icon"><Icon name={i} size={26} /></span>
+                  <span className="svc-tab-text"><span className="svc-tab-title">{l}</span><span className="svc-tab-sub">{sub}</span></span>
                 </button>
               ))}
             </div>
@@ -79,6 +80,7 @@ export function HomePage() {
 
       <div className="container page home-page">
         <TrustStrip />
+        {ads.length > 0 && <div className="top-banner"><BannerAds api={api} banners={ads} /></div>}
         {portal && (
           <div className="alert alert-info">You also have access to the <b>{portal}</b>. That is a separate website for staff; this site is for booking trips.</div>
         )}
@@ -88,11 +90,6 @@ export function HomePage() {
 
         <OffersRow api={api} banners={ads} />
 
-        <section className="services" aria-label="Services">
-          {services.bus && <ServiceCard to="/bus/search" icon="bus" tone="bus" title="BookTheBus" text="Compare operators, pick seats, choose boarding points and get an e-ticket." />}
-          {services.carpool && <ServiceCard to="/carpool" icon="car" tone="carpool" title="FriendlyRide" text="Share a car between cities with verified drivers. Offer your price per seat." />}
-          {services.local && <ServiceCard to="/ride" icon="bike" tone="local" title="LocalRide" text="Bike, Auto or Cab inside the city. See the fare before you book." />}
-        </section>
 
         {recent.length > 0 && (
           <section>
@@ -160,17 +157,6 @@ export function HomePage() {
         <CityLinks routes={routes.data ?? []} />
       </div>
     </>
-  );
-}
-
-function ServiceCard({ to, icon, tone, title, text }: { to: string; icon: string; tone: string; title: string; text: string }) {
-  return (
-    <Link to={to} className={'service svc-' + tone}>
-      <span className="service-icon"><Icon name={icon} size={24} /></span>
-      <span className="service-title">{title}</span>
-      <span className="muted small">{text}</span>
-      <span className="service-go">Open <Icon name="arrow" size={15} /></span>
-    </Link>
   );
 }
 
