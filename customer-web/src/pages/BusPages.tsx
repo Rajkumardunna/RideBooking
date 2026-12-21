@@ -29,18 +29,24 @@ export function BusResultsPage() {
   const { cities } = useCities(api);
   const from = Number(sp.get('from')) || 0;
   const to = Number(sp.get('to')) || 0;
+  // a town or village that is not a RideBooking city yet comes as fromPlace / toPlace (its name): no bus can run there
+  const fromPlace = from ? '' : (sp.get('fromPlace') ?? '').trim();
+  const toPlace = to ? '' : (sp.get('toPlace') ?? '').trim();
   const pax = Math.min(MAX_SEATS, Math.max(1, Number(sp.get('pax')) || 1));
   const ret = sp.get('ret') ?? '';
   const leg = sp.get('leg') === 'return' && ret ? 'return' : 'onward';
   const date = (leg === 'return' ? ret : sp.get('date')) ?? '';
   const [a, b] = leg === 'return' ? [to, from] : [from, to];
+  const [pa, pb] = leg === 'return' ? [toPlace, fromPlace] : [fromPlace, toPlace];
   const [sort, setSort] = useState('EARLIEST');
   const [ac, setAc] = useState<boolean | null>(null);
   const [seatType, setSeatType] = useState<string | null>(null);
   const [compare, setCompare] = useState<number[]>([]);
   const [showCompare, setShowCompare] = useState(false);
-  const name = (id: number) => cities.find((c) => c.id === id)?.name ?? '…';
+  const cityName = (id: number) => cities.find((c) => c.id === id)?.name ?? '…';
+  const name = (id: number, place?: string) => (id ? cityName(id) : (place ?? '').split(',')[0] || '…');
 
+  const chosen = !!((a || pa) && (b || pb) && date);
   const ready = !!(a && b && date);
   const results = useAsync(async () => {
     if (!ready) return [] as TripCard[];
@@ -58,10 +64,19 @@ export function BusResultsPage() {
 
   return (
     <div className="container page">
-      <details className="card card-pad modify" open={!ready}>
-        <summary><Icon name="search" size={18} />{ready ? <><b>{name(a)} → {name(b)}</b><span className="muted"> · {fmtDate(date)} · {pax} passenger{pax > 1 ? 's' : ''}</span></> : 'Search buses'}<span className="link">Modify</span></summary>
-        <div className="mt"><BusSearchForm key={sp.toString()} initial={{ from: from || undefined, to: to || undefined, date: sp.get('date') ?? undefined, ret, pax }} /></div>
+      <details className="card card-pad modify" open={!chosen}>
+        <summary><Icon name="search" size={18} />{chosen ? <><b>{name(a, pa)} → {name(b, pb)}</b><span className="muted"> · {fmtDate(date)} · {pax} passenger{pax > 1 ? 's' : ''}</span></> : 'Search buses'}<span className="link">Modify</span></summary>
+        <div className="mt"><BusSearchForm key={sp.toString()} initial={{ from: from || undefined, to: to || undefined, fromPlace: fromPlace || undefined, toPlace: toPlace || undefined, date: sp.get('date') ?? undefined, ret, pax }} /></div>
       </details>
+
+      {chosen && !ready && (
+        <section className="mt" aria-label="Buses" data-testid="no-route">
+          <Empty icon="bus" title="No buses found">
+            <span>No bus operator on RideBooking runs a bus from {name(a, pa)} to {name(b, pb)} yet.</span>
+            <div className="mt small muted">Try the nearest town or city on your route, or check again later: new bus routes are added often.</div>
+          </Empty>
+        </section>
+      )}
 
       {ready && (
         <>

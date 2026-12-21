@@ -720,5 +720,12 @@
   "home_where_to_sub": "బైక్, ఆటో, క్యాబ్ ఛార్జీలు పోల్చండి",
   "home_seat_count": "{count} సీటు(లు)",
   "home_bus_offers": "మీ కోసం బస్ ఆఫర్లు",
-  "offer_code_copied": "కోడ్ {code} కాపీ అయింది"
+  "offer_code_copied": "కోడ్ {code} కాపీ అయింది",
+  "search_place_hint": "నగరం, పట్టణం లేదా గ్రామం పేరు టైప్ చేయండి",
+  "type_two_letters": "ఊరి పేరులో కనీసం 2 అక్షరాలు టైప్ చేయండి",
+  "bus_place_not_found": "ఆ పేరుతో ఊరు దొరకలేదు. స్పెల్లింగ్ చూడండి.",
+  "buses_tag": "బస్సులు",
+  "no_route_title": "బస్సులు దొరకలేదు",
+  "no_route_help": "RideBooking లో {from} నుండి {to} కి ఇంకా ఏ బస్ ఆపరేటర్ బస్సు నడపడం లేదు. మీ మార్గంలో దగ్గరి పట్టణం లేదా నగరం ప్రయత్నించండి.",
+  "change_places": "ఊర్లు మార్చండి"
 }

@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
-import '../../ui/city_picker.dart';
+import '../../ui/bus_place_picker.dart';
 import '../../ui/theme.dart';
 import '../bus/bus_search_screen.dart';
 import '../friendly/friendly_home_screen.dart';
@@ -76,7 +76,7 @@ class _HomeBusCardState extends State<HomeBusCard> {
   }
 
   Future<void> _pick(bool from) async {
-    final c = await pickCity(context, title: context.tr(from ? 'from' : 'to'));
+    final c = await pickBusPlace(context, title: context.tr(from ? 'from' : 'to'));
     if (c == null || !mounted) return;
     setState(() {
       if (from) {
@@ -108,7 +108,7 @@ class _HomeBusCardState extends State<HomeBusCard> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('choose_both_cities'))));
       return;
     }
-    if (f.id == t.id) {
+    if (sameBusPlace(f, t)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('same_city_error'))));
       return;
     }

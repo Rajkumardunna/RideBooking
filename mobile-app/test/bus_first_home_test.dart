@@ -32,6 +32,13 @@ void main() {
   Future<http.Response?> server(http.Request r) async {
     final p = r.url.path;
     if (p == '/api/public/cities') return _ok(cities);
+    if (p == '/api/public/bus/places') {
+      final q = r.url.queryParameters['q']!.toLowerCase();
+      return _ok([
+        for (final c in cities)
+          if ('${c['name']}'.toLowerCase().startsWith(q)) {'cityId': c['id'], 'name': c['name'], 'state': c['state'], 'kind': 'CITY', 'busesRun': true},
+      ]);
+    }
     if (p.endsWith('/bus/search')) {
       searched = jsonDecode(r.body) as Map<String, dynamic>;
       return _ok(const []);
@@ -83,8 +90,11 @@ void main() {
     await tester.pump();
     expect(find.text('Please choose both cities'), findsOneWidget);
 
-    // Choose To from the city list.
+    // Choose To: type a few letters (any place in India is searched).
     await tester.tap(find.byKey(const Key('home_bus_to')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('bus_place_query')), 'hyd');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ListTile, 'Hyderabad'));
     await tester.pumpAndSettle();

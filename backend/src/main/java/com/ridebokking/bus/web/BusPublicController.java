@@ -3,6 +3,7 @@ package com.ridebokking.bus.web;
 import com.ridebokking.bus.domain.BookingPassenger;
 import com.ridebokking.bus.domain.BusOffer;
 import com.ridebokking.bus.repo.BusRepositories.PassengerRepository;
+import com.ridebokking.bus.service.BusPlaceSearch;
 import com.ridebokking.bus.service.InventoryService;
 import com.ridebokking.bus.service.OfferService;
 import com.ridebokking.bus.service.SearchService;
@@ -26,8 +27,11 @@ public class BusPublicController {
     private final OfferService offers;
     private final PassengerRepository passengers;
     private final InventoryService inventory;
+    private final BusPlaceSearch places;
 
-    public BusPublicController(SearchService search, OfferService offers, PassengerRepository passengers, InventoryService inventory) {
+    public BusPublicController(SearchService search, OfferService offers, PassengerRepository passengers, InventoryService inventory,
+                               BusPlaceSearch places) {
+        this.places = places;
         this.search = search;
         this.offers = offers;
         this.passengers = passengers;
@@ -41,6 +45,14 @@ public class BusPublicController {
     @GetMapping("/cancellation-rules")
     public List<RefundTier> cancellationRules() {
         return inventory.tiers(null).stream().map(r -> new RefundTier(r.getHoursBeforeMin(), r.getRefundPercent())).toList();
+    }
+
+    /** From / To suggestions while typing: RideBooking cities first, then any town or village in India (at least 2 letters).
+     *  state (optional) lists places in the customer's own state before the same name elsewhere. */
+    @GetMapping("/places")
+    public List<BusPlaceSearch.PlaceOption> places(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) String state,
+                                                   @RequestParam(defaultValue = "20") int limit) {
+        return places.search(q, state, limit);
     }
 
     @PostMapping("/search")

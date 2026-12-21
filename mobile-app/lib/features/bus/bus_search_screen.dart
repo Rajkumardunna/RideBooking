@@ -5,7 +5,7 @@ import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
-import '../../ui/city_picker.dart';
+import '../../ui/bus_place_picker.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../friendly/friendly_home_screen.dart' show SeatStepper;
@@ -31,7 +31,7 @@ class _BusSearchScreenState extends State<BusSearchScreen> {
       showInfo(context, context.tr('choose_both_cities'));
       return;
     }
-    if (f.id == t.id) {
+    if (sameBusPlace(f, t)) {
       showInfo(context, context.tr('same_city_error'));
       return;
     }
@@ -46,7 +46,7 @@ class _BusSearchScreenState extends State<BusSearchScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('BookTheBus')),
       body: ListView(padding: const EdgeInsets.all(RbSpace.lg), children: [
-        CityField(label: context.tr('from'), city: _from, onChanged: (c) => setState(() => _from = c)),
+        BusPlaceField(label: context.tr('from'), place: _from, onChanged: (c) => setState(() => _from = c)),
         Align(
           alignment: Alignment.centerRight,
           child: IconButton(
@@ -59,7 +59,7 @@ class _BusSearchScreenState extends State<BusSearchScreen> {
             }),
           ),
         ),
-        CityField(label: context.tr('to'), city: _to, icon: Icons.flag_outlined, onChanged: (c) => setState(() => _to = c)),
+        BusPlaceField(label: context.tr('to'), place: _to, icon: Icons.flag_outlined, onChanged: (c) => setState(() => _to = c)),
         const SizedBox(height: RbSpace.md),
         Wrap(spacing: 8, children: [
           for (final d in [0, 1, 2])
@@ -173,6 +173,13 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
   @override
   Widget build(BuildContext context) {
     final api = context.read<AppState>().api;
+    if (isUnlistedPlace(widget.from) || isUnlistedPlace(widget.to)) {
+      // a town or village with no RideBooking city: no bus can run there yet, so there is nothing to ask the server
+      return Scaffold(
+        appBar: AppBar(title: Text('${widget.from.name} → ${widget.to.name}')),
+        body: NoRouteView(from: widget.from, to: widget.to),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text('${widget.from.name} → ${widget.to.name}')),
       body: Column(children: [
@@ -250,6 +257,31 @@ class _BusResultsScreenState extends State<BusResultsScreen> {
         ),
       ]),
     );
+  }
+}
+
+/// Shown when From or To is a town or village where no bus operator runs a bus on RideBooking yet.
+class NoRouteView extends StatelessWidget {
+  const NoRouteView({super.key, required this.from, required this.to});
+  final City from;
+  final City to;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return ListView(padding: const EdgeInsets.all(RbSpace.lg), children: [
+      const Icon(Icons.directions_bus_outlined, size: 56, color: RbService.bus),
+      const SizedBox(height: RbSpace.sm),
+      Text(context.tr('no_route_title'), key: const Key('no_route'), textAlign: TextAlign.center, style: t.titleMedium),
+      const SizedBox(height: 6),
+      Text(context.tr('no_route_help', {'from': from.name, 'to': to.name}), textAlign: TextAlign.center, style: t.bodyMedium),
+      const SizedBox(height: RbSpace.lg),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.pop(context),
+        icon: const Icon(Icons.edit_location_alt_outlined),
+        label: Text(context.tr('change_places')),
+      ),
+    ]);
   }
 }
 

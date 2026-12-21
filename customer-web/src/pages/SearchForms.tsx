@@ -1,7 +1,7 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { City, rememberSearch, useCities } from '../lib/data';
+import { City, loadCities, rememberSearch, useCities } from '../lib/data';
 import { today } from '../lib/format';
 import { Icon } from '../ui/Icon';
 
@@ -19,14 +19,112 @@ export function CitySelect({ id, label, value, onChange, cities, exclude }: {
   );
 }
 
-/** BookTheBus search: from / to / date / optional return date / passengers. */
-export function BusSearchForm({ initial }: { initial?: { from?: number; to?: number; date?: string; ret?: string; pax?: number } }) {
+/** One From / To place for bus search: a RideBooking city (has cityId, buses can run) or any town / village in India. */
+export interface BusPlace {
+  cityId?: number; name: string; subDistrict?: string; district?: string; state?: string;
+  kind?: 'CITY' | 'TOWN' | 'VILLAGE'; busesRun?: boolean;
+}
+
+/** "Pothavaram, Nallajerla, East Godavari, Andhra Pradesh" (parts that are known). */
+export function placeLabel(p: BusPlace): string {
+  return [p.name, p.subDistrict, p.district, p.state].filter((x, i, a) => x && a.indexOf(x) === i).join(', ');
+}
+
+function samePlace(a: BusPlace, b: BusPlace) {
+  return a.cityId != null || b.cityId != null ? a.cityId === b.cityId : placeLabel(a) === placeLabel(b);
+}
+
+/** Query string part for one side: from=12 for a city, fromPlace=<label> for a town / village with no buses yet. */
+export function placeParam(side: 'from' | 'to', p: BusPlace): string {
+  return p.cityId != null ? `${side}=${p.cityId}` : `${side}Place=${encodeURIComponent(placeLabel(p))}`;
+}
+
+/** Type-ahead box over every town and village in India (GET /api/public/bus/places). */
+export function PlaceInput({ id, label, value, onChange }: { id: string; label: string; value: BusPlace | null; onChange: (p: BusPlace | null) => void }) {
   const { api } = useAuth();
-  const { cities: all, error } = useCities(api);
-  const cities = all.filter((c) => c.busEnabled !== false);
+  const listId = useId();
+  const [text, setText] = useState(value ? placeLabel(value) : '');
+  const [items, setItems] = useState<BusPlace[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const seq = useRef(0);
+  const typing = useRef(false);
+
+  // follow the chosen place (a link, swap, or a pick); typing clears the choice but keeps the letters
+  useEffect(() => {
+    if (value) setText(placeLabel(value));
+    else if (!typing.current) setText('');
+    typing.current = false;
+  }, [value]);
+
+  useEffect(() => {
+    const q = text.trim();
+    if (!open || q.length < 2 || (value && q === placeLabel(value))) { setItems([]); setState('idle'); return; }
+    const n = ++seq.current;
+    setState('loading');
+    const t = setTimeout(() => {
+      api.pub<BusPlace[]>('GET', `/api/public/bus/places?q=${encodeURIComponent(q)}&limit=12`)
+        .then((l) => { if (n === seq.current) { setItems(Array.isArray(l) ? l : []); setActive(0); setState('idle'); } })
+        .catch(() => { if (n === seq.current) { setItems([]); setState('error'); } });
+    }, 200);
+    return () => clearTimeout(t);
+  }, [text, open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const choose = (p: BusPlace) => { onChange(p); setText(placeLabel(p)); setOpen(false); setItems([]); };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setOpen(true); setActive((a) => Math.min(items.length - 1, a + 1)); }
+    else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+    else if (e.key === 'Enter' && open && items[active]) { e.preventDefault(); choose(items[active]); }
+    else if (e.key === 'Escape') setOpen(false);
+  };
+  const q = text.trim();
+  const showList = open && q.length >= 2 && !(value && q === placeLabel(value));
+
+  return (
+    <div className="field place-field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} className="input" type="text" autoComplete="off" placeholder="Type a city, town or village"
+        role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
+        aria-activedescendant={showList && items[active] ? `${listId}-${active}` : undefined}
+        value={text} onKeyDown={onKey} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => { setText(e.target.value); setOpen(true); if (value) { typing.current = true; onChange(null); } }} />
+      {showList && (
+        <ul id={listId} role="listbox" className="place-list" aria-label={label}>
+          {items.map((p, i) => (
+            <li key={(p.cityId ?? '') + placeLabel(p)} id={`${listId}-${i}`} role="option" aria-selected={i === active}
+              className={i === active ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); choose(p); }}>
+              <Icon name={p.kind === 'VILLAGE' ? 'pin' : 'bus'} size={16} />
+              <span><b>{p.name}</b><span className="muted small">{[p.subDistrict, p.district, p.state].filter(Boolean).join(', ')}</span></span>
+              {p.busesRun && <span className="place-tag">Buses</span>}
+            </li>
+          ))}
+          {items.length === 0 && <li className="muted small place-empty">{state === 'loading' ? 'Searching…' : state === 'error' ? 'Could not search places. Check your connection.' : 'No place with that name. Check the spelling.'}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A city id from a link (from=12) shown by its name until the visitor changes it. */
+function useCityPlace(cityId: number | undefined, label: string | undefined, set: (p: BusPlace) => void) {
+  const { api } = useAuth();
+  useEffect(() => {
+    if (cityId) {
+      loadCities(api).then((l) => { const c = l.find((x) => x.id === cityId); if (c) set({ cityId: c.id, name: c.name, state: c.state, kind: 'CITY' }); }).catch(() => undefined);
+    } else if (label) {
+      set({ name: label });
+    }
+  }, [cityId, label]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** BookTheBus search: from / to / date / optional return date / passengers. From and To can be any place in India. */
+export function BusSearchForm({ initial }: { initial?: { from?: number; to?: number; fromPlace?: string; toPlace?: string; date?: string; ret?: string; pax?: number } }) {
   const nav = useNavigate();
-  const [from, setFrom] = useState<number | ''>(initial?.from ?? '');
-  const [to, setTo] = useState<number | ''>(initial?.to ?? '');
+  const [from, setFrom] = useState<BusPlace | null>(null);
+  const [to, setTo] = useState<BusPlace | null>(null);
+  useCityPlace(initial?.from, initial?.fromPlace, setFrom);
+  useCityPlace(initial?.to, initial?.toPlace, setTo);
   const [date, setDate] = useState(initial?.date ?? today());
   const [ret, setRet] = useState(initial?.ret ?? '');
   const [pax, setPax] = useState(initial?.pax ?? 1);
@@ -35,22 +133,20 @@ export function BusSearchForm({ initial }: { initial?: { from?: number; to?: num
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!from || !to) return setErr('Choose where you are leaving from and going to.');
-    if (from === to) return setErr('From and To must be different cities.');
+    if (samePlace(from, to)) return setErr('From and To must be different places.');
     if (date < today()) return setErr('Journey date cannot be in the past.');
     if (ret && ret < date) return setErr('Return date must be on or after the journey date.');
     setErr(null);
-    const f = cities.find((c) => c.id === from)!;
-    const t = cities.find((c) => c.id === to)!;
-    rememberSearch({ kind: 'bus', from, to, fromName: f.name, toName: t.name, date });
-    nav(`/bus/search?from=${from}&to=${to}&date=${date}&pax=${pax}${ret ? '&ret=' + ret : ''}`);
+    if (from.cityId != null && to.cityId != null) rememberSearch({ kind: 'bus', from: from.cityId, to: to.cityId, fromName: from.name, toName: to.name, date });
+    nav(`/bus/search?${placeParam('from', from)}&${placeParam('to', to)}&date=${date}&pax=${pax}${ret ? '&ret=' + ret : ''}`);
   };
 
   return (
     <form className="search-form" onSubmit={submit} noValidate aria-label="Search buses">
       <div className="search-grid bus">
-        <CitySelect id="bus-from" label="From" value={from} onChange={setFrom} cities={cities} />
+        <PlaceInput id="bus-from" label="From" value={from} onChange={setFrom} />
         <button type="button" className="swap-btn" aria-label="Swap from and to" onClick={() => { setFrom(to); setTo(from); }}><Icon name="swap" /></button>
-        <CitySelect id="bus-to" label="To" value={to} onChange={setTo} cities={cities} exclude={from} />
+        <PlaceInput id="bus-to" label="To" value={to} onChange={setTo} />
         <div className="field"><label htmlFor="bus-date">Journey date</label>
           <input id="bus-date" type="date" className="input" min={today()} value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="field"><label htmlFor="bus-ret">Return <span className="muted">(optional)</span></label>
@@ -61,7 +157,7 @@ export function BusSearchForm({ initial }: { initial?: { from?: number; to?: num
           </select></div>
         <button className="btn btn-primary btn-lg search-go" type="submit"><Icon name="search" />Search buses</button>
       </div>
-      {(err || !!error) && <div className="alert alert-bad mt" role="alert">{err ?? 'Could not load cities. Check that the server is running.'}</div>}
+      {err && <div className="alert alert-bad mt" role="alert">{err}</div>}
     </form>
   );
 }

@@ -720,5 +720,12 @@
   "home_where_to_sub": "Compare Bike, Auto and Cab fares",
   "home_seat_count": "{count} seat(s)",
   "home_bus_offers": "Bus offers for you",
-  "offer_code_copied": "Code {code} copied"
+  "offer_code_copied": "Code {code} copied",
+  "search_place_hint": "Type a city, town or village",
+  "type_two_letters": "Type at least 2 letters of the place name",
+  "bus_place_not_found": "No place with that name. Check the spelling.",
+  "buses_tag": "Buses",
+  "no_route_title": "No buses found",
+  "no_route_help": "No bus operator on RideBooking runs a bus from {from} to {to} yet. Try the nearest town or city on your route.",
+  "change_places": "Change places"
 }

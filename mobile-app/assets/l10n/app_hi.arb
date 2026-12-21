@@ -720,5 +720,12 @@
   "home_where_to_sub": "बाइक, ऑटो और कैब किराए देखें",
   "home_seat_count": "{count} सीट",
   "home_bus_offers": "आपके लिए बस ऑफ़र",
-  "offer_code_copied": "कोड {code} कॉपी हुआ"
+  "offer_code_copied": "कोड {code} कॉपी हुआ",
+  "search_place_hint": "शहर, कस्बा या गाँव का नाम लिखें",
+  "type_two_letters": "जगह के नाम के कम से कम 2 अक्षर लिखें",
+  "bus_place_not_found": "इस नाम की कोई जगह नहीं मिली। वर्तनी जाँचें।",
+  "buses_tag": "बसें",
+  "no_route_title": "कोई बस नहीं मिली",
+  "no_route_help": "RideBooking पर अभी कोई बस ऑपरेटर {from} से {to} तक बस नहीं चलाता। अपने रास्ते का नज़दीकी कस्बा या शहर आज़माएँ।",
+  "change_places": "जगह बदलें"
 }
