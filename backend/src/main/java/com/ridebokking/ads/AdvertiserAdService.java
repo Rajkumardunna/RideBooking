@@ -62,6 +62,27 @@ public class AdvertiserAdService {
     public record CreateRequest(String businessName, String contactPhone, String title, String subtitle, String imageUrl,
                                 String linkType, String linkValue, Long cityId, Long planId, LocalDate startDate) {}
 
+    /** Edit of the advertiser's own ad. There is no end date: it always follows the start date and the plan's days. */
+    public record UpdateRequest(String title, String subtitle, String imageUrl, String linkType, String linkValue, Long cityId, LocalDate startDate) {}
+
+    /** Checked ad words, photo, tap action and city. */
+    record Content(String title, String subtitle, String imageUrl, String linkType, String linkValue, Long cityId) {
+        void applyTo(AdvertiserAd a) {
+            a.setTitle(title);
+            a.setSubtitle(subtitle);
+            a.setImageUrl(imageUrl);
+            a.setLinkType(linkType);
+            a.setLinkValue(linkValue);
+            a.setCityId(cityId);
+        }
+
+        boolean sameAs(AdvertiserAd a) {
+            return java.util.Objects.equals(title, a.getTitle()) && java.util.Objects.equals(subtitle, a.getSubtitle())
+                    && java.util.Objects.equals(imageUrl, a.getImageUrl()) && java.util.Objects.equals(linkType, a.getLinkType())
+                    && java.util.Objects.equals(linkValue, a.getLinkValue()) && java.util.Objects.equals(cityId, a.getCityId());
+        }
+    }
+
     public record PaidRequest(String utr, String paidFrom) {}
 
     public record PlanRequest(String name, Integer days, BigDecimal price, Boolean active, Integer sortOrder, String reason) {}
@@ -129,23 +150,9 @@ public class AdvertiserAdService {
         a.setUserId(userId);
         a.setBusinessName(required(r.businessName(), "Business name", 2, 120));
         a.setContactPhone(phone(r.contactPhone()));
-        a.setTitle(required(r.title(), "Title", 2, 60));
-        String sub = r.subtitle() == null ? null : r.subtitle().strip();
-        if (sub != null && sub.length() > 100) throw ApiException.badRequest("VALIDATION_FAILED", "One-line text is too long (max 100 letters)");
-        a.setSubtitle(sub == null || sub.isEmpty() ? null : sub);
-        String img = r.imageUrl() == null ? null : r.imageUrl().strip();
-        if (!BannerService.validImage(img)) throw ApiException.badRequest("INVALID_IMAGE_URL", "Upload a photo, or paste a photo link starting with https://");
-        a.setImageUrl(img);
-        String type = r.linkType() == null || r.linkType().isBlank() ? "NONE" : r.linkType().strip().toUpperCase();
-        if (!LINK_TYPES.contains(type)) throw ApiException.badRequest("INVALID_LINK", "Choose what opens when the ad is tapped");
-        a.setLinkType(type);
-        a.setLinkValue("NONE".equals(type) ? null : r.linkValue() == null ? null : r.linkValue().strip());
-        linkUrl(type, a.getLinkValue()); // validates
-        if (r.cityId() != null && !cities.existsById(r.cityId())) throw ApiException.badRequest("INVALID_CITY", "Unknown city");
-        a.setCityId(r.cityId());
-        LocalDate start = r.startDate() == null ? today() : r.startDate();
-        if (start.isBefore(today())) throw ApiException.badRequest("INVALID_DATES", "Start date cannot be in the past");
-        if (start.isAfter(today().plusDays(MAX_START_DAYS_AHEAD))) throw ApiException.badRequest("INVALID_DATES", "Start date must be within " + MAX_START_DAYS_AHEAD + " days");
+        Content c = content(r.title(), r.subtitle(), r.imageUrl(), r.linkType(), r.linkValue(), r.cityId());
+        c.applyTo(a);
+        LocalDate start = checkStart(r.startDate() == null ? today() : r.startDate());
         a.setPlanId(plan.getId());
         a.setPlanName(plan.getName());
         a.setDays(plan.getDays());
@@ -234,6 +241,92 @@ public class AdvertiserAdService {
         return view(a, false);
     }
 
+    Content content(String title, String subtitle, String imageUrl, String linkType, String linkValue, Long cityId) {
+        String t = required(title, "Title", 2, 60);
+        String sub = subtitle == null ? null : subtitle.strip();
+        if (sub != null && sub.length() > 100) throw ApiException.badRequest("VALIDATION_FAILED", "One-line text is too long (max 100 letters)");
+        String img = imageUrl == null ? null : imageUrl.strip();
+        if (!BannerService.validImage(img)) throw ApiException.badRequest("INVALID_IMAGE_URL", "Upload a photo, or paste a photo link starting with https://");
+        String type = linkType == null || linkType.isBlank() ? "NONE" : linkType.strip().toUpperCase();
+        if (!LINK_TYPES.contains(type)) throw ApiException.badRequest("INVALID_LINK", "Choose what opens when the ad is tapped");
+        String value = "NONE".equals(type) ? null : linkValue == null ? null : linkValue.strip();
+        linkUrl(type, value); // validates
+        if (cityId != null && !cities.existsById(cityId)) throw ApiException.badRequest("INVALID_CITY", "Unknown city");
+        return new Content(t, sub == null || sub.isEmpty() ? null : sub, img, type, value, cityId);
+    }
+
+    static LocalDate checkStart(LocalDate start) {
+        if (start.isBefore(today())) throw ApiException.badRequest("INVALID_DATES", "Start date cannot be in the past");
+        if (start.isAfter(today().plusDays(MAX_START_DAYS_AHEAD))) throw ApiException.badRequest("INVALID_DATES", "Start date must be within " + MAX_START_DAYS_AHEAD + " days");
+        return start;
+    }
+
+    /** The plan length never changes: the end date always follows the start date. */
+    static void setDates(AdvertiserAd a, LocalDate start) {
+        a.setStartDate(start);
+        a.setEndDate(start.plusDays(a.getDays() - 1L));
+    }
+
+    /**
+     * Edit my ad. Before approval: changes are saved at once (Admin checks the ad anyway).
+     * After approval: the FIRST edit goes live at once; every later edit waits for Super Admin (old ad keeps showing).
+     * Dates and city can change only before payment (the end date always moves with the start: same plan days).
+     * After payment only the photo, title, one line and tap action can change.
+     */
+    @Transactional
+    public Map<String, Object> update(Long userId, Long id, UpdateRequest r) {
+        AdvertiserAd a = own(userId, id);
+        String st = status(a, Instant.now());
+        if (Set.of("REJECTED", "ENDED", "STOPPED").contains(st)) {
+            throw ApiException.conflict("AD_CLOSED", "This ad can no longer be edited. Use Run again to make a new one.");
+        }
+        boolean unpaid = AdvertiserAd.UNPAID.equals(a.getPaymentStatus());
+        // Once paid, the days and place bought are fixed: only the photo, words and tap action can change
+        if (!unpaid && !java.util.Objects.equals(r.cityId(), a.getCityId())) {
+            throw ApiException.conflict("AD_PAID_CITY_FIXED", "After payment the city cannot change. You can change the photo, words and tap action.");
+        }
+        LocalDate start = r.startDate() == null ? a.getStartDate() : r.startDate();
+        if (!start.equals(a.getStartDate())) {
+            if (!unpaid) throw ApiException.conflict("AD_PAID_DATES_FIXED", "After payment the dates cannot change. You can change the photo, words and tap action.");
+            checkStart(start);
+        }
+        Content c = content(r.title(), r.subtitle(), r.imageUrl(), r.linkType(), r.linkValue(), r.cityId());
+        if (!AdvertiserAd.APPROVED.equals(a.getReviewStatus())) {
+            c.applyTo(a);
+            setDates(a, start);
+            a.setUpdatedAt(Instant.now());
+            audit.record(userId, "AD_EDITED", "ADVERTISER_AD", a.getId(), null, a.getRef() + " before approval", null);
+            return view(a, false);
+        }
+        if (c.sameAs(a) && start.equals(a.getStartDate())) throw ApiException.badRequest("NO_CHANGES", "Nothing was changed");
+        if (a.getEditCount() == 0) {
+            c.applyTo(a);
+            setDates(a, start);
+            a.setEditCount(1);
+            a.setEditStatus(null);
+            a.setEditRejectReason(null);
+            a.setUpdatedAt(Instant.now());
+            HomeBanner b = a.getBannerId() == null ? null : banners.findById(a.getBannerId()).orElse(null);
+            if (b != null) fillBanner(b, a);
+            audit.record(userId, "AD_EDITED", "ADVERTISER_AD", a.getId(), null, a.getRef() + " first edit, live at once", null);
+            return view(a, false);
+        }
+        a.setPendingTitle(c.title());
+        a.setPendingSubtitle(c.subtitle());
+        a.setPendingImageUrl(c.imageUrl());
+        a.setPendingLinkType(c.linkType());
+        a.setPendingLinkValue(c.linkValue());
+        a.setPendingCityId(c.cityId());
+        a.setPendingStartDate(start);
+        a.setEditStatus(AdvertiserAd.PENDING);
+        a.setEditRejectReason(null);
+        a.setEditRequestedAt(Instant.now());
+        a.setEditCount(a.getEditCount() + 1);
+        a.setUpdatedAt(Instant.now());
+        audit.record(userId, "AD_EDIT_REQUESTED", "ADVERTISER_AD", a.getId(), null, a.getRef() + " edit " + a.getEditCount(), null);
+        return view(a, false);
+    }
+
     private AdvertiserAd own(Long userId, Long id) {
         AdvertiserAd a = ads.findById(id).orElseThrow(() -> ApiException.notFound("Ad"));
         if (!a.getUserId().equals(userId)) throw ApiException.notFound("Ad");
@@ -252,12 +345,14 @@ public class AdvertiserAdService {
             case "LIVE" -> AdvertiserAd.APPROVED.equals(a.getReviewStatus());
             case "REJECTED" -> AdvertiserAd.REJECTED.equals(a.getReviewStatus()) || AdvertiserAd.PAY_REJECTED.equals(a.getPaymentStatus());
             case "REFUNDS" -> AdvertiserAd.REFUND_DUE.equals(a.getPaymentStatus()) || AdvertiserAd.REFUNDED.equals(a.getPaymentStatus());
+            case "EDITS" -> AdvertiserAd.PENDING.equals(a.getEditStatus());
             case "UNPAID" -> AdvertiserAd.UNPAID.equals(a.getPaymentStatus()) && AdvertiserAd.PENDING.equals(a.getReviewStatus());
             default -> true;
         }).toList();
         Map<String, Object> counts = new LinkedHashMap<>();
         counts.put("checkPayment", ads.countByPaymentStatus(AdvertiserAd.SUBMITTED));
         counts.put("approval", ads.countByPaymentStatusAndReviewStatus(AdvertiserAd.CONFIRMED, AdvertiserAd.PENDING));
+        counts.put("edits", ads.countByEditStatus(AdvertiserAd.PENDING));
         counts.put("refundDue", ads.countByPaymentStatus(AdvertiserAd.REFUND_DUE));
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("counts", counts);
@@ -301,17 +396,10 @@ public class AdvertiserAdService {
         if (!AdvertiserAd.CONFIRMED.equals(a.getPaymentStatus())) throw ApiException.conflict("PAYMENT_NOT_CONFIRMED", "Confirm the money first (Ad requests > Check payment)");
         if (a.getEndDate().isBefore(today())) throw ApiException.conflict("AD_DATES_PASSED", "The dates of this ad have passed. Reject it so the money is refunded.");
         HomeBanner b = new HomeBanner();
-        b.setTitle(a.getTitle());
-        b.setSubtitle(a.getSubtitle());
-        b.setButtonLabel(buttonLabel(a.getLinkType()));
-        b.setImageUrl(a.getImageUrl());
-        b.setLinkUrl(linkUrl(a.getLinkType(), a.getLinkValue()));
         b.setAdvertiser(a.getBusinessName() + " · " + a.getContactPhone());
-        b.setCityId(a.getCityId());
         b.setService("ALL");
         b.setSortOrder(ADVERTISER_SORT_ORDER);
-        b.setValidFrom(a.getStartDate().atStartOfDay(INDIA).toInstant());
-        b.setValidTo(a.getEndDate().plusDays(1).atStartOfDay(INDIA).toInstant());
+        fillBanner(b, a);
         b.setActive(true);
         b.setCreatedBy(actorId);
         b.setAdvertiserAdId(a.getId());
@@ -351,6 +439,45 @@ public class AdvertiserAdService {
         return view(a, true);
     }
 
+    /** Approve a waiting edit: the new photo, words and tap action go on the banner (dates and city never change after payment). */
+    @Transactional
+    public Map<String, Object> approveEdit(Long id, Long actorId) {
+        AdvertiserAd a = byId(id);
+        if (!AdvertiserAd.PENDING.equals(a.getEditStatus())) throw ApiException.conflict("NO_EDIT_WAITING", "No edit is waiting for this ad");
+        new Content(a.getPendingTitle(), a.getPendingSubtitle(), a.getPendingImageUrl(), a.getPendingLinkType(), a.getPendingLinkValue(), a.getPendingCityId()).applyTo(a);
+        clearPending(a);
+        a.setEditStatus(null);
+        a.setUpdatedAt(Instant.now());
+        HomeBanner b = a.getBannerId() == null ? null : banners.findById(a.getBannerId()).orElse(null);
+        if (b != null) fillBanner(b, a);
+        audit.record(actorId, "AD_EDIT_APPROVED", "ADVERTISER_AD", a.getId(), null, a.getRef(), null);
+        return view(a, true);
+    }
+
+    /** Reject a waiting edit (reason shown to the advertiser). The old ad keeps showing. */
+    @Transactional
+    public Map<String, Object> rejectEdit(Long id, Long actorId, String reason) {
+        AdvertiserAd a = byId(id);
+        String why = required(reason, "Reason", 3, 200);
+        if (!AdvertiserAd.PENDING.equals(a.getEditStatus())) throw ApiException.conflict("NO_EDIT_WAITING", "No edit is waiting for this ad");
+        clearPending(a);
+        a.setEditStatus(AdvertiserAd.REJECTED);
+        a.setEditRejectReason(why);
+        a.setUpdatedAt(Instant.now());
+        audit.record(actorId, "AD_EDIT_REJECTED", "ADVERTISER_AD", a.getId(), null, a.getRef(), why);
+        return view(a, true);
+    }
+
+    private static void clearPending(AdvertiserAd a) {
+        a.setPendingTitle(null);
+        a.setPendingSubtitle(null);
+        a.setPendingImageUrl(null);
+        a.setPendingLinkType(null);
+        a.setPendingLinkValue(null);
+        a.setPendingCityId(null);
+        a.setPendingStartDate(null);
+    }
+
     @Transactional(readOnly = true)
     public byte[] proof(Long id) {
         AdvertiserAd a = byId(id);
@@ -360,6 +487,18 @@ public class AdvertiserAdService {
 
     @Transactional(readOnly = true)
     public String proofName(Long id) { return byId(id).getPaymentProof(); }
+
+    /** Ad words, photo, tap action, city and dates (start 00:00 to the day after the end date, India time) onto its banner. */
+    static void fillBanner(HomeBanner b, AdvertiserAd a) {
+        b.setTitle(a.getTitle());
+        b.setSubtitle(a.getSubtitle());
+        b.setButtonLabel(buttonLabel(a.getLinkType()));
+        b.setImageUrl(a.getImageUrl());
+        b.setLinkUrl(linkUrl(a.getLinkType(), a.getLinkValue()));
+        b.setCityId(a.getCityId());
+        b.setValidFrom(a.getStartDate().atStartOfDay(INDIA).toInstant());
+        b.setValidTo(a.getEndDate().plusDays(1).atStartOfDay(INDIA).toInstant());
+    }
 
     private void checked(AdvertiserAd a, Long actorId, String note) {
         a.setPaymentCheckedBy(actorId);
@@ -484,6 +623,35 @@ public class AdvertiserAdService {
         v.put("reviewStatus", a.getReviewStatus());
         v.put("rejectReason", a.getRejectReason());
         v.put("createdAt", a.getCreatedAt());
+        String st = (String) v.get("status");
+        boolean open = !Set.of("REJECTED", "ENDED", "STOPPED").contains(st);
+        boolean approved = AdvertiserAd.APPROVED.equals(a.getReviewStatus());
+        v.put("canEdit", open);
+        boolean unpaid = AdvertiserAd.UNPAID.equals(a.getPaymentStatus());
+        // dates, plan and city are what was paid for: they can change only before payment
+        v.put("canChangeDate", open && unpaid);
+        v.put("canChangeCity", open && unpaid);
+        v.put("editCount", a.getEditCount());
+        // false while the next edit goes live at once (before approval, or the first edit after approval)
+        v.put("nextEditNeedsApproval", approved && a.getEditCount() > 0);
+        v.put("editStatus", a.getEditStatus());
+        v.put("editRejectReason", a.getEditRejectReason());
+        if (AdvertiserAd.PENDING.equals(a.getEditStatus())) {
+            Map<String, Object> p = new LinkedHashMap<>();
+            p.put("title", a.getPendingTitle());
+            p.put("subtitle", a.getPendingSubtitle());
+            p.put("imageUrl", a.getPendingImageUrl());
+            p.put("linkType", a.getPendingLinkType());
+            p.put("linkValue", a.getPendingLinkValue());
+            p.put("cityId", a.getPendingCityId());
+            p.put("cityName", a.getPendingCityId() == null ? null : cities.findById(a.getPendingCityId()).map(c -> c.getName()).orElse(null));
+            p.put("startDate", a.getPendingStartDate());
+            p.put("endDate", a.getPendingStartDate() == null ? null : a.getPendingStartDate().plusDays(a.getDays() - 1L));
+            p.put("requestedAt", a.getEditRequestedAt());
+            v.put("pendingEdit", p);
+        } else {
+            v.put("pendingEdit", null);
+        }
         HomeBanner b = a.getBannerId() == null ? null : banners.findById(a.getBannerId()).orElse(null);
         v.put("views", b == null ? 0 : b.getViewCount());
         v.put("taps", b == null ? 0 : b.getClickCount());

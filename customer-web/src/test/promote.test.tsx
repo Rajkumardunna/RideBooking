@@ -5,7 +5,7 @@ import { AppRoutes } from '../App';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider } from '../lib/auth';
 import { addDays, today } from '../lib/format';
-import { checkAdForm, emptyAdForm, formFromAd, isPhone, MyAd } from '../pages/PromotePages';
+import { checkAdForm, checkEditForm, editFormFromAd, editNotice, emptyAdForm, EXAMPLE_AD, formFromAd, isPhone, MyAd } from '../pages/PromotePages';
 import { bannerTarget } from '../ui/BannerAds';
 
 class MemStorage implements Storage {
@@ -27,6 +27,11 @@ const AD: MyAd = {
   paymentStatus: 'UNPAID', views: 0, taps: 0,
 };
 
+const LIVE_AD: MyAd = {
+  ...AD, id: 77, ref: 'AD-000077', status: 'LIVE', paymentStatus: 'CONFIRMED', cityId: 5, title: 'Hotel Annapurna', startDate: '2026-12-21', endDate: '2026-12-23', days: 3,
+  canEdit: true, canChangeDate: false, canChangeCity: false, editCount: 1, nextEditNeedsApproval: true, views: 10, taps: 1,
+};
+
 type Call = { url: string; method: string; body?: unknown };
 
 function server(calls: Call[], state: { ad: MyAd }) {
@@ -45,7 +50,8 @@ function server(calls: Call[], state: { ad: MyAd }) {
     ]);
     if (url.endsWith('/api/ads/images')) return json({ url: '/api/public/ad-images/0123456789abcdef0123456789abcdef.png' });
     if (url.endsWith('/api/ads') && method === 'POST') return json(AD);
-    if (url.endsWith('/api/ads/mine')) return json([{ ...AD, id: 9, ref: 'AD-000009', status: 'ENDED', views: 120, taps: 7 }]);
+    if (url.endsWith('/api/ads/mine')) return json([{ ...AD, id: 9, ref: 'AD-000009', status: 'ENDED', views: 120, taps: 7 }, LIVE_AD]);
+    if (url.endsWith('/api/ads/77') && method === 'PUT') return json({ ...LIVE_AD, editCount: 2, editStatus: 'PENDING' });
     if (url.endsWith('/api/ads/42/payment')) return json({ ref: 'AD-000042', total: 1499, payReady: true, upiId: 'owner@ybl', upiName: 'OWNER', upiLink: 'upi://pay?pa=owner%40ybl&am=1499.00', paymentStatus: state.ad.paymentStatus });
     if (url.endsWith('/api/ads/42/paid')) { state.ad = { ...state.ad, status: 'PAYMENT_CHECK', paymentStatus: 'SUBMITTED', paymentUtr: '434512987654' }; return json(state.ad); }
     if (url.endsWith('/api/ads/42/payment-qr.png')) return new Response(new Blob(['png']), { status: 200, headers: { 'Content-Type': 'image/png' } });
@@ -137,5 +143,39 @@ describe('Promote my business', () => {
     const paid = calls.find((c) => c.url.endsWith('/api/ads/42/paid'))!;
     expect(paid.body).toEqual({ utr: '434512987654', paidFrom: 'PhonePe' });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/payment-qr.png'))).toBe(true));
+  });
+
+  it('example ad on the create form; edit rules in simple words', async () => {
+    renderAt('/promote', true);
+    const ex = await screen.findByLabelText('Example ad');
+    expect(within(ex).getByText(EXAMPLE_AD.title)).toBeInTheDocument();
+    expect(within(ex).getByAltText('Example ad photo: sweet shop').getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    expect(editNotice({ ...AD })).toBe('You can change anything until you pay.');
+    expect(editNotice({ ...LIVE_AD, nextEditNeedsApproval: false })).toMatch(/first change after approval goes live at once.*Paid dates, plan and city stay the same/);
+    expect(editNotice(LIVE_AD)).toMatch(/needs our team's OK/);
+    const pending = editFormFromAd({ ...LIVE_AD, pendingEdit: { title: 'New name', imageUrl: LIVE_AD.imageUrl, linkType: 'CALL', linkValue: '9876543210', cityId: 5 } });
+    expect(pending).toMatchObject({ title: 'New name', linkType: 'CALL', startDate: '2026-12-21', cityId: '5' });
+    // A paid ad that started keeps its old start date: no date error
+    expect(checkEditForm({ ...pending, startDate: '2026-12-01' }, false).startDate).toBeUndefined();
+  });
+
+  it('paid live ad: Edit locks dates and city, and sends the change for OK', async () => {
+    const { calls } = renderAt('/promote', true);
+    const user = userEvent.setup();
+    const edits = await screen.findAllByRole('button', { name: 'Edit' });
+    expect(edits).toHaveLength(1); // the ended ad cannot be edited
+    await user.click(edits[0]);
+    expect(screen.getByText(/Editing AD-000077/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Start date')).toBeDisabled();
+    expect(screen.getByLabelText('5. Where to show')).toBeDisabled();
+    expect(screen.queryByLabelText('Example ad')).toBeNull();
+    const title = screen.getByLabelText('2. Title');
+    await user.clear(title);
+    await user.type(title, 'Hotel Annapurna, AC rooms');
+    await user.click(screen.getByRole('button', { name: 'Send change for OK' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT' && c.url.endsWith('/api/ads/77'))).toBe(true));
+    const put = calls.find((c) => c.method === 'PUT')!;
+    expect(put.body).toMatchObject({ title: 'Hotel Annapurna, AC rooms', cityId: 5, startDate: '2026-12-21' });
+    expect(put.body).not.toHaveProperty('endDate');
   });
 });

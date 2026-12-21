@@ -59,6 +59,19 @@ public class AdvertiserAd {
     private Long reviewedBy;
     private Instant reviewedAt;
     private Long bannerId;
+    /** Edits made after approval. The first one goes live at once; later ones wait for Admin (edit_status PENDING). */
+    private int editCount;
+    /** null, PENDING (waiting for Admin) or REJECTED (the last edit was not accepted; the old ad keeps showing). */
+    private String editStatus;
+    private String editRejectReason;
+    private Instant editRequestedAt;
+    private String pendingTitle;
+    private String pendingSubtitle;
+    private String pendingImageUrl;
+    private String pendingLinkType;
+    private String pendingLinkValue;
+    private Long pendingCityId;
+    private LocalDate pendingStartDate;
     private Instant createdAt = Instant.now();
     private Instant updatedAt;
 

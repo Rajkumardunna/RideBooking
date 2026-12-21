@@ -636,3 +636,5 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
   .trust-item { padding: 10px; }
   .site-foot { padding-bottom: 70px; }
 }
+.ad-example .ad-card { margin-top: 8px; max-width: 320px; }
+.ad-example-tips { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; }

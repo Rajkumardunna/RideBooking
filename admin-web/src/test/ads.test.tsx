@@ -93,4 +93,21 @@ describe('advertiser ads (admin)', () => {
     expect(within(dialog).getByText(/Only admins see this/)).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Upload photo')).toBeInTheDocument();
   });
+
+  it('a waiting change shows what changed, and Approve change calls the server', async () => {
+    const live: AdRequest = { ...req, status: 'LIVE', paymentStatus: 'CONFIRMED', reviewStatus: 'APPROVED', bannerId: 7, editCount: 2, editStatus: 'PENDING',
+      pendingEdit: { title: 'Sri Sai Sweets, new branch', subtitle: 'Kaja 10% off', imageUrl: req.imageUrl, linkType: 'CALL', linkValue: '9876543210', cityName: 'Kakinada', startDate: req.startDate, endDate: req.endDate } };
+    expect(adActions(live)).toMatchObject({ approveEdit: true, rejectEdit: true, approve: false, reject: false });
+    const { api, calls } = setup((u) => (u.includes('/api/admin/ad-requests?') ? { counts: { edits: 1 }, items: [live] } : {}));
+    render(<ToastProvider><AuthProvider api={api}><AdRequestsPage /></AuthProvider></ToastProvider>);
+    const table = await screen.findByRole('table', { name: 'Ad requests' });
+    expect(screen.getByRole('tab', { name: 'Changes to check (1)' })).toBeInTheDocument();
+    const box = within(table).getByLabelText('New version waiting');
+    expect(within(box).getByText('Title: Sri Sai Sweets, new branch')).toBeInTheDocument();
+    expect(within(box).getByText('Tap opens: Call 9876543210')).toBeInTheDocument();
+    expect(within(box).queryByText(/One line/)).toBeNull();
+    fireEvent.click(within(table).getByRole('button', { name: 'Approve change' }));
+    await screen.findByText(/Change approved/);
+    expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/api/admin/ad-requests/42/approve-edit'))).toBe(true);
+  });
 });

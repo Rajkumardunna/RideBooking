@@ -56,6 +56,9 @@ public class AdvertiserAdController {
     @GetMapping("/api/ads/{id}")
     public Map<String, Object> one(@PathVariable Long id) { return service.mineOne(CurrentUser.id(), id); }
 
+    @PutMapping("/api/ads/{id}")
+    public Map<String, Object> update(@PathVariable Long id, @RequestBody AdvertiserAdService.UpdateRequest r) { return service.update(CurrentUser.id(), id, r); }
+
     @GetMapping("/api/ads/{id}/payment")
     public Map<String, Object> payment(@PathVariable Long id) { return service.payment(CurrentUser.id(), id); }
 
@@ -111,6 +114,14 @@ public class AdvertiserAdController {
     @PostMapping("/api/admin/ad-requests/{id}/reject")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public Map<String, Object> reject(@PathVariable Long id, @RequestBody ReasonRequest r) { return service.reject(id, CurrentUser.id(), r.reason()); }
+
+    @PostMapping("/api/admin/ad-requests/{id}/approve-edit")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Map<String, Object> approveEdit(@PathVariable Long id) { return service.approveEdit(id, CurrentUser.id()); }
+
+    @PostMapping("/api/admin/ad-requests/{id}/reject-edit")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Map<String, Object> rejectEdit(@PathVariable Long id, @RequestBody ReasonRequest r) { return service.rejectEdit(id, CurrentUser.id(), r.reason()); }
 
     @PostMapping("/api/admin/ad-requests/{id}/refunded")
     @PreAuthorize("hasRole('SUPER_ADMIN')")

@@ -17,6 +17,7 @@ public final class AdRepositories {
         List<AdvertiserAd> findTop300ByOrderByIdDesc();
         List<AdvertiserAd> findByPaymentStatusInOrderByIdAsc(Collection<String> statuses);
         long countByPaymentStatus(String status);
+        long countByEditStatus(String editStatus);
         long countByPaymentStatusAndReviewStatus(String paymentStatus, String reviewStatus);
     }
 }

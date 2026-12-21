@@ -17,7 +17,34 @@ export interface MyAd {
   linkType: string; linkValue?: string | null; cityId?: number | null; cityName?: string | null; planId?: number | null; planName: string; days: number;
   startDate: string; endDate: string; price: number; gstAmount: number; total: number; paymentStatus: string; paymentUtr?: string | null;
   paymentNote?: string | null; rejectReason?: string | null; views: number; taps: number;
+  /** Edit rules from the server. Before approval and the 1st change after approval go live at once; later changes wait for our team. */
+  canEdit?: boolean; canChangeDate?: boolean; canChangeCity?: boolean; editCount?: number; nextEditNeedsApproval?: boolean;
+  editStatus?: string | null; editRejectReason?: string | null; pendingEdit?: PendingAdEdit | null;
 }
+
+/** A change waiting for our team's OK (the old ad keeps showing until then). */
+export interface PendingAdEdit {
+  title: string; subtitle?: string | null; imageUrl: string; linkType: string; linkValue?: string | null; cityId?: number | null;
+  startDate?: string | null; endDate?: string | null;
+}
+
+/** Sample ad shown on the form so a new advertiser knows what to put where. Picture drawn here (no download needed). */
+export const EXAMPLE_AD = {
+  title: 'Sri Sai Sweets, Kakinada',
+  subtitle: 'Kaja & pootharekulu, 10% off on 1 kg',
+  tap: 'WhatsApp',
+  image: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">'
+    + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD978"/><stop offset="1" stop-color="#F4B63F"/></linearGradient></defs>'
+    + '<rect width="600" height="300" fill="url(#g)"/>'
+    + '<rect x="70" y="60" width="460" height="200" rx="10" fill="#fff7e6"/>'
+    + '<path d="M60 60h480l-20 50H80z" fill="#D48A12"/>'
+    + '<path d="M60 60h80l-10 50H80zM220 60h80l-5 50h-80zM380 60h80l5 50h-80z" fill="#fff" opacity=".55"/>'
+    + '<rect x="110" y="140" width="380" height="80" rx="8" fill="#f3e0bd"/>'
+    + '<g fill="#C8810E"><circle cx="160" cy="180" r="22"/><circle cx="225" cy="180" r="22"/><circle cx="290" cy="180" r="22"/></g>'
+    + '<g fill="#E9A23B"><rect x="335" y="160" width="40" height="40" rx="6"/><rect x="385" y="160" width="40" height="40" rx="6"/><rect x="435" y="160" width="40" height="40" rx="6"/></g>'
+    + '</svg>'),
+} as const;
 
 export const AD_STATUS: Record<string, { label: string; tone: string; help: string }> = {
   AWAITING_PAYMENT: { label: 'Not paid yet', tone: 'warn', help: 'Pay by UPI to send the ad for approval.' },
@@ -64,6 +91,27 @@ export function formFromAd(a: MyAd): AdForm {
   };
 }
 
+/** Form values to edit an ad: a waiting change (if any) is shown, else the ad as it is now. Dates stay as they are. */
+export function editFormFromAd(a: MyAd): AdForm {
+  const p = a.pendingEdit;
+  const src = p ?? a;
+  return {
+    businessName: a.businessName, contactPhone: a.contactPhone, title: src.title, subtitle: src.subtitle ?? '', imageUrl: src.imageUrl,
+    linkType: src.linkType, linkValue: src.linkValue ?? '', cityId: src.cityId == null ? '' : String(src.cityId),
+    planId: a.planId == null ? '' : String(a.planId), startDate: (p?.startDate ?? a.startDate) || a.startDate,
+  };
+}
+
+/** What happens when the advertiser saves a change, in simple words. */
+export function editNotice(a: MyAd): string {
+  const approved = a.status === 'SCHEDULED' || a.status === 'LIVE';
+  const paid = a.paymentStatus !== 'UNPAID';
+  const fixed = paid ? ' Paid dates, plan and city stay the same; you can change the photo, title, one line and tap.' : '';
+  if (!approved) return (paid ? 'You can change your ad until our team approves it.' : 'You can change anything until you pay.') + fixed;
+  if (a.nextEditNeedsApproval) return 'This change needs our team\'s OK (usually the same day). Your current ad keeps showing until then.' + fixed;
+  return 'Your first change after approval goes live at once. Changes after this one need our team\'s OK.' + fixed;
+}
+
 /** Checks in the browser before sending (the server checks again). */
 export function checkAdForm(f: AdForm): Record<string, string> {
   const e: Record<string, string> = {};
@@ -78,6 +126,13 @@ export function checkAdForm(f: AdForm): Record<string, string> {
   if ((f.linkType === 'WEBSITE' || f.linkType === 'MAPS') && !/^https?:\/\/\S+$/i.test(f.linkValue.trim())) e.linkValue = 'Link must start with https://';
   if (!f.planId) e.planId = 'Choose a plan';
   if (!f.startDate || f.startDate < today()) e.startDate = 'Choose today or a later date';
+  return e;
+}
+
+/** For an edit: the same checks, but a live ad keeps its (already passed) start date. */
+export function checkEditForm(f: AdForm, canChangeDate: boolean): Record<string, string> {
+  const e = checkAdForm(f);
+  if (!canChangeDate) delete e.startDate;
   return e;
 }
 
@@ -98,6 +153,7 @@ export function PromotePage() {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [formErr, setFormErr] = useState('');
+  const [editing, setEditing] = useState<MyAd | null>(null);
   const set = (k: keyof AdForm, v: string) => setF((x) => ({ ...x, [k]: v }));
   // An older server (or a wrong answer) may send no plan list
   const data = info.data && Array.isArray(info.data.plans) ? info.data : info.data ? { ...info.data, plans: [] as AdPlanInfo[] } : null;
@@ -106,7 +162,37 @@ export function PromotePage() {
     // Monthly (or the first plan) is chosen at the start
     if (data?.plans.length && !f.planId) set('planId', String((data.plans.find((p) => p.days >= 28) ?? data.plans[0]).id));
   }, [data]);
-  const plan = data?.plans.find((p) => String(p.id) === f.planId);
+  // While editing, the plan cannot change (it is paid); its days come from the ad itself
+  const plan = editing ? { id: editing.planId ?? 0, name: editing.planName, days: editing.days, price: editing.price, gstAmount: editing.gstAmount, total: editing.total }
+    : data?.plans.find((p) => String(p.id) === f.planId);
+  const canChangeDate = !editing || editing.canChangeDate === true;
+  const canChangeCity = !editing || editing.canChangeCity === true;
+  const startEdit = (a: MyAd) => {
+    setEditing(a);
+    setF(editFormFromAd(a));
+    setErrors({});
+    setFormErr('');
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+  };
+  const stopEdit = () => { setEditing(null); setF(emptyAdForm(user?.phone ?? '')); setErrors({}); setFormErr(''); };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    const e = checkEditForm(f, canChangeDate);
+    setErrors(e);
+    if (Object.keys(e).length) { setFormErr('Please fix the boxes marked in red.'); return; }
+    setBusy(true);
+    setFormErr('');
+    try {
+      const ad = await api.put<MyAd>(`/api/ads/${editing.id}`, {
+        title: f.title, subtitle: f.subtitle, imageUrl: f.imageUrl.trim(), linkType: f.linkType, linkValue: f.linkType === 'NONE' ? '' : f.linkValue,
+        cityId: canChangeCity ? (f.cityId ? Number(f.cityId) : null) : editing.cityId ?? null, startDate: canChangeDate ? f.startDate : editing.startDate,
+      });
+      toast(ad.editStatus === 'PENDING' ? 'Change sent. Our team will check it; your current ad keeps showing.' : 'Saved. Your ad is updated.');
+      stopEdit();
+      mine.reload();
+    } catch (err) { setFormErr(errorText(err)); } finally { setBusy(false); }
+  };
   const tap = TAP_TYPES.find((t) => t.id === f.linkType) ?? TAP_TYPES[0];
 
   const upload = async (file?: File) => {
@@ -152,6 +238,12 @@ export function PromotePage() {
                   </div>
                 ) : (
                   <>
+                    {editing && (
+                      <div className="alert alert-info" role="status">
+                        <b>Editing {editing.ref}: {editing.title}</b>
+                        <div className="small">{editNotice(editing)}</div>
+                      </div>
+                    )}
                     <Field id="ad-photo" label="1. Ad photo" error={errors.imageUrl} hint="Wide photo of your shop or offer. 1200 × 600 looks best (JPG/PNG, max 2 MB).">
                       <div className="photo-pick">
                         <label className="photo-drop">
@@ -167,10 +259,10 @@ export function PromotePage() {
                     </Field>
                     <div className="grid-2">
                       <Field id="ad-biz" label="Business name" error={errors.businessName} hint="Only our team sees this.">
-                        <input id="ad-biz" className="input" value={f.businessName} onChange={(e) => set('businessName', e.target.value)} />
+                        <input id="ad-biz" className="input" disabled={!!editing} value={f.businessName} onChange={(e) => set('businessName', e.target.value)} />
                       </Field>
                       <Field id="ad-phone" label="Contact phone" error={errors.contactPhone} hint="We call this number if there is a problem.">
-                        <input id="ad-phone" className="input" inputMode="tel" value={f.contactPhone} onChange={(e) => set('contactPhone', e.target.value)} />
+                        <input id="ad-phone" className="input" inputMode="tel" disabled={!!editing} value={f.contactPhone} onChange={(e) => set('contactPhone', e.target.value)} />
                       </Field>
                     </div>
                     <Field id="ad-title" label="2. Title" error={errors.title} hint="Big text on the ad. Shop name works best (max 60 letters).">
@@ -194,8 +286,8 @@ export function PromotePage() {
                           onChange={(e) => set('linkValue', e.target.value)} />
                       </Field>
                     )}
-                    <Field id="ad-city" label="5. Where to show" hint="Only people near this city (50 km around) see your ad. All cities = everywhere.">
-                      <select id="ad-city" className="input" value={f.cityId} onChange={(e) => set('cityId', e.target.value)}>
+                    <Field id="ad-city" label="5. Where to show" hint={canChangeCity ? 'Only people near this city (50 km around) see your ad. All cities = everywhere.' : 'The city cannot change after payment.'}>
+                      <select id="ad-city" className="input" disabled={!canChangeCity} value={f.cityId} onChange={(e) => set('cityId', e.target.value)}>
                         <option value="">All cities</option>
                         {(cities.data ?? []).map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
                       </select>
@@ -206,6 +298,13 @@ export function PromotePage() {
 
               <div className="stack">
                 <div className="card card-pad stack">
+                  {editing ? (
+                    <div className="field">
+                      <label>6. Plan</label>
+                      <div><b>{editing.planName}</b> · {editing.days} days · paid {money(editing.total)}</div>
+                      <div className="muted small">{canChangeDate ? 'The plan stays the same. If you move the start date, the end date moves with it.' : 'Paid plan: days, dates and city are fixed.'}</div>
+                    </div>
+                  ) : (
                   <div className="field">
                     <label>6. Choose plan</label>
                     <div className="plan-grid" role="radiogroup" aria-label="Plan">
@@ -218,15 +317,16 @@ export function PromotePage() {
                     </div>
                     {errors.planId && <div className="err">{errors.planId}</div>}
                   </div>
+                  )}
                   <div className="grid-2">
-                    <Field id="ad-start" label="Start date" error={errors.startDate}>
-                      <input id="ad-start" type="date" className="input" min={today()} max={addDays(today(), 60)} value={f.startDate} onChange={(e) => set('startDate', e.target.value)} />
+                    <Field id="ad-start" label="Start date" error={errors.startDate} hint={canChangeDate ? undefined : 'Paid days are fixed. Dates cannot change after payment.'}>
+                      <input id="ad-start" type="date" className="input" disabled={!canChangeDate} min={today()} max={addDays(today(), 60)} value={f.startDate} onChange={(e) => set('startDate', e.target.value)} />
                     </Field>
-                    <Field id="ad-end" label="Ends on">
+                    <Field id="ad-end" label="Ends on" hint={plan ? `Fixed by the plan: ${plan.days} days` : undefined}>
                       <input id="ad-end" className="input" readOnly value={plan && f.startDate ? fmtDate(addDays(f.startDate, plan.days - 1)) : '—'} />
                     </Field>
                   </div>
-                  {plan && (
+                  {plan && !editing && (
                     <div className="bill">
                       <div><span>{plan.name} plan</span><span>{money(plan.price)}</span></div>
                       {data.gstEnabled && <div className="muted"><span>GST {data.gstPercent}%</span><span>{money(plan.gstAmount)}</span></div>}
@@ -234,9 +334,30 @@ export function PromotePage() {
                     </div>
                   )}
                   {formErr && <div className="alert alert-bad" role="alert">{formErr}</div>}
-                  {user && <button className="btn btn-primary btn-lg" disabled={busy || !data.payReady} onClick={() => void submit()}>{busy ? 'Saving…' : plan ? `Continue to pay ${money(plan.total)}` : 'Continue to payment'}</button>}
-                  <p className="muted small center">Pay by UPI (PhonePe, Google Pay, Paytm…). If we reject the ad, the full money is returned.</p>
+                  {user && editing && (
+                    <div className="chips">
+                      <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => void saveEdit()}>{busy ? 'Saving…' : editing.nextEditNeedsApproval ? 'Send change for OK' : 'Save changes'}</button>
+                      <button className="btn btn-lg" disabled={busy} onClick={stopEdit}>Cancel</button>
+                    </div>
+                  )}
+                  {user && !editing && <button className="btn btn-primary btn-lg" disabled={busy || !data.payReady} onClick={() => void submit()}>{busy ? 'Saving…' : plan ? `Continue to pay ${money(plan.total)}` : 'Continue to payment'}</button>}
+                  {!editing && <p className="muted small center">Pay by UPI (PhonePe, Google Pay, Paytm…). If we reject the ad, the full money is returned.</p>}
                 </div>
+                {!editing && (
+                  <div className="card card-pad ad-example" aria-label="Example ad">
+                    <b>Example: how a good ad looks</b>
+                    <div className="ad-card preview">
+                      <span className="ad-card-img"><img src={EXAMPLE_AD.image} alt="Example ad photo: sweet shop" /><span className="banner-ad-label left">Ad</span></span>
+                      <span className="ad-card-body"><span className="ad-card-title">{EXAMPLE_AD.title}</span><span className="ad-card-sub muted small">{EXAMPLE_AD.subtitle}</span></span>
+                    </div>
+                    <ul className="small muted ad-example-tips">
+                      <li><b>Photo:</b> a clear, wide photo of your shop or product (no small text on it).</li>
+                      <li><b>Title:</b> your shop name and place, like “{EXAMPLE_AD.title}”.</li>
+                      <li><b>One line:</b> your offer, like “{EXAMPLE_AD.subtitle}”.</li>
+                      <li><b>Tap:</b> {EXAMPLE_AD.tap}, so customers can message you in one tap.</li>
+                    </ul>
+                  </div>
+                )}
                 {user && (f.title || f.imageUrl) && (
                   <div className="card card-pad">
                     <b>Preview</b>
@@ -266,12 +387,15 @@ export function PromotePage() {
                   <div className="small muted">{AD_STATUS[a.status]?.help}</div>
                   {a.rejectReason && <div className="small">Reason: {a.rejectReason}</div>}
                   {a.status === 'PAYMENT_NOT_FOUND' && a.paymentNote && <div className="small">Reason: {a.paymentNote}</div>}
+                  {a.editStatus === 'PENDING' && <div className="small"><span className="badge badge-warn">Change waiting for our OK</span> Your current ad keeps showing until then.</div>}
+                  {a.editStatus === 'REJECTED' && a.editRejectReason && <div className="small">Your last change was not accepted: {a.editRejectReason}</div>}
                 </div>
                 <div className="my-ad-side">
                   <StatusPill status={a.status} />
                   {(a.status === 'AWAITING_PAYMENT' || a.status === 'PAYMENT_NOT_FOUND') && <Link className="btn btn-primary btn-sm" to={`/promote/pay/${a.id}`}>Pay now</Link>}
+                  {a.canEdit && <button className="btn btn-sm" onClick={() => startEdit(a)}>Edit</button>}
                   {(a.status === 'ENDED' || a.status === 'REJECTED') && (
-                    <button className="btn btn-sm" onClick={() => { setF(formFromAd(a)); window.scrollTo?.({ top: 0, behavior: 'smooth' }); toast('Form filled from your old ad. Choose a new start date.'); }}>Run again</button>
+                    <button className="btn btn-sm" onClick={() => { setEditing(null); setF(formFromAd(a)); window.scrollTo?.({ top: 0, behavior: 'smooth' }); toast('Form filled from your old ad. Choose a new start date.'); }}>Run again</button>
                   )}
                 </div>
               </div>

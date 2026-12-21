@@ -171,4 +171,97 @@ class AdvertiserAdIT extends IntegrationTestBase {
         putJson("/api/admin/ad-plans/" + plan, sa, Map.of("active", false, "reason", "IT")).andExpect(status().isOk());
         get("/api/public/ad-plans", null).andExpect(jsonPath("$.plans[*].name", Matchers.not(Matchers.hasItem("IT Festival"))));
     }
+
+    @Test
+    void advertiserEditsFirstEditGoesLiveLaterEditsNeedApprovalAndPaidDatesCityStayFixed() throws Exception {
+        String sa = login(TestAccounts.SUPER_ADMIN);
+        String cust = login(TestAccounts.CUSTOMER_MALE);
+        setting(sa, "ads.upi_id", "owner@ybl");
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        long plan = readLong(postJson("/api/admin/ad-plans", sa, Map.of("name", "IT Edit plan", "days", 7, "price", 100, "active", true, "reason", "IT"))
+                .andExpect(status().isOk()), "$.id");
+
+        Map<String, Object> body = ad(plan, "https://cdn.example.com/e1.jpg");
+        body.put("title", "IT Edit A");
+        body.put("startDate", today.plusDays(2).toString());
+        long id = readLong(postJson("/api/ads", cust, body).andExpect(status().isOk()), "$.id");
+
+        // Before approval: free edit; moving the start date moves the end date (7 days stay 7 days)
+        Map<String, Object> e = new HashMap<>(body);
+        e.put("startDate", today.plusDays(3).toString());
+        e.put("endDate", today.plusDays(40).toString()); // ignored: end date always follows the plan
+        putJson("/api/ads/" + id, cust, e).andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value(today.plusDays(3).toString()))
+                .andExpect(jsonPath("$.endDate").value(today.plusDays(9).toString()))
+                .andExpect(jsonPath("$.nextEditNeedsApproval").value(false));
+        putJson("/api/ads/" + id, login(TestAccounts.CUSTOMER_3), e).andExpect(status().isNotFound());
+
+        // After "I have paid": dates and city are fixed, words can still change
+        postJson("/api/ads/" + id + "/paid", cust, null).andExpect(status().isOk()).andExpect(jsonPath("$.canChangeDate").value(false));
+        Map<String, Object> moved = new HashMap<>(e);
+        moved.put("startDate", today.plusDays(5).toString());
+        putJson("/api/ads/" + id, cust, moved).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("AD_PAID_DATES_FIXED"));
+        Map<String, Object> city = new HashMap<>(e);
+        city.put("cityId", 1);
+        putJson("/api/ads/" + id, cust, city).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("AD_PAID_CITY_FIXED"));
+        postJson("/api/admin/ad-requests/" + id + "/confirm-payment", sa, null).andExpect(status().isOk());
+        postJson("/api/admin/ad-requests/" + id + "/approve", sa, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SCHEDULED"));
+        get("/api/ads/" + id, cust).andExpect(jsonPath("$.nextEditNeedsApproval").value(false));
+        long bannerId = ((Number) ((java.util.List<Object>) read(get("/api/admin/ad-requests?filter=LIVE", sa), "$.items[?(@.id==" + id + ")].bannerId")).get(0)).longValue();
+
+        // 1st edit after approval: live at once, banner changes, paid dates stay
+        e.put("title", "IT Edit B");
+        e.put("linkType", "CALL");
+        putJson("/api/ads/" + id, cust, e).andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("IT Edit B"))
+                .andExpect(jsonPath("$.endDate").value(today.plusDays(9).toString()))
+                .andExpect(jsonPath("$.editCount").value(1))
+                .andExpect(jsonPath("$.nextEditNeedsApproval").value(true))
+                .andExpect(jsonPath("$.pendingEdit").doesNotExist());
+        HomeBanner b = banners.findById(bannerId).orElseThrow();
+        assertThat(b.getTitle()).isEqualTo("IT Edit B");
+        assertThat(b.getLinkUrl()).isEqualTo("tel:+919876543210");
+        assertThat(b.getValidFrom()).isEqualTo(today.plusDays(3).atStartOfDay(ZoneId.of("Asia/Kolkata")).toInstant());
+        assertThat(b.getValidTo()).isEqualTo(today.plusDays(10).atStartOfDay(ZoneId.of("Asia/Kolkata")).toInstant());
+
+        // Same again: nothing changed
+        putJson("/api/ads/" + id, cust, e).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("NO_CHANGES"));
+
+        // 2nd edit: waits for Admin, old ad keeps showing
+        e.put("title", "IT Edit C");
+        putJson("/api/ads/" + id, cust, e).andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("IT Edit B"))
+                .andExpect(jsonPath("$.editStatus").value("PENDING"))
+                .andExpect(jsonPath("$.pendingEdit.title").value("IT Edit C"));
+        assertThat(banners.findById(bannerId).orElseThrow().getTitle()).isEqualTo("IT Edit B");
+        get("/api/admin/ad-requests?filter=EDITS", sa).andExpect(jsonPath("$.items[*].id", Matchers.hasItem((int) id)))
+                .andExpect(jsonPath("$.counts.edits", Matchers.greaterThanOrEqualTo(1)));
+        postJson("/api/admin/ad-requests/" + id + "/reject-edit", sa, Map.of("reason", "Wrong phone")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.editStatus").value("REJECTED")).andExpect(jsonPath("$.title").value("IT Edit B"));
+        get("/api/ads/" + id, cust).andExpect(jsonPath("$.editRejectReason").value("Wrong phone"));
+
+        // 3rd edit: approved by Admin -> banner changes
+        e.put("title", "IT Edit D");
+        putJson("/api/ads/" + id, cust, e).andExpect(status().isOk()).andExpect(jsonPath("$.editStatus").value("PENDING"));
+        postJson("/api/admin/ad-requests/" + id + "/approve-edit", login(TestAccounts.CITY_ADMIN_HYD), null).andExpect(status().isForbidden());
+        postJson("/api/admin/ad-requests/" + id + "/approve-edit", sa, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("IT Edit D")).andExpect(jsonPath("$.editStatus").doesNotExist());
+        assertThat(banners.findById(bannerId).orElseThrow().getTitle()).isEqualTo("IT Edit D");
+        postJson("/api/admin/ad-requests/" + id + "/approve-edit", sa, null).andExpect(status().isConflict());
+
+        // A live ad: words can change, the dates cannot
+        Map<String, Object> live = ad(plan, "https://cdn.example.com/e2.jpg");
+        live.put("title", "IT Live ad");
+        long lid = readLong(postJson("/api/ads", cust, live).andExpect(status().isOk()), "$.id");
+        postJson("/api/ads/" + lid + "/paid", cust, null).andExpect(status().isOk());
+        postJson("/api/admin/ad-requests/" + lid + "/confirm-payment", sa, null).andExpect(status().isOk());
+        postJson("/api/admin/ad-requests/" + lid + "/approve", sa, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("LIVE"))
+                .andExpect(jsonPath("$.canChangeDate").value(false));
+        live.put("startDate", today.plusDays(1).toString());
+        putJson("/api/ads/" + lid, cust, live).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("AD_PAID_DATES_FIXED"));
+        live.put("startDate", today.toString());
+        live.put("subtitle", "New offer line");
+        putJson("/api/ads/" + lid, cust, live).andExpect(status().isOk()).andExpect(jsonPath("$.subtitle").value("New offer line"));
+        putJson("/api/admin/ad-plans/" + plan, sa, Map.of("active", false, "reason", "IT")).andExpect(status().isOk());
+    }
 }

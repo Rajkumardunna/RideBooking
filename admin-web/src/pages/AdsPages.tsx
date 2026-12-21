@@ -12,7 +12,14 @@ export interface AdRequest {
   linkType: string; linkValue?: string | null; cityName?: string | null; planName: string; days: number; startDate: string; endDate: string;
   price: number; gstAmount: number; total: number; paymentStatus: string; paymentUtr?: string | null; paymentApp?: string | null; hasProof: boolean;
   paymentSubmittedAt?: string | null; paymentNote?: string | null; reviewStatus: string; rejectReason?: string | null; views: number; taps: number;
-  createdAt: string; bannerId?: number | null;
+  createdAt: string; bannerId?: number | null; editCount?: number; editStatus?: string | null; editRejectReason?: string | null;
+  pendingEdit?: PendingEdit | null;
+}
+
+/** A change the advertiser made to an approved ad (2nd edit or later) that waits for Admin. The old ad keeps showing. */
+export interface PendingEdit {
+  title: string; subtitle?: string | null; imageUrl: string; linkType: string; linkValue?: string | null; cityName?: string | null;
+  cityId?: number | null; startDate?: string | null; endDate?: string | null; requestedAt?: string | null;
 }
 
 interface Setting { key: string; value: string; valueType: string; description?: string }
@@ -38,9 +45,11 @@ const PAYMENT: Record<string, string> = {
 const TAP: Record<string, string> = { NONE: 'Nothing', WHATSAPP: 'WhatsApp', CALL: 'Call', WEBSITE: 'Website', MAPS: 'Google Maps' };
 
 /** Which buttons a request gets. */
-export function adActions(a: Pick<AdRequest, 'paymentStatus' | 'reviewStatus'>) {
+export function adActions(a: Pick<AdRequest, 'paymentStatus' | 'reviewStatus'> & { editStatus?: string | null }) {
   const pending = a.reviewStatus === 'PENDING';
   return {
+    approveEdit: a.editStatus === 'PENDING',
+    rejectEdit: a.editStatus === 'PENDING',
     confirmMoney: pending && ['SUBMITTED', 'UNPAID', 'PAY_REJECTED'].includes(a.paymentStatus),
     moneyNotFound: pending && ['SUBMITTED', 'UNPAID'].includes(a.paymentStatus),
     approve: pending && a.paymentStatus === 'CONFIRMED',
@@ -104,13 +113,14 @@ export function AdPlansPage() {
   );
 }
 
-type Filter = 'CHECK_PAYMENT' | 'APPROVAL' | 'LIVE' | 'REFUNDS' | 'REJECTED' | 'UNPAID' | 'ALL';
-type Dialog = { kind: 'confirm' | 'notFound' | 'reject' | 'refunded'; ad: AdRequest } | null;
+type Filter = 'CHECK_PAYMENT' | 'APPROVAL' | 'EDITS' | 'LIVE' | 'REFUNDS' | 'REJECTED' | 'UNPAID' | 'ALL';
+type Dialog = { kind: 'confirm' | 'notFound' | 'reject' | 'refunded' | 'rejectEdit'; ad: AdRequest } | null;
 
 const DIALOG: Record<NonNullable<Dialog>['kind'], { title: string; text: string; button: string; path: string; picks: string[]; danger?: boolean }> = {
   confirm: { title: 'Confirm money', text: 'Press only after you see this amount in your UPI / bank app (match the UTR number).', button: 'Confirm money', path: 'confirm-payment', picks: ['Seen in UPI app', 'Seen in bank statement'] },
   notFound: { title: 'Money not found', text: 'The advertiser sees this reason and can send the payment details again.', button: 'Money not found', path: 'reject-payment', picks: ['UTR not found', 'Amount is less', 'Screenshot not clear'], danger: true },
   reject: { title: 'Reject ad', text: 'The advertiser sees this reason. If money was sent, the ad moves to Refunds.', button: 'Reject ad', path: 'reject', picks: ['Photo not clear', 'Wrong or unsafe content', 'Phone number not working'], danger: true },
+  rejectEdit: { title: 'Reject change', text: 'The advertiser sees this reason. The old ad keeps showing.', button: 'Reject change', path: 'reject-edit', picks: ['Photo not clear', 'Wrong or unsafe content', 'Phone number not working'], danger: true },
   refunded: { title: 'Mark refunded', text: 'Press after you sent the money back to the advertiser.', button: 'Mark refunded', path: 'refunded', picks: ['Sent back by UPI'] },
 };
 
@@ -125,6 +135,9 @@ export function AdRequestsPage() {
   const approve = async (a: AdRequest) => {
     try { await api.post(`/api/admin/ad-requests/${a.id}/approve`, {}); toast('Approved. The ad shows on its start date.'); reload(); } catch (e) { toast(errorText(e)); }
   };
+  const approveEdit = async (a: AdRequest) => {
+    try { await api.post(`/api/admin/ad-requests/${a.id}/approve-edit`, {}); toast('Change approved. The ad now shows the new version.'); reload(); } catch (e) { toast(errorText(e)); }
+  };
   const proof = async (a: AdRequest) => {
     try { window.open(URL.createObjectURL(await api.blob(`/api/admin/ad-requests/${a.id}/payment-proof`)), '_blank', 'noopener'); } catch (e) { toast(errorText(e)); }
   };
@@ -135,6 +148,7 @@ export function AdRequestsPage() {
       <Tabs<Filter> value={filter} onChange={setFilter} tabs={[
         { id: 'CHECK_PAYMENT', label: `Check money (${c.checkPayment ?? 0})` },
         { id: 'APPROVAL', label: `Waiting approval (${c.approval ?? 0})` },
+        { id: 'EDITS', label: `Changes to check (${c.edits ?? 0})` },
         { id: 'LIVE', label: 'Approved' },
         { id: 'REFUNDS', label: `Refunds (${c.refundDue ?? 0})` },
         { id: 'REJECTED', label: 'Rejected' },
@@ -145,9 +159,13 @@ export function AdRequestsPage() {
         <DataTable<AdRequest> rows={data?.items} loading={loading} error={error} onRetry={reload} rowKey={(a) => a.id} caption="Ad requests" emptyText="Nothing here"
           columns={[
             { key: 'ad', header: 'Ad', render: (a) => (
+              <div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                 <img src={api.abs(a.imageUrl)} alt="" loading="lazy" style={{ width: 110, height: 46, objectFit: 'cover', borderRadius: 6, background: '#eee' }} />
                 <div><b>{a.title}</b>{a.subtitle && <div className="small">{a.subtitle}</div>}<div className="small muted">{a.ref}</div></div>
+              </div>
+              {a.pendingEdit && <PendingEditBox ad={a} p={a.pendingEdit} abs={(x) => api.abs(x)} />}
+              {a.editStatus === 'REJECTED' && a.editRejectReason && <div className="small muted">Last change rejected: {a.editRejectReason}</div>}
               </div>) },
             { key: 'biz', header: 'Business', render: (a) => (
               <div><b>{a.businessName}</b><div className="small">{a.contactPhone}</div>
@@ -170,6 +188,8 @@ export function AdRequestsPage() {
               const can = adActions(a);
               return (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {can.approveEdit && <button className="btn btn-primary btn-sm" onClick={() => void approveEdit(a)}>Approve change</button>}
+                  {can.rejectEdit && <button className="btn btn-sm" onClick={() => { setPick(''); setDialog({ kind: 'rejectEdit', ad: a }); }}>Reject change</button>}
                   {can.confirmMoney && <button className="btn btn-primary btn-sm" onClick={() => { setPick(''); setDialog({ kind: 'confirm', ad: a }); }}>Confirm money</button>}
                   {can.moneyNotFound && <button className="btn btn-sm" onClick={() => { setPick(''); setDialog({ kind: 'notFound', ad: a }); }}>Money not found</button>}
                   {can.approve && <button className="btn btn-primary btn-sm" onClick={() => void approve(a)}>Approve</button>}
@@ -190,5 +210,24 @@ export function AdRequestsPage() {
         </ReasonDialog>
       )}
     </>
+  );
+}
+
+/** "New version waiting": only the parts the advertiser changed, next to the ad that is showing now. */
+export function PendingEditBox({ ad, p, abs }: { ad: AdRequest; p: PendingEdit; abs: (path: string) => string }) {
+  const changed: string[] = [];
+  if (p.title !== ad.title) changed.push(`Title: ${p.title}`);
+  if ((p.subtitle ?? '') !== (ad.subtitle ?? '')) changed.push(`One line: ${p.subtitle || '(empty)'}`);
+  if (p.linkType !== ad.linkType || (p.linkValue ?? '') !== (ad.linkValue ?? '')) changed.push(`Tap opens: ${TAP[p.linkType] ?? p.linkType}${p.linkValue ? ` ${p.linkValue}` : ''}`);
+  if ((p.cityName ?? null) !== (ad.cityName ?? null)) changed.push(`City: ${p.cityName ?? 'All cities'}`);
+  if (p.startDate && p.startDate !== ad.startDate) changed.push(`Dates: ${dateOnly(p.startDate)} – ${dateOnly(p.endDate ?? p.startDate)}`);
+  return (
+    <div style={{ marginTop: 8, padding: 8, border: '1px dashed #d48a12', borderRadius: 8, background: '#fff8e8' }} aria-label="New version waiting">
+      <div className="small"><b>New version waiting</b> (old ad keeps showing until you approve)</div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 4 }}>
+        <img src={abs(p.imageUrl)} alt="" loading="lazy" style={{ width: 110, height: 46, objectFit: 'cover', borderRadius: 6, background: '#eee' }} />
+        <div className="small">{p.imageUrl !== ad.imageUrl && <div>New photo</div>}{changed.map((x) => <div key={x}>{x}</div>)}</div>
+      </div>
+    </div>
   );
 }
