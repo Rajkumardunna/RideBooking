@@ -107,6 +107,36 @@ class RazorpayFlowIT {
     @Autowired UserRepository users;
     @Autowired SubscriptionService subscriptions;
     @Autowired MockMvc mvc;
+    @Autowired com.ridebokking.common.settings.SettingsService settings;
+
+    /** The Admin switch starts OFF (V26); these flows run with Razorpay turned ON. */
+    @org.junit.jupiter.api.BeforeEach
+    void razorpayOn() { settings.update(PaymentService.RAZORPAY_SWITCH, "true", null, "flow test"); }
+
+    @Test
+    void adminSwitchOffHidesRazorpayButPaymentsAlreadyStartedStillComplete() {
+        Long ref = System.nanoTime();
+        Payment started = service.create(customer(), "FLOW_TEST", ref, new BigDecimal("75.00"), "UPI", "flow-" + UUID.randomUUID());
+        assertThat(service.razorpayStatus()).containsEntry("switchOn", true).containsEntry("keysConfigured", true)
+                .containsEntry("onlineForCustomers", true).containsEntry("testMode", true);
+        settings.update(PaymentService.RAZORPAY_SWITCH, "false", null, "flow test");
+        try {
+            // Customers now see cash only, and a new online payment is refused.
+            assertThat(service.enabledMethods()).containsExactly("CASH");
+            assertThat(service.providerName()).isEqualTo("NOT_CONFIGURED");
+            assertThat(service.razorpayOnline()).isFalse();
+            assertThat(service.razorpayStatus()).containsEntry("switchOn", false).containsEntry("keysConfigured", true)
+                    .containsEntry("onlineForCustomers", false).doesNotContainKeys("keyId", "keySecret");
+            assertThatThrownBy(() -> service.create(customer(), "FLOW_TEST", System.nanoTime(), new BigDecimal("10.00"), "UPI", "flow-" + UUID.randomUUID()))
+                    .isInstanceOf(ApiException.class).extracting(e -> ((ApiException) e).getCode()).isEqualTo("PAYMENT_METHOD_DISABLED");
+            // Money the customer already paid is still confirmed (and could be refunded).
+            Payment ok = service.verifyAndComplete(started.getPaymentRef(), "pay_" + started.getProviderOrderId(), proof(started), customer());
+            assertThat(ok.getStatus()).isEqualTo(Payment.SUCCESS);
+        } finally {
+            settings.update(PaymentService.RAZORPAY_SWITCH, "true", null, "flow test");
+        }
+        assertThat(service.enabledMethods()).contains("UPI", "CASH");
+    }
 
     private Long customer() { return users.findByPhone(TestAccounts.CUSTOMER_MALE).orElseThrow().getId(); }
 

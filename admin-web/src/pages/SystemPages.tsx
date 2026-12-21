@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { query } from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
 import { SUPER } from '../nav';
@@ -17,6 +17,39 @@ export function checkSettingValue(type: string, value: string): string | null {
   return null;
 }
 
+export interface RazorpayStatus { switchOn: boolean; keysConfigured: boolean; testMode?: boolean | null; onlineForCustomers: boolean }
+
+/**
+ * Razorpay ON/OFF status for Super Admin. The switch is the setting payment.razorpay.enabled; the keys stay on the
+ * server (Render env) and are never shown here, only "configured: yes/no". Hidden when the status cannot be read.
+ */
+export function RazorpayStatusCard({ refreshKey = 0 }: { refreshKey?: number }) {
+  const { api } = useAuth();
+  const [s, setS] = useState<RazorpayStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.get<RazorpayStatus>('/api/admin/payments/razorpay-status').then((r) => { if (live) setS(r); }).catch(() => { if (live) setS(null); });
+    return () => { live = false; };
+  }, [api, refreshKey]);
+  if (!s) return null;
+  const yes = (b: boolean) => (b ? 'Yes' : 'No');
+  return (
+    <div className="card" aria-label="Razorpay status">
+      <div className="card-head"><strong>Razorpay online payment</strong>
+        <span className={'badge ' + (s.onlineForCustomers ? 'badge-ok' : 'badge-warn')}>{s.onlineForCustomers ? 'ON for customers' : 'OFF (cash only)'}</span>
+      </div>
+      <div className="small">
+        Admin switch <span className="mono">payment.razorpay.enabled</span>: <strong>{s.switchOn ? 'ON' : 'OFF'}</strong>
+        {' · '}Keys configured on server: <strong>{yes(s.keysConfigured)}</strong>
+        {s.keysConfigured && s.testMode != null && <>{' · '}Mode: <strong>{s.testMode ? 'Test (no real money)' : 'Live'}</strong></>}
+      </div>
+      {s.switchOn && !s.keysConfigured && (
+        <div className="small muted">Switch is ON but Razorpay keys are not set on the server, so customers still see cash only. Add RB_RAZORPAY_KEY_ID, RB_RAZORPAY_KEY_SECRET and RB_RAZORPAY_WEBHOOK_SECRET in the server environment.</div>
+      )}
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { api } = useAuth();
   const canEdit = useCan(SUPER);
@@ -25,9 +58,11 @@ export function SettingsPage() {
   const [edit, setEdit] = useState<Setting | null>(null);
   const categories = useMemo(() => Array.from(new Set((data ?? []).map((s) => s.category))).sort(), [data]);
   const rows = (data ?? []).filter((s) => !category || s.category === category);
+  const [saved, setSaved] = useState(0);
   return (
     <>
       <PageHeader title="System Configuration" subtitle="Business settings. Changes work at once, without a new app version. Every change needs a reason and is audited." />
+      {canEdit && (!category || category === 'PAYMENT') && <RazorpayStatusCard refreshKey={saved} />}
       <div className="card">
         <div className="card-head filters">
           <SelectField label="Category" value={category} onChange={setCategory} options={[{ value: '', label: 'All' }, ...categories.map((c) => ({ value: c, label: c }))]} />
@@ -43,7 +78,7 @@ export function SettingsPage() {
             { key: 'act', header: '', render: (s) => canEdit && <button className="btn btn-sm" onClick={() => setEdit(s)}>Change</button> },
           ]} />
       </div>
-      {edit && <SettingDialog setting={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
+      {edit && <SettingDialog setting={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); setSaved((n) => n + 1); }} />}
     </>
   );
 }

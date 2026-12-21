@@ -70,3 +70,16 @@ dashboard every day.
 
 Until step 3 is done, production refuses online payments with `PAYMENT_PROVIDER_NOT_CONFIGURED`
 (honest failure, no fake success).
+
+## 9. Razorpay ON/OFF switch in Admin
+
+Super Admin > System Configuration > PAYMENT > `payment.razorpay.enabled` (default `false`).
+
+- `false`: customers see cash only, even when Razorpay keys are set. New online payments are refused.
+  Payments that were already started still complete through verify/webhook, and refunds still work.
+- `true`: customers can pay with Razorpay, but only when the keys are set on the server.
+- The keys stay only in the server environment. Admin shows just "Keys configured: Yes/No" and Test/Live mode
+  (`GET /api/admin/payments/razorpay-status`).
+- DEV: `RB_PAYMENT_PROVIDER` can stay `NONE`; setting `RB_RAZORPAY_KEY_ID` and `RB_RAZORPAY_KEY_SECRET`
+  (rzp_test_ keys) is enough, then turn the switch on and off from Admin.
+- Production: the switch also applies there, so turn it on after go-live keys are set.

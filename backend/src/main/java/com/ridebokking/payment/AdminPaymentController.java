@@ -86,6 +86,12 @@ public class AdminPaymentController {
      * Reconciliation for one day (India time): totals by status, refunds completed, and payments
      * still waiting for more than 30 minutes (to check with the provider dashboard).
      */
+    /** Razorpay switch and "keys configured: yes/no" for System Configuration. The keys are never sent. */
+    @GetMapping("/razorpay-status")
+    public Map<String, Object> razorpayStatus() {
+        return service.razorpayStatus();
+    }
+
     @GetMapping("/reconciliation")
     public Map<String, Object> reconciliation(@RequestParam(required = false) LocalDate date) {
         scope.requireAllCities(); // platform money totals: not for a city-limited Support Admin

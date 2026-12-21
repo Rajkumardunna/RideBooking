@@ -74,16 +74,44 @@ public class PaymentService {
         return handlers.get(purpose);
     }
 
+    /** Admin switch (System Configuration > PAYMENT): Razorpay is offered to customers only while this is true. */
+    public static final String RAZORPAY_SWITCH = "payment.razorpay.enabled";
+
+    /**
+     * The gateway new online payments may use: none when the gateway is Razorpay and the Admin switch is OFF.
+     * Payments already taken keep using {@link #gateway} for verification, webhooks, refunds and reconciliation.
+     */
+    private Optional<PaymentGateway> onlineGateway() {
+        return gateway.filter(g -> !RazorpayPaymentGateway.NAME.equals(g.name()) || settings.getBool(RAZORPAY_SWITCH, false));
+    }
+
+    /** True when Razorpay keys are set on the server and the Admin switch is ON. */
+    public boolean razorpayOnline() {
+        return onlineGateway().map(g -> RazorpayPaymentGateway.NAME.equals(g.name())).orElse(false);
+    }
+
+    /** For Admin: switch state and whether the keys are set. Never contains the keys themselves. */
+    public Map<String, Object> razorpayStatus() {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        Optional<RazorpayPaymentGateway> rzp = gateway.filter(RazorpayPaymentGateway.class::isInstance).map(RazorpayPaymentGateway.class::cast);
+        m.put("switchOn", settings.getBool(RAZORPAY_SWITCH, false));
+        m.put("keysConfigured", rzp.isPresent());
+        m.put("testMode", rzp.map(RazorpayPaymentGateway::testMode).orElse(null));
+        m.put("onlineForCustomers", razorpayOnline());
+        m.put("provider", providerName());
+        return m;
+    }
+
     public Set<String> enabledMethods() {
         String csv = settings.getString("payment.methods.enabled", "UPI,DEBIT_CARD,CREDIT_CARD,NET_BANKING,CASH");
         Set<String> s = Arrays.stream(csv.split(",")).map(String::trim).filter(ALL_METHODS::contains).collect(Collectors.toSet());
         if (!settings.getBool("payment.wallet.enabled", false)) s.remove("WALLET"); // wallet stays off until approved
         // Never offer UPI / cards / net banking when no gateway can take them.
-        if (gateway.isEmpty()) s.removeIf(m -> !"CASH".equals(m) && !"WALLET".equals(m));
+        if (onlineGateway().isEmpty()) s.removeIf(m -> !"CASH".equals(m) && !"WALLET".equals(m));
         return s;
     }
 
-    public String providerName() { return gateway.map(PaymentGateway::name).orElse("NOT_CONFIGURED"); }
+    public String providerName() { return onlineGateway().map(PaymentGateway::name).orElse("NOT_CONFIGURED"); }
 
     /**
      * Creates (or returns the existing) payment for an order.
@@ -125,7 +153,7 @@ public class PaymentService {
         if ("CASH".equals(method)) {
             p.setProvider("CASH");
         } else {
-            PaymentGateway g = gateway.orElseThrow(() -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+            PaymentGateway g = onlineGateway().orElseThrow(() -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
                     "PAYMENT_PROVIDER_NOT_CONFIGURED", "Online payment is not available yet"));
             p.setProvider(g.name());
             payments.save(p);

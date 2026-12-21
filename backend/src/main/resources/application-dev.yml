@@ -29,7 +29,8 @@ rb:
   jwt:
     secret: ${RB_JWT_SECRET}
   payment:
-    # Razorpay TEST mode when RB_RAZORPAY_KEY_ID/SECRET (rzp_test_ keys) are set; otherwise NONE (online payment off).
+    # NONE + RB_RAZORPAY_KEY_ID/SECRET (rzp_test_ keys) set: Razorpay TEST is ready, and customers see it only while
+    # Admin > System Configuration > PAYMENT > payment.razorpay.enabled is true. No keys: online payment off (cash only).
     provider: ${RB_PAYMENT_PROVIDER:NONE}
   otp:
     # DEV registration/login works without an SMS account. TEST + FIXED: testers use the code in RB_OTP_TEST_CODE

@@ -4,7 +4,7 @@ import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider, RequireRole } from '../lib/auth';
 import { visibleNav, ALL_NAV_ITEMS } from '../nav';
 import { checkRefundAmount } from '../pages/PaymentPages';
-import { SettingDialog, checkSettingValue } from '../pages/SystemPages';
+import { RazorpayStatusCard, SettingDialog, checkSettingValue } from '../pages/SystemPages';
 import { DataTable, ToastProvider } from '../ui/components';
 import { validate } from '../ui/resource';
 
@@ -78,6 +78,33 @@ describe('form rules', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save change' }));
     expect(await screen.findByText(/Please write a reason/)).toBeInTheDocument();
     expect(calls.filter((u) => u.includes('/api/admin/settings'))).toHaveLength(0);
+  });
+});
+
+describe('Razorpay status card', () => {
+  const statusClient = (body: object | null) => clientWithRoles(['SUPER_ADMIN'], async (url) =>
+    String(url).includes('/razorpay-status') && body ? new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      : new Response('{"code":"FORBIDDEN"}', { status: 403, headers: { 'Content-Type': 'application/json' } }));
+  const show = (api: ApiClient) => render(<ToastProvider><AuthProvider api={api}><RazorpayStatusCard /></AuthProvider></ToastProvider>);
+
+  it('shows switch OFF with keys configured, never the keys', async () => {
+    show(statusClient({ switchOn: false, keysConfigured: true, testMode: true, onlineForCustomers: false }));
+    expect(await screen.findByText('OFF (cash only)')).toBeInTheDocument();
+    expect(screen.getByText('Test (no real money)')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/rzp_/);
+  });
+  it('warns when the switch is ON but the server has no keys', async () => {
+    show(statusClient({ switchOn: true, keysConfigured: false, testMode: null, onlineForCustomers: false }));
+    expect(await screen.findByText(/keys are not set on the server/)).toBeInTheDocument();
+  });
+  it('shows ON for customers when switch and keys are both there', async () => {
+    show(statusClient({ switchOn: true, keysConfigured: true, testMode: true, onlineForCustomers: true }));
+    expect(await screen.findByText('ON for customers')).toBeInTheDocument();
+  });
+  it('stays hidden when the status cannot be read', async () => {
+    const { container } = show(statusClient(null));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(container.textContent).not.toMatch(/Razorpay/);
   });
 });
 

@@ -22,7 +22,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
  * only TEST keys (rzp_test_...) are accepted, so DEV can never take real money.
  */
 @Component
-@ConditionalOnProperty(name = "rb.payment.provider", havingValue = "RAZORPAY")
+@Conditional(RazorpayCondition.class)
 public class RazorpayPaymentGateway implements PaymentGateway {
 
     private static final Logger log = LoggerFactory.getLogger(RazorpayPaymentGateway.class);

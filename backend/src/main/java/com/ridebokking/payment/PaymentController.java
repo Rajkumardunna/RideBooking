@@ -52,7 +52,7 @@ public class PaymentController {
         m.put("methods", service.enabledMethods());
         m.put("provider", service.providerName());
         m.put("sandbox", "SANDBOX_SIMULATOR".equals(service.providerName()));
-        razorpay.ifAvailable(g -> { m.put("keyId", g.keyId()); m.put("testMode", g.testMode()); });
+        if (service.razorpayOnline()) razorpay.ifAvailable(g -> { m.put("keyId", g.keyId()); m.put("testMode", g.testMode()); });
         return m;
     }
 
