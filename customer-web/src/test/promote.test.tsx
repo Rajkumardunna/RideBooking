@@ -89,6 +89,21 @@ describe('ads on the home page', () => {
     expect(screen.getAllByRole('link', { name: /Promote my business/ })[0]).toHaveAttribute('href', '/promote');
   });
 
+  it('top banner has left/right arrow buttons and clickable dots', async () => {
+    renderAt('/', false);
+    const featured = await screen.findByRole('region', { name: 'Featured' });
+    const dot = (n: number) => within(featured).getByRole('button', { name: `Show banner ${n}` });
+    expect(dot(1)).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(within(featured).getByRole('button', { name: 'Next banner' }));
+    expect(dot(2)).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(within(featured).getByRole('button', { name: 'Next banner' })); // wraps to the first
+    expect(dot(1)).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(within(featured).getByRole('button', { name: 'Previous banner' }));
+    expect(dot(2)).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(dot(1));
+    expect(dot(1)).toHaveAttribute('aria-current', 'true');
+  });
+
   it('phone-call links are allowed, unsafe ones are not', () => {
     expect(bannerTarget('tel:+919876543210')).toEqual({ external: 'tel:+919876543210' });
     expect(bannerTarget('tel:abc')).toEqual({});

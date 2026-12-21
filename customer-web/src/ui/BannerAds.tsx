@@ -22,7 +22,10 @@ export function bannerTarget(link?: string | null): { internal?: string; externa
   return {};
 }
 
-/** Sliding picture banners on the home page (pauses on hover; dots to jump). Taps are counted for the advertiser. */
+/**
+ * Sliding picture banners on the home page: left/right arrow buttons, clickable dots, swipe on touch screens,
+ * keyboard ← →. Pauses on hover. Taps are counted for the advertiser.
+ */
 export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; banners: HomeBanner[]; every?: number }) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
@@ -33,6 +36,13 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
     const el = track.current?.children[n] as HTMLElement | undefined;
     if (track.current && el) track.current.scrollTo?.({ left: el.offsetLeft - track.current.offsetLeft, behavior: 'smooth' });
   };
+  // A swipe (or scroll) moves the track: keep the dots in step with the slide that is showing
+  const onScroll = () => {
+    const t = track.current;
+    if (!t || !t.clientWidth) return;
+    const n = Math.round(t.scrollLeft / t.clientWidth);
+    if (n !== index && n >= 0 && n < banners.length) setIndex(n);
+  };
   useEffect(() => {
     if (paused || banners.length < 2) return;
     const t = setInterval(() => go(index + 1), every);
@@ -40,8 +50,10 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
   }, [index, paused, banners.length, every]);
   if (banners.length === 0) return null;
   return (
-    <section className="banner-ads" aria-roledescription="carousel" aria-label="Featured" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="banner-track" ref={track}>
+    <section className="banner-ads" aria-roledescription="carousel" aria-label="Featured" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(index - 1); if (e.key === 'ArrowRight') go(index + 1); }}>
+      <div className={"banner-stage" + (banners.length > 1 ? " has-arrows" : "")}>
+      <div className="banner-track" ref={track} onScroll={onScroll} onTouchStart={() => setPaused(true)}>
         {banners.map((b, i) => (
           <div key={b.id} className="banner-slide" aria-roledescription="slide" aria-label={`${i + 1} of ${banners.length}: ${b.title}`}>
             <AdLink api={api} b={b}>
@@ -57,7 +69,14 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
         ))}
       </div>
       {banners.length > 1 && (
-        <div className="offer-nav">
+        <>
+          <button type="button" className="banner-arrow prev" aria-label="Previous banner" onClick={() => go(index - 1)}>‹</button>
+          <button type="button" className="banner-arrow next" aria-label="Next banner" onClick={() => go(index + 1)}>›</button>
+        </>
+      )}
+      </div>
+      {banners.length > 1 && (
+        <div className="offer-nav banner-dots">
           {banners.map((b, i) => (
             <button key={b.id} type="button" className={'dot' + (i === index ? ' on' : '')} aria-label={`Show banner ${i + 1}`} aria-current={i === index} onClick={() => go(i)} />
           ))}
