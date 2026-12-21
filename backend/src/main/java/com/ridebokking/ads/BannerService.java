@@ -27,6 +27,10 @@ public class BannerService {
     private static final Pattern WEB_URL = Pattern.compile("^https?://[^\\s]{3,490}$", Pattern.CASE_INSENSITIVE);
     /** In-app page (customer website path / app screen), for example /bus/search. */
     private static final Pattern APP_PATH = Pattern.compile("^/[A-Za-z0-9/_\\-?=&.%]{0,200}$");
+    /** Phone call link, e.g. tel:+919876543210. */
+    static final Pattern TEL = Pattern.compile("^tel:\\+?[0-9]{6,15}$");
+    /** A photo uploaded through the RideBooking server (Upload photo button). */
+    static final Pattern UPLOADED_IMAGE = Pattern.compile("^/api/public/ad-images/[a-f0-9]{32}\\.(jpg|png)$");
 
     private final HomeBannerRepository banners;
     private final CityRepository cities;
@@ -38,7 +42,7 @@ public class BannerService {
         this.audit = audit;
     }
 
-    public record BannerRequest(String title, String imageUrl, String linkUrl, String advertiser, Long cityId, String service,
+    public record BannerRequest(String title, String subtitle, String buttonLabel, String imageUrl, String linkUrl, String advertiser, Long cityId, String service,
                                 Integer sortOrder, Instant validFrom, Instant validTo, Boolean active, String reason) {}
 
     public List<HomeBanner> all() { return banners.findAllByOrderBySortOrderAscIdDesc(); }
@@ -48,6 +52,8 @@ public class BannerService {
         HomeBanner b = id == null ? new HomeBanner() : banners.findById(id).orElseThrow(() -> ApiException.notFound("Banner"));
         String before = id == null ? null : describe(b);
         if (r.title() != null) b.setTitle(r.title().strip());
+        if (r.subtitle() != null) b.setSubtitle(r.subtitle().isBlank() ? null : r.subtitle().strip());
+        if (r.buttonLabel() != null) b.setButtonLabel(r.buttonLabel().isBlank() ? null : r.buttonLabel().strip());
         if (r.imageUrl() != null) b.setImageUrl(r.imageUrl().strip());
         if (r.linkUrl() != null) b.setLinkUrl(r.linkUrl().isBlank() ? null : r.linkUrl().strip());
         if (r.advertiser() != null) b.setAdvertiser(r.advertiser().isBlank() ? null : r.advertiser().strip());
@@ -62,11 +68,12 @@ public class BannerService {
         if (b.getTitle() == null || b.getTitle().isEmpty() || b.getTitle().length() > 120) {
             throw ApiException.badRequest("VALIDATION_FAILED", "Title is required (max 120 characters)");
         }
-        if (b.getImageUrl() == null || !WEB_URL.matcher(b.getImageUrl()).matches()) {
-            throw ApiException.badRequest("INVALID_IMAGE_URL", "Image address must start with https:// (or http://)");
+        validateCard(b.getSubtitle(), b.getButtonLabel());
+        if (!validImage(b.getImageUrl())) {
+            throw ApiException.badRequest("INVALID_IMAGE_URL", "Image address must start with https:// (or use Upload photo)");
         }
-        if (b.getLinkUrl() != null && !WEB_URL.matcher(b.getLinkUrl()).matches() && !APP_PATH.matcher(b.getLinkUrl()).matches()) {
-            throw ApiException.badRequest("INVALID_LINK", "Link must be a web address (https://...) or a page like /bus/search");
+        if (!validLink(b.getLinkUrl())) {
+            throw ApiException.badRequest("INVALID_LINK", "Link must be a web address (https://...), a phone call (tel:+91...) or a page like /bus/search");
         }
         if (b.getAdvertiser() != null && b.getAdvertiser().length() > 120) throw ApiException.badRequest("VALIDATION_FAILED", "Advertiser name is too long");
         if (!SERVICES.contains(b.getService())) throw ApiException.badRequest("INVALID_SERVICE", "Service must be ALL, BUS, LOCAL_RIDE or FRIENDLY_RIDE");
@@ -80,30 +87,47 @@ public class BannerService {
         return b;
     }
 
+    static boolean validImage(String url) {
+        return url != null && (WEB_URL.matcher(url).matches() || UPLOADED_IMAGE.matcher(url).matches());
+    }
+
+    static boolean validLink(String link) {
+        return link == null || WEB_URL.matcher(link).matches() || APP_PATH.matcher(link).matches() || TEL.matcher(link).matches();
+    }
+
+    static void validateCard(String subtitle, String buttonLabel) {
+        if (subtitle != null && subtitle.length() > 160) throw ApiException.badRequest("VALIDATION_FAILED", "One-line text is too long (max 160)");
+        if (buttonLabel != null && buttonLabel.length() > 30) throw ApiException.badRequest("VALIDATION_FAILED", "Button word is too long (max 30)");
+    }
+
     private static String describe(HomeBanner b) {
         return b.getTitle() + " city=" + b.getCityId() + " service=" + b.getService() + " " + b.getValidFrom() + ".." + b.getValidTo()
                 + " active=" + b.isActive() + " image=" + b.getImageUrl() + " link=" + b.getLinkUrl();
     }
 
-    /** Live banners for the home screen. lat/lng (phone position) or cityId (picked city) narrow city banners. */
-    @Transactional(readOnly = true)
+    /** Live banners for the home screen. lat/lng (phone position) or cityId (picked city) narrow city banners. Each one sent counts as a view. */
+    @Transactional
     public List<Map<String, Object>> live(Double lat, Double lng, Long cityId, Instant now) {
         List<HomeBanner> list = banners.live(now);
         Map<Long, City> cityCache = new java.util.HashMap<>();
-        return list.stream().filter(b -> {
+        List<HomeBanner> shown = list.stream().filter(b -> {
             if (b.getCityId() == null) return true;
             if (cityId != null) return b.getCityId().equals(cityId);
             if (lat == null || lng == null) return true;
             City c = cityCache.computeIfAbsent(b.getCityId(), k -> cities.findById(k).orElse(null));
             if (c == null || c.getLatitude() == null || c.getLongitude() == null) return true;
             return GeoUtils.distanceKm(lat, lng, c.getLatitude().doubleValue(), c.getLongitude().doubleValue()) <= NEAR_KM;
-        }).map(BannerService::publicView).toList();
+        }).toList();
+        if (!shown.isEmpty()) banners.countViews(shown.stream().map(HomeBanner::getId).toList());
+        return shown.stream().map(BannerService::publicView).toList();
     }
 
     private static Map<String, Object> publicView(HomeBanner b) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("id", b.getId());
         v.put("title", b.getTitle());
+        v.put("subtitle", b.getSubtitle());
+        v.put("buttonLabel", b.getButtonLabel());
         v.put("imageUrl", b.getImageUrl());
         v.put("linkUrl", b.getLinkUrl());
         v.put("service", b.getService());

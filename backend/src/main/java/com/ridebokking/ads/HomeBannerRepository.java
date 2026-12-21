@@ -15,4 +15,8 @@ public interface HomeBannerRepository extends JpaRepository<HomeBanner, Long> {
     @Modifying
     @Query("update HomeBanner b set b.clickCount = b.clickCount + 1 where b.id = :id and b.active = true")
     int countClick(Long id);
+
+    @Modifying
+    @Query("update HomeBanner b set b.viewCount = b.viewCount + 1 where b.id in :ids")
+    int countViews(java.util.Collection<Long> ids);
 }

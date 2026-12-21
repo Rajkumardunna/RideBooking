@@ -1,0 +1,141 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { AppRoutes } from '../App';
+import { ApiClient, Storage } from '../lib/api';
+import { AuthProvider } from '../lib/auth';
+import { addDays, today } from '../lib/format';
+import { checkAdForm, emptyAdForm, formFromAd, isPhone, MyAd } from '../pages/PromotePages';
+import { bannerTarget } from '../ui/BannerAds';
+
+class MemStorage implements Storage {
+  m = new Map<string, string>();
+  getItem(k: string) { return this.m.get(k) ?? null; }
+  setItem(k: string, v: string) { this.m.set(k, v); }
+  removeItem(k: string) { this.m.delete(k); }
+}
+
+const PLANS = { enabled: true, payReady: true, gstEnabled: false, gstPercent: 0, plans: [
+  { id: 1, name: 'Weekly', days: 7, price: 499, gstAmount: 0, total: 499 },
+  { id: 2, name: 'Monthly', days: 30, price: 1499, gstAmount: 0, total: 1499 },
+] };
+
+const AD: MyAd = {
+  id: 42, ref: 'AD-000042', status: 'AWAITING_PAYMENT', businessName: 'Sri Sai Sweets', contactPhone: '9876543210', title: 'Sri Sai Sweets, Kakinada',
+  subtitle: 'Kaja 10% off', imageUrl: '/api/public/ad-images/0123456789abcdef0123456789abcdef.png', linkType: 'WHATSAPP', linkValue: '9876543210',
+  cityId: null, planId: 2, planName: 'Monthly', days: 30, startDate: '2027-01-02', endDate: '2027-01-31', price: 1499, gstAmount: 0, total: 1499,
+  paymentStatus: 'UNPAID', views: 0, taps: 0,
+};
+
+type Call = { url: string; method: string; body?: unknown };
+
+function server(calls: Call[], state: { ad: MyAd }) {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body;
+    calls.push({ url, method, body });
+    const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
+    if (url.includes('/api/public/app-config')) return json({ environment: 'TESTING' });
+    if (url.endsWith('/api/public/cities')) return json([{ id: 5, name: 'Kakinada', latitude: 16.9, longitude: 82.2 }]);
+    if (url.includes('/api/public/ad-plans')) return json(PLANS);
+    if (url.includes('/api/public/banners')) return json([
+      { id: 7, title: 'Hotel Annapurna', subtitle: 'AC rooms from 999', buttonLabel: 'Call now', imageUrl: '/api/public/ad-images/0123456789abcdef0123456789abcdef.jpg', linkUrl: 'tel:+919000011122', service: 'ALL' },
+      { id: 8, title: 'Vijaya Mobiles', imageUrl: 'https://cdn.test/m.jpg', linkUrl: 'https://wa.me/919876543210', service: 'ALL' },
+    ]);
+    if (url.endsWith('/api/ads/images')) return json({ url: '/api/public/ad-images/0123456789abcdef0123456789abcdef.png' });
+    if (url.endsWith('/api/ads') && method === 'POST') return json(AD);
+    if (url.endsWith('/api/ads/mine')) return json([{ ...AD, id: 9, ref: 'AD-000009', status: 'ENDED', views: 120, taps: 7 }]);
+    if (url.endsWith('/api/ads/42/payment')) return json({ ref: 'AD-000042', total: 1499, payReady: true, upiId: 'owner@ybl', upiName: 'OWNER', upiLink: 'upi://pay?pa=owner%40ybl&am=1499.00', paymentStatus: state.ad.paymentStatus });
+    if (url.endsWith('/api/ads/42/paid')) { state.ad = { ...state.ad, status: 'PAYMENT_CHECK', paymentStatus: 'SUBMITTED', paymentUtr: '434512987654' }; return json(state.ad); }
+    if (url.endsWith('/api/ads/42/payment-qr.png')) return new Response(new Blob(['png']), { status: 200, headers: { 'Content-Type': 'image/png' } });
+    if (url.endsWith('/api/ads/42')) return json(state.ad);
+    return json([]);
+  }) as typeof fetch;
+}
+
+function renderAt(path: string, signedIn: boolean) {
+  const calls: Call[] = [];
+  const state = { ad: { ...AD } };
+  const storage = new MemStorage();
+  if (signedIn) {
+    storage.setItem('t.access', 'tok');
+    storage.setItem('t.refresh', 'ref');
+    storage.setItem('t.user', JSON.stringify({ id: 3, phone: '9876543210', fullName: 'Srinivas', roles: ['CUSTOMER'] }));
+  }
+  const api = new ApiClient({ base: 'http://test', storageKey: 't', storage, fetchFn: server(calls, state) });
+  render(<AuthProvider api={api}><MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter></AuthProvider>);
+  return { calls, state };
+}
+
+describe('ads on the home page', () => {
+  it('top banner shows title, one line and button; Offers row has cards with Ad tag, arrows and the promote link', async () => {
+    renderAt('/', false);
+    const top = await screen.findByAltText('Hotel Annapurna');
+    expect(top.getAttribute('src')).toBe('http://test/api/public/ad-images/0123456789abcdef0123456789abcdef.jpg');
+    expect(top.closest('a')?.getAttribute('href')).toBe('tel:+919000011122');
+    const offers = await screen.findByRole('region', { name: 'Offers near you' });
+    expect(within(offers).getByText('AC rooms from 999')).toBeInTheDocument();
+    expect(within(offers).getByText('Call now')).toBeInTheDocument();
+    expect(within(offers).getAllByText('Ad')).toHaveLength(2);
+    expect(within(offers).getByRole('button', { name: 'More offers' })).toBeInTheDocument();
+    expect(within(offers).getByText('Vijaya Mobiles').closest('a')?.getAttribute('href')).toBe('https://wa.me/919876543210');
+    expect(screen.getAllByRole('link', { name: /Promote my business/ })[0]).toHaveAttribute('href', '/promote');
+  });
+
+  it('phone-call links are allowed, unsafe ones are not', () => {
+    expect(bannerTarget('tel:+919876543210')).toEqual({ external: 'tel:+919876543210' });
+    expect(bannerTarget('tel:abc')).toEqual({});
+  });
+});
+
+describe('Promote my business', () => {
+  it('form checks: photo, words, tap number and plan', () => {
+    const e = checkAdForm({ ...emptyAdForm(''), linkValue: '12' });
+    expect(Object.keys(e)).toEqual(expect.arrayContaining(['imageUrl', 'businessName', 'contactPhone', 'title', 'linkValue', 'planId']));
+    const ok = { ...emptyAdForm('9876543210'), imageUrl: 'https://x/a.jpg', businessName: 'Shop', title: 'Shop', planId: '1' };
+    expect(checkAdForm(ok)).toEqual({});
+    expect(checkAdForm({ ...ok, linkType: 'WEBSITE', linkValue: 'shop.com' }).linkValue).toBe('Link must start with https://');
+    expect(formFromAd(AD).startDate).toBe(addDays(today(), 1));
+    expect(isPhone('Mozilla/5.0 (Linux; Android 14) Mobile')).toBe(true);
+    expect(isPhone('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe(false);
+  });
+
+  it('guests see plans and a sign-in button', async () => {
+    renderAt('/promote', false);
+    expect(await screen.findByRole('heading', { name: 'Promote my business' })).toBeInTheDocument();
+    expect(await screen.findByRole('radio', { name: /Monthly/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('link', { name: 'Sign in to continue' })).toHaveAttribute('href', '/login?next=%2Fpromote');
+  });
+
+  it('signed in: upload photo, fill, continue to UPI payment, then "I have paid" shows the receipt', async () => {
+    const { calls } = renderAt('/promote', true);
+    const user = userEvent.setup();
+    await screen.findByLabelText('Upload photo');
+    await user.upload(screen.getByLabelText('Upload photo'), new File(['x'], 'shop.png', { type: 'image/png' }));
+    expect(await screen.findByAltText('Your ad photo')).toHaveAttribute('src', 'http://test/api/public/ad-images/0123456789abcdef0123456789abcdef.png');
+    await user.type(screen.getByLabelText('Business name'), 'Sri Sai Sweets');
+    await user.type(screen.getByLabelText('2. Title'), 'Sri Sai Sweets, Kakinada');
+    await user.type(screen.getByLabelText('3. One line about your offer'), 'Kaja 10% off');
+    await user.selectOptions(screen.getByLabelText('5. Where to show'), '5');
+    expect(screen.getByLabelText('WhatsApp')).toHaveValue('9876543210');
+    // My ads: old ad with views and Run again
+    expect(await screen.findByText('👁 120 views · 👆 7 taps')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continue to pay ₹1,499' }));
+    const create = calls.find((c) => c.method === 'POST' && c.url.endsWith('/api/ads'))!;
+    expect(create.body).toMatchObject({ businessName: 'Sri Sai Sweets', title: 'Sri Sai Sweets, Kakinada', linkType: 'WHATSAPP', linkValue: '9876543210', cityId: 5, planId: 2 });
+
+    // Pay page: amount, UPI ID, QR
+    expect(await screen.findByRole('heading', { name: 'Pay by UPI' })).toBeInTheDocument();
+    expect(await screen.findByText('owner@ybl')).toBeInTheDocument();
+    expect(screen.getByText('₹1,499')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('UTR / Transaction ID (optional)'), '434512987654');
+    await user.selectOptions(screen.getByLabelText('Paid from (optional)'), 'PhonePe');
+    await user.click(screen.getByRole('button', { name: 'I have paid' }));
+    expect(await screen.findByRole('heading', { name: 'Payment sent for checking' })).toBeInTheDocument();
+    expect(screen.getByText('434512987654')).toBeInTheDocument();
+    const paid = calls.find((c) => c.url.endsWith('/api/ads/42/paid'))!;
+    expect(paid.body).toEqual({ utr: '434512987654', paidFrom: 'PhonePe' });
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith('/payment-qr.png'))).toBe(true));
+  });
+});

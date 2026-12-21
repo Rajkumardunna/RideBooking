@@ -4,9 +4,14 @@ import { FormButton, FormField, toValues } from '../ui/resource';
 
 /** Banner ad shown on the customer app home and the customer website home (Super Admin only). */
 export interface Banner {
-  id: number; title: string; imageUrl: string; linkUrl?: string | null; advertiser?: string | null; cityId?: number | null;
+  id: number; title: string; subtitle?: string | null; buttonLabel?: string | null; imageUrl: string; viewCount?: number; advertiserAdId?: number | null; linkUrl?: string | null; advertiser?: string | null; cityId?: number | null;
   service: string; sortOrder: number; validFrom: string; validTo: string; active: boolean; clickCount: number;
 }
+
+/** https://… or a photo uploaded with the Upload photo button. */
+export const BANNER_IMAGE = /^(https?:\/\/\S+|\/api\/public\/ad-images\/[a-f0-9]{32}\.(jpg|png))$/i;
+/** https://…, tel:+91…, or a page of the customer site. */
+export const BANNER_LINK = /^(https?:\/\/\S+|tel:\+?\d{6,15}|\/\S*)$/i;
 
 export const BANNER_SERVICES = [
   { value: 'ALL', label: 'All services' },
@@ -32,6 +37,8 @@ export function bannerPayload(p: Record<string, unknown>, reason: string) {
     sortOrder: p.sortOrder == null ? 0 : Number(p.sortOrder),
     linkUrl: p.linkUrl ?? '',
     advertiser: p.advertiser ?? '',
+    subtitle: p.subtitle ?? '',
+    buttonLabel: p.buttonLabel ?? '',
     reason,
   };
 }
@@ -42,38 +49,49 @@ export function BannersPage() {
   const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities').catch(() => [] as { id: number; name: string }[]), []);
   const cityName = (id?: number | null) => (id == null ? 'All cities' : cities?.find((c) => c.id === id)?.name ?? `City #${id}`);
   const fields: FormField[] = [
-    { name: 'title', label: 'Title (shown on the banner)', required: true },
-    { name: 'imageUrl', label: 'Image address', required: true, pattern: /^https?:\/\/\S+$/i, patternMessage: 'Starts with https://',
-      hint: 'Wide picture, about 1200 × 500 px (JPG/PNG/WebP), already uploaded somewhere public.' },
-    { name: 'linkUrl', label: 'Opens when tapped (optional)', pattern: /^(https?:\/\/\S+|\/\S*)$/i, patternMessage: 'https://… or a page like /bus/search',
-      hint: 'A website (https://…) or a page of the customer site, e.g. /bus/search or /ride.' },
-    { name: 'advertiser', label: 'Advertiser (for your records)' },
+    { name: 'imageUrl', label: 'Image address (photo)', type: 'image', required: true, pattern: BANNER_IMAGE, patternMessage: 'Upload a photo, or paste a link starting with https://',
+      upload: (f) => api.upload<{ url: string }>('/api/ads/images', f).then((r) => r.url), preview: (u) => api.abs(u),
+      hint: 'The photo shown in the ad. Press Upload photo, or paste the photo link (must start with https://). Wide photo, 1200 × 500 looks best (JPG/PNG, max 2 MB).' },
+    { name: 'title', label: 'Title', required: true,
+      hint: 'Big text on the ad. Example: shop name, or "Sankranthi offer 10% off".' },
+    { name: 'subtitle', label: 'One-line text (optional)',
+      hint: 'Small text under the title. Keep it to one short line.' },
+    { name: 'linkUrl', label: 'Opens when tapped (optional)', pattern: BANNER_LINK, patternMessage: 'https://…, tel:+91… or a page like /bus/search',
+      hint: 'What opens when a customer taps the ad: a website (https://…), WhatsApp (https://wa.me/919876543210), a phone call (tel:+919876543210), a Google Maps link, or a page like /bus/search. Empty = nothing opens.' },
+    { name: 'buttonLabel', label: 'Button word (optional)',
+      hint: 'Word on the card button, e.g. Book now, Order now, Call now. Empty = View.' },
+    { name: 'validFrom', label: 'Starts', type: 'datetime', required: true,
+      hint: 'From this date and time the ad shows.' },
+    { name: 'validTo', label: 'Ends', type: 'datetime', required: true,
+      hint: 'After this, the ad hides by itself.' },
+    { name: 'sortOrder', label: 'Order', type: 'number', min: 0, max: 999,
+      hint: 'Position in the list. 1 = first (the top banner). Small number shows first. Paid ads from "Promote my business" use 100.' },
     { name: 'cityId', label: 'City', type: 'select', searchable: true, options: (cities ?? []).map((c) => ({ value: String(c.id), label: c.name })),
-      hint: 'Empty = every city. A city banner shows to people within 50 km of it.' },
+      hint: 'Show only in this city (people within 50 km). Empty = all cities.' },
     { name: 'service', label: 'Service', type: 'select', required: true, options: BANNER_SERVICES,
-      hint: 'Hidden where that service is turned off.' },
-    { name: 'sortOrder', label: 'Order (small first)', type: 'number', min: 0, max: 999 },
-    { name: 'validFrom', label: 'Show from', type: 'datetime', required: true },
-    { name: 'validTo', label: 'Show until', type: 'datetime', required: true },
-    { name: 'active', label: 'Active', type: 'checkbox' },
+      hint: 'All services, or only where Bus / LocalRide / FriendlyRide is on. Hidden where that service is turned off.' },
+    { name: 'active', label: 'Active (ON = ad can show; OFF = hidden, kept for later)', type: 'checkbox' },
+    { name: 'advertiser', label: 'Advertiser',
+      hint: 'Who gave this ad (name + phone). Only admins see this; it is for your records and billing.' },
   ];
   return (
     <>
-      <PageHeader title="Banner Ads" subtitle="Pictures that slide on the customer app home and the website home. Schedule them with dates; taps are counted for advertisers."
-        actions={<FormButton label="Add banner" primary title="Add banner" fields={fields} reason initial={{ active: true, service: 'ALL', sortOrder: '0' }}
+      <PageHeader title="Banner Ads" subtitle="Ads on the customer app home and website home: the first one (Order 1) is the big top banner, all of them show in the Offers row. Every box in the form says in simple words what to type."
+        actions={<FormButton label="Add banner" primary title="Add banner" fields={fields} reason initial={{ active: true, service: 'ALL', sortOrder: '1' }}
           onSubmit={(p, r) => api.post('/api/admin/banners', bannerPayload(p, r))} onDone={reload} />} />
       <div className="card">
         <DataTable<Banner> rows={data} loading={loading} error={error} onRetry={reload} rowKey={(b) => b.id} caption="Banner ads" emptyText="No banners yet"
           columns={[
             { key: 'img', header: 'Banner', render: (b) => (
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <img src={b.imageUrl} alt="" loading="lazy" style={{ width: 96, height: 40, objectFit: 'cover', borderRadius: 6, background: 'var(--surface-2, #eee)' }} />
-                <div><b>{b.title}</b>{b.advertiser && <div className="small muted">{b.advertiser}</div>}</div>
+                <img src={api.abs(b.imageUrl)} alt="" loading="lazy" style={{ width: 96, height: 40, objectFit: 'cover', borderRadius: 6, background: 'var(--surface-2, #eee)' }} />
+                <div><b>{b.title}</b>{b.subtitle && <div className="small">{b.subtitle}</div>}{b.advertiser && <div className="small muted">{b.advertiser}</div>}
+                  {b.advertiserAdId != null && <span className="badge">Paid ad</span>}</div>
               </div>) },
             { key: 'where', header: 'Shown to', render: (b) => `${cityName(b.cityId)} · ${BANNER_SERVICES.find((s) => s.value === b.service)?.label ?? b.service}` },
             { key: 'dates', header: 'Dates', render: (b) => `${dateTime(b.validFrom)} – ${dateTime(b.validTo)}` },
             { key: 'state', header: 'Status', render: (b) => { const s = bannerState(b); return s === 'Live' ? <BoolBadge value /> : <span className="badge">{s}</span>; } },
-            { key: 'clicks', header: 'Taps', render: (b) => String(b.clickCount) },
+            { key: 'clicks', header: 'Views / taps', render: (b) => `${b.viewCount ?? 0} / ${b.clickCount}` },
             { key: 'act', header: '', render: (b) => <FormButton label="Edit" small title={'Edit ' + b.title} fields={fields} reason
               initial={toValues(b as unknown as Record<string, unknown>, fields)} onSubmit={(p, r) => api.put(`/api/admin/banners/${b.id}`, bannerPayload(p, r))} onDone={reload} /> },
           ]} />

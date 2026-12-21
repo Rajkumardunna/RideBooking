@@ -272,11 +272,11 @@ export function Modal({ title, onClose, children, footer }: { title: string; onC
  * Asks for a reason before a sensitive change. The backend requires a reason too,
  * so this only helps the user give it at the right time.
  */
-export function ReasonDialog({ title, description, confirmLabel = 'Save change', danger, onCancel, onConfirm, children }: {
+export function ReasonDialog({ title, description, confirmLabel = 'Save change', danger, onCancel, onConfirm, children, initialReason }: {
   title: string; description?: React.ReactNode; confirmLabel?: string; danger?: boolean;
-  onCancel: () => void; onConfirm: (reason: string) => Promise<void> | void; children?: React.ReactNode;
+  onCancel: () => void; onConfirm: (reason: string) => Promise<void> | void; children?: React.ReactNode; initialReason?: string;
 }) {
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(initialReason ?? '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async () => {

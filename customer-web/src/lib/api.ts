@@ -217,6 +217,16 @@ export class ApiClient {
   patch<T = unknown>(path: string, body?: unknown) { return this.request<T>('PATCH', path, body ?? {}); }
   del<T = unknown>(path: string, body?: unknown) { return this.request<T>('DELETE', path, body); }
 
+  /** Full address of a server path such as /api/public/ad-images/x.jpg (a full https:// address is kept). */
+  abs(path: string): string { return /^https?:\/\//i.test(path) ? path : this.base + path; }
+
+  /** Sends one file as multipart form data (field "file"). */
+  upload<T = unknown>(path: string, file: Blob, fileName = 'photo') {
+    const fd = new FormData();
+    fd.append('file', file, (file as File).name ?? fileName);
+    return this.request<T>('POST', path, fd);
+  }
+
   /** Downloads a protected file (e.g. a driver document) with the bearer token. */
   async blob(path: string): Promise<Blob> {
     const go = () => this.fetchFn(this.base + path, { headers: this.accessToken ? { Authorization: 'Bearer ' + this.accessToken } : {} });

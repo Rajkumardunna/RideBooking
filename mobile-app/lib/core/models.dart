@@ -81,7 +81,11 @@ class AppConfig {
     this.splash = const SplashConfig(),
     this.adminPortalUrl,
     this.operatorPortalUrl,
+    this.customerWebsiteUrl,
   });
+
+  /// Customer website address (https) from the server, for links such as "Promote my business".
+  final String? customerWebsiteUrl;
 
   /// Staff web portal addresses from the server (https), for the admin / operator card in Profile.
   final String? adminPortalUrl;
@@ -167,6 +171,7 @@ class AppConfig {
       splash: SplashConfig.fromJson(pick(['splash'])),
       adminPortalUrl: pick(['portals', 'admin']) is String ? pick(['portals', 'admin']) as String : null,
       operatorPortalUrl: pick(['portals', 'operator']) is String ? pick(['portals', 'operator']) as String : null,
+      customerWebsiteUrl: pick(['customerWebsite']) is String ? pick(['customerWebsite']) as String : null,
     );
   }
 }

@@ -74,6 +74,16 @@ class BannerIT extends IntegrationTestBase {
         putJson("/api/admin/banners/" + city, sa, off).andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
         get("/api/public/banners", null).andExpect(jsonPath("$[*].title", Matchers.not(Matchers.hasItem("IT Live hyd"))));
 
+        // Card words, phone-call link and an uploaded photo address are accepted
+        Map<String, Object> call = banner("IT Call", null, now.minus(1, ChronoUnit.HOURS), now.plus(1, ChronoUnit.DAYS));
+        call.put("linkUrl", "tel:+919876543210");
+        call.put("imageUrl", "/api/public/ad-images/0123456789abcdef0123456789abcdef.jpg");
+        call.put("subtitle", "Open 24 hours");
+        call.put("buttonLabel", "Call now");
+        postJson("/api/admin/banners", sa, call).andExpect(status().isOk());
+        get("/api/public/banners", null).andExpect(jsonPath("$[?(@.title=='IT Call')].buttonLabel", Matchers.contains("Call now")))
+                .andExpect(jsonPath("$[?(@.title=='IT Call')].subtitle", Matchers.contains("Open 24 hours")));
+
         // Taps are counted (no sign-in needed)
         postJson("/api/public/banners/" + live + "/click", null, null).andExpect(status().isNoContent());
         postJson("/api/public/banners/" + live + "/click", null, null).andExpect(status().isNoContent());

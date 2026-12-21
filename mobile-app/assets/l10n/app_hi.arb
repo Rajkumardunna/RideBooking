@@ -704,5 +704,12 @@
   "chat_translated": "अनुवाद",
   "chat_show_original": "मूल संदेश दिखाएँ",
   "chat_show_translation": "अनुवाद दिखाएँ",
-  "banner_ad": "विज्ञापन"
+  "banner_ad": "विज्ञापन",
+  "offers_near_you": "आपके पास के ऑफ़र",
+  "offers_near_you_sub": "आपके पास की दुकानों और व्यवसायों के ऑफ़र",
+  "ad_view": "देखें",
+  "ad_sponsored": "प्रायोजित",
+  "promote_title": "अपना व्यवसाय प्रमोट करें",
+  "promote_text": "अपनी दुकान यहाँ दिखाएँ। साप्ताहिक या मासिक प्लान, UPI से भुगतान करें।",
+  "promote_start": "शुरू करें"
 }

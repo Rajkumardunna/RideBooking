@@ -704,5 +704,12 @@
   "chat_translated": "అనువాదం",
   "chat_show_original": "అసలు సందేశం చూపు",
   "chat_show_translation": "అనువాదం చూపు",
-  "banner_ad": "ప్రకటన"
+  "banner_ad": "ప్రకటన",
+  "offers_near_you": "మీ దగ్గర ఆఫర్లు",
+  "offers_near_you_sub": "మీ దగ్గర షాపులు, వ్యాపారాల ఆఫర్లు",
+  "ad_view": "చూడండి",
+  "ad_sponsored": "ప్రాయోజిత",
+  "promote_title": "మీ వ్యాపారాన్ని ప్రమోట్ చేయండి",
+  "promote_text": "మీ షాప్‌ని ఇక్కడ చూపించండి. వారం లేదా నెల ప్లాన్, UPI తో చెల్లించండి.",
+  "promote_start": "మొదలుపెట్టండి"
 }

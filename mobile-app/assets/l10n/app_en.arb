@@ -704,5 +704,12 @@
   "chat_translated": "Translated",
   "chat_show_original": "Show original",
   "chat_show_translation": "Show translation",
-  "banner_ad": "Ad"
+  "banner_ad": "Ad",
+  "offers_near_you": "Offers near you",
+  "offers_near_you_sub": "Deals from shops and businesses near you",
+  "ad_view": "View",
+  "ad_sponsored": "Sponsored",
+  "promote_title": "Promote your business",
+  "promote_text": "Show your shop here. Weekly or monthly plans, pay by UPI.",
+  "promote_start": "Start"
 }

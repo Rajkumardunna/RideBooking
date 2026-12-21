@@ -9,16 +9,20 @@
 import type { Plugin } from 'vite';
 
 /** Public pages that search engines may list. Private pages (trips, account, tickets, shared trips) are not here. */
-export const SITEMAP_PATHS = ['/', '/download', '/bus/search', '/carpool', '/ride', '/register'];
+export const SITEMAP_PATHS = ['/', '/download', '/bus/search', '/carpool', '/ride', '/register', '/promote'];
 
 /** Pages and link prefixes search engines should skip: signed-in pages and private ticket / trip-share links. */
-export const ROBOTS_DISALLOW = ['/account', '/trips', '/notifications', '/support', '/safety', '/verify-email', '/forgot', '/t/', '/b/', '/share/'];
+export const ROBOTS_DISALLOW = ['/account', '/trips', '/notifications', '/support', '/safety', '/verify-email', '/forgot', '/t/', '/b/', '/share/', '/promote/pay/'];
 
 /** Title and description written into a page's own entry file, so Google shows the right words for that page. */
 export const PAGE_META: Record<string, { title: string; description: string }> = {
   download: {
     title: 'Download RideBooking app (Android APK) — Bus, Carpool & Local rides',
     description: 'Download the free RideBooking Android app: book intercity buses, share car rides between cities and get a Bike, Auto or Cab in town.',
+  },
+  promote: {
+    title: 'Advertise your shop on RideBooking — Weekly & Monthly ad plans',
+    description: 'Promote your business to people booking buses and rides near you. Upload a photo, choose a weekly or monthly plan, pay by UPI.',
   },
 };
 

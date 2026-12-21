@@ -92,6 +92,16 @@ public class SettingsService {
             case "app.latest_build", "app.min_build" -> {
                 if (!v.matches("\\d{1,9}")) throw ApiException.badRequest("INVALID_BUILD", "Use a whole build number like 25 (0 or more)");
             }
+            case "ads.upi_id" -> {
+                if (!v.equals("-") && !v.matches("[A-Za-z0-9._-]{2,64}@[A-Za-z0-9]{2,32}")) throw ApiException.badRequest("INVALID_UPI_ID", "Use a UPI ID like yourname@ybl (or - for not set)");
+            }
+            case "ads.upi_name" -> {
+                if (v.length() > 60) throw ApiException.badRequest("VALIDATION_FAILED", "Name is too long (max 60)");
+            }
+            case "ads.gst_percent" -> {
+                BigDecimal p = new BigDecimal(v);
+                if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(28)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "GST % must be between 0 and 28");
+            }
             case "app.apk_url" -> {
                 if (!v.equals("-") && !v.matches("https?://[^\\s]+")) throw ApiException.badRequest("INVALID_URL", "Use a full link starting with https://");
             }

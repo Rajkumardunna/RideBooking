@@ -66,6 +66,7 @@ export function Layout() {
             {user ? <><Link to="/trips"><Icon name="ticket" />My trips</Link><Link to="/support"><Icon name="chat" />Help & support</Link><Link to="/safety"><Icon name="shield" />Safety & SOS</Link></>
               : <Link to="/register"><Icon name="user" />Create account</Link>}
             <Link to="/download"><Icon name="download" />Get the app</Link>
+            <Link to="/promote"><Icon name="star" />Promote my business</Link>
           </nav>
         )}
       </header>
@@ -81,6 +82,7 @@ export function Layout() {
           <div className="foot-links">
             {main.map((m) => <Link key={m.to} to={m.to}>{m.label}</Link>)}
             <Link to="/download">Download the app</Link>
+            <Link to="/promote">Promote my business</Link>
             {user && <><Link to="/support">Help & support</Link><Link to="/safety">Safety & SOS</Link></>}
           </div>
           <div className="muted small">

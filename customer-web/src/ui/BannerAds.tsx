@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiClient } from '../lib/api';
 import type { Services } from '../lib/data';
 
 /** Banner ad from Admin > Banner Ads (GET /api/public/banners). */
-export interface HomeBanner { id: number; title: string; imageUrl: string; linkUrl?: string | null; service: string; cityId?: number | null }
+export interface HomeBanner { id: number; title: string; subtitle?: string | null; buttonLabel?: string | null; imageUrl: string; linkUrl?: string | null; service: string; cityId?: number | null }
 
 const SERVICE_KEY: Record<string, keyof Services | undefined> = { BUS: 'bus', FRIENDLY_RIDE: 'carpool', LOCAL_RIDE: 'local' };
 
@@ -14,10 +14,10 @@ export function visibleBanners(list: HomeBanner[], services: Services): HomeBann
   return list.filter((b) => { const k = SERVICE_KEY[b.service]; return !k || services[k]; }).slice(0, 10);
 }
 
-/** Only https/http addresses open outside; a path opens a page of this site. Anything else is not a link. */
+/** Only https/http addresses and phone calls (tel:) open outside; a path opens a page of this site. Anything else is not a link. */
 export function bannerTarget(link?: string | null): { internal?: string; external?: string } {
   const l = (link ?? '').trim();
-  if (/^https?:\/\/\S+$/i.test(l)) return { external: l };
+  if (/^https?:\/\/\S+$/i.test(l) || /^tel:\+?\d{6,15}$/i.test(l)) return { external: l };
   if (/^\/[^/\s]\S*$|^\/$/.test(l)) return { internal: l };
   return {};
 }
@@ -39,22 +39,22 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
     return () => clearInterval(t);
   }, [index, paused, banners.length, every]);
   if (banners.length === 0) return null;
-  const count = (b: HomeBanner) => { void api.pub('POST', `/api/public/banners/${b.id}/click`).catch(() => undefined); };
   return (
     <section className="banner-ads" aria-roledescription="carousel" aria-label="Featured" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div className="banner-track" ref={track}>
-        {banners.map((b, i) => {
-          const img = <img src={b.imageUrl} alt={b.title} loading={i === 0 ? 'eager' : 'lazy'} />;
-          const t = bannerTarget(b.linkUrl);
-          return (
-            <div key={b.id} className="banner-slide" aria-roledescription="slide" aria-label={`${i + 1} of ${banners.length}: ${b.title}`}>
-              {t.internal ? <Link to={t.internal} onClick={() => count(b)}>{img}</Link>
-                : t.external ? <a href={t.external} target="_blank" rel="noopener noreferrer sponsored" onClick={() => count(b)}>{img}</a>
-                : img}
-              <span className="banner-ad-label">Ad</span>
-            </div>
-          );
-        })}
+        {banners.map((b, i) => (
+          <div key={b.id} className="banner-slide" aria-roledescription="slide" aria-label={`${i + 1} of ${banners.length}: ${b.title}`}>
+            <AdLink api={api} b={b}>
+              <img src={api.abs(b.imageUrl)} alt={b.title} loading={i === 0 ? 'eager' : 'lazy'} />
+              <span className="banner-text">
+                <span className="banner-title">{b.title}</span>
+                {b.subtitle && <span className="banner-sub">{b.subtitle}</span>}
+                {bannerTarget(b.linkUrl).internal || bannerTarget(b.linkUrl).external ? <span className="banner-cta">{b.buttonLabel || 'View'}</span> : null}
+              </span>
+            </AdLink>
+            <span className="banner-ad-label">Ad</span>
+          </div>
+        ))}
       </div>
       {banners.length > 1 && (
         <div className="offer-nav">
@@ -64,5 +64,65 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
         </div>
       )}
     </section>
+  );
+}
+
+/** Counts the tap for the advertiser (no sign-in needed). */
+function countTap(api: ApiClient, b: HomeBanner) { void api.pub('POST', `/api/public/banners/${b.id}/click`).catch(() => undefined); }
+
+/** The ad's link: a page of this site, an outside website / WhatsApp / phone call, or nothing. */
+function AdLink({ api, b, className, children }: { api: ApiClient; b: HomeBanner; className?: string; children: React.ReactNode }) {
+  const t = bannerTarget(b.linkUrl);
+  if (t.internal) return <Link className={className} to={t.internal} onClick={() => countTap(api, b)}>{children}</Link>;
+  if (t.external) return <a className={className} href={t.external} target={t.external.startsWith('tel:') ? undefined : '_blank'} rel="noopener noreferrer sponsored" onClick={() => countTap(api, b)}>{children}</a>;
+  return <div className={className}>{children}</div>;
+}
+
+/** "Offers near you": every live ad as a card (photo, Ad tag, title, one line, button) in a row that scrolls with arrows. */
+export function OffersRow({ api, banners }: { api: ApiClient; banners: HomeBanner[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  if (banners.length === 0) return null;
+  const scroll = (dir: number) => {
+    const el = track.current;
+    if (el) el.scrollBy?.({ left: dir * Math.max(240, el.clientWidth * 0.8), behavior: 'smooth' });
+  };
+  return (
+    <section className="ad-offers" aria-label="Offers near you">
+      <div className="ad-offers-head">
+        <div><h2 className="section-title">Offers near you</h2><p className="muted small">Deals from shops and businesses near you</p></div>
+        {banners.length > 1 && (
+          <div className="ad-arrows">
+            <button type="button" className="ad-arrow" aria-label="Previous offers" onClick={() => scroll(-1)}>‹</button>
+            <button type="button" className="ad-arrow" aria-label="More offers" onClick={() => scroll(1)}>›</button>
+          </div>
+        )}
+      </div>
+      <div className="ad-track" ref={track}>
+        {banners.map((b) => {
+          const t = bannerTarget(b.linkUrl);
+          return (
+            <AdLink key={b.id} api={api} b={b} className="ad-card">
+              <span className="ad-card-img"><img src={api.abs(b.imageUrl)} alt="" loading="lazy" /><span className="banner-ad-label left">Ad</span></span>
+              <span className="ad-card-body">
+                <span className="ad-card-title">{b.title}</span>
+                <span className="ad-card-sub muted small">{b.subtitle || '\u00a0'}</span>
+                <span className="ad-card-foot">{t.internal || t.external ? <span className="btn btn-primary btn-sm">{b.buttonLabel || 'View'}</span> : <span />}<span className="muted small">Sponsored</span></span>
+              </span>
+            </AdLink>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Invitation for businesses to advertise (opens Promote my business). */
+export function PromoteCard() {
+  return (
+    <Link to="/promote" className="promote-card">
+      <span className="promote-icon" aria-hidden="true">📣</span>
+      <span><b>Own a shop or business? Show your ad here.</b><span className="muted small" style={{ display: 'block' }}>Weekly or monthly plan. Upload a photo, pay by UPI, your ad goes live after a quick check.</span></span>
+      <span className="btn btn-primary">Promote my business</span>
+    </Link>
   );
 }

@@ -14,6 +14,10 @@ public class HomeBanner {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String title;
+    /** One line under the title (optional). */
+    private String subtitle;
+    /** Word on the card button, e.g. Book now (optional; apps show View). */
+    private String buttonLabel;
     private String imageUrl;
     private String linkUrl;
     private String advertiser;
@@ -24,6 +28,10 @@ public class HomeBanner {
     private Instant validTo;
     private boolean active = true;
     private long clickCount;
+    /** Times the banner was sent to a home screen (app or website). */
+    private long viewCount;
+    /** Set when the banner came from a paid advertiser request (Promote my business). */
+    private Long advertiserAdId;
     private Long createdBy;
     private Instant createdAt = Instant.now();
     private Instant updatedAt;

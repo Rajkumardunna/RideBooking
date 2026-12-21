@@ -153,6 +153,17 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   bool _located = false;
   LocationProblem? _problem;
   int _refresh = 0;
+  // Ads are loaded once per refresh for both the top banner and the Offers row (each load counts views).
+  Future<List<Map<String, dynamic>>>? _ads;
+  int _adsFor = -1;
+
+  Future<List<Map<String, dynamic>>> _homeAds(AppState s) {
+    if (_ads == null || _adsFor != _refresh) {
+      _adsFor = _refresh;
+      _ads = loadHomeAds(s);
+    }
+    return _ads!;
+  }
 
   @override
   void initState() {
@@ -279,6 +290,9 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
           ]),
           const SizedBox(height: RbSpace.md),
 
+          // ---------------- top banner ad (first ad, Order 1; slides to the next ones)
+          HomeBanners(key: ValueKey('bn$_refresh'), ads: _homeAds(s)),
+
           // ---------------- map + where to (LocalRide; hidden when LocalRide is off for the user's city)
           if (sv.localRide) ...[
             _MapHero(
@@ -307,8 +321,8 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
               ]),
             ),
 
-          // ---------------- banner ads (Admin > Banner Ads)
-          HomeBanners(key: ValueKey('bn$_refresh')),
+          // ---------------- Offers near you (all live ads as cards)
+          HomeOffers(key: ValueKey('ao$_refresh'), ads: _homeAds(s)),
 
           // ---------------- live and upcoming trips (signed in)
           if (s.loggedIn) _UpcomingTrips(key: ValueKey('up$_refresh'), onSeeAll: () => widget.onOpenTab?.call(1)),
@@ -327,6 +341,9 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
 
           // ---------------- offers
           OffersCarousel(key: ValueKey('of$_refresh')),
+
+          // ---------------- businesses: buy an ad on the customer website
+          const PromoteBusinessCard(),
 
           // ---------------- safety and support
           const SizedBox(height: RbSpace.lg),

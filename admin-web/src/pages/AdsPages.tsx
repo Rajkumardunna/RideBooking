@@ -1,0 +1,194 @@
+import { useState } from 'react';
+import { useAuth } from '../lib/auth';
+import { BoolBadge, DataTable, PageHeader, ReasonDialog, Tabs, dateOnly, dateTime, errorText, money, useAsync, useToast } from '../ui/components';
+import { FormButton, FormField, toValues } from '../ui/resource';
+
+/** Ad plan that businesses buy on the customer website ("Promote my business"). */
+export interface AdPlan { id: number; name: string; days: number; price: number; active: boolean; sortOrder: number }
+
+/** A paid ad request from a business (see AdvertiserAdService on the server). */
+export interface AdRequest {
+  id: number; ref: string; status: string; businessName: string; contactPhone: string; title: string; subtitle?: string | null; imageUrl: string;
+  linkType: string; linkValue?: string | null; cityName?: string | null; planName: string; days: number; startDate: string; endDate: string;
+  price: number; gstAmount: number; total: number; paymentStatus: string; paymentUtr?: string | null; paymentApp?: string | null; hasProof: boolean;
+  paymentSubmittedAt?: string | null; paymentNote?: string | null; reviewStatus: string; rejectReason?: string | null; views: number; taps: number;
+  createdAt: string; bannerId?: number | null;
+}
+
+interface Setting { key: string; value: string; valueType: string; description?: string }
+
+/** Simple words for each status the server sends. */
+export const AD_STATUS: Record<string, string> = {
+  AWAITING_PAYMENT: 'Not paid yet',
+  PAYMENT_CHECK: 'Check money',
+  PAYMENT_NOT_FOUND: 'Money not found',
+  WAITING_APPROVAL: 'Waiting for approval',
+  SCHEDULED: 'Approved, starts later',
+  LIVE: 'Live',
+  ENDED: 'Ended',
+  STOPPED: 'Stopped (banner off)',
+  REJECTED: 'Rejected',
+};
+
+const PAYMENT: Record<string, string> = {
+  UNPAID: 'Not paid', SUBMITTED: 'Advertiser says paid', CONFIRMED: 'Money confirmed', PAY_REJECTED: 'Money not found',
+  REFUND_DUE: 'Refund due', REFUNDED: 'Refunded',
+};
+
+const TAP: Record<string, string> = { NONE: 'Nothing', WHATSAPP: 'WhatsApp', CALL: 'Call', WEBSITE: 'Website', MAPS: 'Google Maps' };
+
+/** Which buttons a request gets. */
+export function adActions(a: Pick<AdRequest, 'paymentStatus' | 'reviewStatus'>) {
+  const pending = a.reviewStatus === 'PENDING';
+  return {
+    confirmMoney: pending && ['SUBMITTED', 'UNPAID', 'PAY_REJECTED'].includes(a.paymentStatus),
+    moneyNotFound: pending && ['SUBMITTED', 'UNPAID'].includes(a.paymentStatus),
+    approve: pending && a.paymentStatus === 'CONFIRMED',
+    reject: pending,
+    refunded: a.paymentStatus === 'REFUND_DUE',
+  };
+}
+
+const SETTING_LABELS: Record<string, { label: string; hint: string }> = {
+  'ads.self_serve_enabled': { label: '"Promote my business" is open', hint: 'true = businesses can buy ads on the customer website. false = the page says advertising is closed.' },
+  'ads.upi_id': { label: 'UPI ID that receives the money', hint: 'Example yourname@ybl. Advertisers pay straight to this UPI ID (no gateway, no fee). - = not set: nobody can pay yet.' },
+  'ads.upi_name': { label: 'Name shown in the UPI app', hint: 'As in your bank account. - = RideBooking.' },
+  'ads.gst_enabled': { label: 'Add GST on ads', hint: 'false = no GST line (default). true = GST % below is added to the plan price.' },
+  'ads.gst_percent': { label: 'GST %', hint: 'Only used when "Add GST on ads" is true. Usually 18.' },
+};
+
+export function AdPlansPage() {
+  const { api } = useAuth();
+  const plans = useAsync(() => api.get<AdPlan[]>('/api/admin/ad-plans'), []);
+  const settings = useAsync(() => api.get<Setting[]>('/api/admin/settings?category=ADS').catch(() => [] as Setting[]), []);
+  const fields: FormField[] = [
+    { name: 'name', label: 'Plan name', required: true, hint: 'What advertisers see, e.g. Weekly, Monthly, Festival (3 days).' },
+    { name: 'days', label: 'Days', type: 'number', required: true, min: 1, max: 366, hint: 'How many days the ad shows. Weekly = 7, Monthly = 30.' },
+    { name: 'price', label: 'Price (₹)', type: 'number', required: true, min: 0, max: 1000000, step: '1', hint: 'Price without GST.' },
+    { name: 'sortOrder', label: 'Order', type: 'number', min: 0, max: 999, hint: 'Small number shows first.' },
+    { name: 'active', label: 'Active (OFF = advertisers cannot choose it)', type: 'checkbox' },
+  ];
+  const settingFields = (s: Setting): FormField[] => [s.valueType === 'BOOLEAN'
+    ? { name: 'value', label: SETTING_LABELS[s.key]?.label ?? s.key, type: 'select', required: true, options: [{ value: 'true', label: 'true (ON)' }, { value: 'false', label: 'false (OFF)' }], hint: SETTING_LABELS[s.key]?.hint }
+    : { name: 'value', label: SETTING_LABELS[s.key]?.label ?? s.key, required: true, hint: SETTING_LABELS[s.key]?.hint }];
+  const ads = (settings.data ?? []).filter((s) => s.key.startsWith('ads.'))
+    .sort((a, b) => Object.keys(SETTING_LABELS).indexOf(a.key) - Object.keys(SETTING_LABELS).indexOf(b.key));
+  return (
+    <>
+      <PageHeader title="Ad plans" subtitle={'Prices businesses see on "Promote my business" on the customer website. Change any time; requests already made keep their price.'}
+        actions={<FormButton label="Add plan" primary title="Add ad plan" fields={fields} reason initial={{ active: true, sortOrder: '0' }}
+          onSubmit={(p, r) => api.post('/api/admin/ad-plans', { ...p, reason: r })} onDone={plans.reload} />} />
+      <div className="card">
+        <DataTable<AdPlan> rows={plans.data} loading={plans.loading} error={plans.error} onRetry={plans.reload} rowKey={(p) => p.id} caption="Ad plans" emptyText="No plans yet"
+          columns={[
+            { key: 'name', header: 'Plan', render: (p) => <b>{p.name}</b> },
+            { key: 'days', header: 'Days', render: (p) => String(p.days) },
+            { key: 'price', header: 'Price', render: (p) => money(p.price) },
+            { key: 'active', header: 'On', render: (p) => <BoolBadge value={p.active} yes="On" no="Off" /> },
+            { key: 'act', header: '', render: (p) => <FormButton label="Edit" small title={'Edit ' + p.name} fields={fields} reason
+              initial={toValues(p as unknown as Record<string, unknown>, fields)} onSubmit={(v, r) => api.put(`/api/admin/ad-plans/${p.id}`, { ...v, reason: r })} onDone={plans.reload} /> },
+          ]} />
+      </div>
+      <h2 className="section-title" style={{ marginTop: 24 }}>Payment and GST</h2>
+      <p className="muted">Advertisers pay by UPI (scan QR or open their UPI app) to the UPI ID below. Then you check the money in your UPI/bank app and press Confirm money in Ad requests.</p>
+      <div className="card">
+        <DataTable<Setting> rows={ads} loading={settings.loading} error={settings.error} onRetry={settings.reload} rowKey={(s) => s.key} caption="Ad payment settings"
+          columns={[
+            { key: 'k', header: 'Setting', render: (s) => <div><b>{SETTING_LABELS[s.key]?.label ?? s.key}</b><div className="small muted">{SETTING_LABELS[s.key]?.hint ?? s.description}</div></div> },
+            { key: 'v', header: 'Value', render: (s) => <code>{s.value}</code> },
+            { key: 'act', header: '', render: (s) => <FormButton label="Change" small title={SETTING_LABELS[s.key]?.label ?? s.key} fields={settingFields(s)} reason
+              initial={{ value: s.value }} onSubmit={(v, r) => api.put(`/api/admin/settings/${s.key}`, { value: String(v.value), reason: r })} onDone={settings.reload} /> },
+          ]} />
+      </div>
+    </>
+  );
+}
+
+type Filter = 'CHECK_PAYMENT' | 'APPROVAL' | 'LIVE' | 'REFUNDS' | 'REJECTED' | 'UNPAID' | 'ALL';
+type Dialog = { kind: 'confirm' | 'notFound' | 'reject' | 'refunded'; ad: AdRequest } | null;
+
+const DIALOG: Record<NonNullable<Dialog>['kind'], { title: string; text: string; button: string; path: string; picks: string[]; danger?: boolean }> = {
+  confirm: { title: 'Confirm money', text: 'Press only after you see this amount in your UPI / bank app (match the UTR number).', button: 'Confirm money', path: 'confirm-payment', picks: ['Seen in UPI app', 'Seen in bank statement'] },
+  notFound: { title: 'Money not found', text: 'The advertiser sees this reason and can send the payment details again.', button: 'Money not found', path: 'reject-payment', picks: ['UTR not found', 'Amount is less', 'Screenshot not clear'], danger: true },
+  reject: { title: 'Reject ad', text: 'The advertiser sees this reason. If money was sent, the ad moves to Refunds.', button: 'Reject ad', path: 'reject', picks: ['Photo not clear', 'Wrong or unsafe content', 'Phone number not working'], danger: true },
+  refunded: { title: 'Mark refunded', text: 'Press after you sent the money back to the advertiser.', button: 'Mark refunded', path: 'refunded', picks: ['Sent back by UPI'] },
+};
+
+export function AdRequestsPage() {
+  const { api } = useAuth();
+  const toast = useToast();
+  const [filter, setFilter] = useState<Filter>('CHECK_PAYMENT');
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [pick, setPick] = useState('');
+  const { data, error, loading, reload } = useAsync(() => api.get<{ counts: Record<string, number>; items: AdRequest[] }>(`/api/admin/ad-requests?filter=${filter}`), [filter]);
+  const c = data?.counts ?? {};
+  const approve = async (a: AdRequest) => {
+    try { await api.post(`/api/admin/ad-requests/${a.id}/approve`, {}); toast('Approved. The ad shows on its start date.'); reload(); } catch (e) { toast(errorText(e)); }
+  };
+  const proof = async (a: AdRequest) => {
+    try { window.open(URL.createObjectURL(await api.blob(`/api/admin/ad-requests/${a.id}/payment-proof`)), '_blank', 'noopener'); } catch (e) { toast(errorText(e)); }
+  };
+  const d = dialog ? DIALOG[dialog.kind] : null;
+  return (
+    <>
+      <PageHeader title="Ad requests" subtitle={'Paid ads from "Promote my business". 1) Check the money in your UPI app and press Confirm money. 2) Look at the ad and press Approve (it goes live on its start date) or Reject (money goes to Refunds).'} />
+      <Tabs<Filter> value={filter} onChange={setFilter} tabs={[
+        { id: 'CHECK_PAYMENT', label: `Check money (${c.checkPayment ?? 0})` },
+        { id: 'APPROVAL', label: `Waiting approval (${c.approval ?? 0})` },
+        { id: 'LIVE', label: 'Approved' },
+        { id: 'REFUNDS', label: `Refunds (${c.refundDue ?? 0})` },
+        { id: 'REJECTED', label: 'Rejected' },
+        { id: 'UNPAID', label: 'Not paid yet' },
+        { id: 'ALL', label: 'All' },
+      ]} />
+      <div className="card">
+        <DataTable<AdRequest> rows={data?.items} loading={loading} error={error} onRetry={reload} rowKey={(a) => a.id} caption="Ad requests" emptyText="Nothing here"
+          columns={[
+            { key: 'ad', header: 'Ad', render: (a) => (
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <img src={api.abs(a.imageUrl)} alt="" loading="lazy" style={{ width: 110, height: 46, objectFit: 'cover', borderRadius: 6, background: '#eee' }} />
+                <div><b>{a.title}</b>{a.subtitle && <div className="small">{a.subtitle}</div>}<div className="small muted">{a.ref}</div></div>
+              </div>) },
+            { key: 'biz', header: 'Business', render: (a) => (
+              <div><b>{a.businessName}</b><div className="small">{a.contactPhone}</div>
+                <div className="small muted">Tap opens: {TAP[a.linkType] ?? a.linkType}{a.linkValue ? ` ${a.linkValue}` : ''}</div></div>) },
+            { key: 'where', header: 'City / dates', render: (a) => <div>{a.cityName ?? 'All cities'}<div className="small muted">{dateOnly(a.startDate)} – {dateOnly(a.endDate)}</div></div> },
+            { key: 'plan', header: 'Plan / amount', render: (a) => <div>{a.planName} · <b>{money(a.total)}</b>{a.gstAmount > 0 && <div className="small muted">incl. GST {money(a.gstAmount)}</div>}</div> },
+            { key: 'pay', header: 'Payment', render: (a) => (
+              <div>{PAYMENT[a.paymentStatus] ?? a.paymentStatus}
+                {a.paymentUtr && <div className="small">UTR <code>{a.paymentUtr}</code></div>}
+                {a.paymentApp && <div className="small muted">from {a.paymentApp}</div>}
+                {a.paymentSubmittedAt && <div className="small muted">{dateTime(a.paymentSubmittedAt)}</div>}
+                {a.hasProof && <button className="btn btn-sm" onClick={() => void proof(a)}>View screenshot</button>}
+                {a.paymentNote && <div className="small muted">Note: {a.paymentNote}</div>}
+              </div>) },
+            { key: 'status', header: 'Status', render: (a) => (
+              <div><span className="badge">{AD_STATUS[a.status] ?? a.status}</span>
+                {a.rejectReason && <div className="small muted">{a.rejectReason}</div>}
+                {a.bannerId != null && <div className="small muted">{a.views} views · {a.taps} taps</div>}</div>) },
+            { key: 'act', header: 'Action', render: (a) => {
+              const can = adActions(a);
+              return (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {can.confirmMoney && <button className="btn btn-primary btn-sm" onClick={() => { setPick(''); setDialog({ kind: 'confirm', ad: a }); }}>Confirm money</button>}
+                  {can.moneyNotFound && <button className="btn btn-sm" onClick={() => { setPick(''); setDialog({ kind: 'notFound', ad: a }); }}>Money not found</button>}
+                  {can.approve && <button className="btn btn-primary btn-sm" onClick={() => void approve(a)}>Approve</button>}
+                  {can.reject && <button className="btn btn-danger btn-sm" onClick={() => { setPick(''); setDialog({ kind: 'reject', ad: a }); }}>Reject</button>}
+                  {can.refunded && <button className="btn btn-sm" onClick={() => { setPick(''); setDialog({ kind: 'refunded', ad: a }); }}>Mark refunded</button>}
+                </div>
+              );
+            } },
+          ]} />
+      </div>
+      {dialog && d && (
+        <ReasonDialog key={pick} initialReason={pick} title={`${d.title}: ${dialog.ad.ref} · ${money(dialog.ad.total)}`} description={d.text} confirmLabel={d.button} danger={d.danger}
+          onCancel={() => setDialog(null)}
+          onConfirm={async (reason) => { await api.post(`/api/admin/ad-requests/${dialog.ad.id}/${d.path}`, { reason }); setDialog(null); toast('Saved'); reload(); }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Quick reasons">
+            {d.picks.map((p) => <button key={p} type="button" className="btn btn-sm" onClick={() => setPick(p)}>{p}</button>)}
+          </div>
+        </ReasonDialog>
+      )}
+    </>
+  );
+}

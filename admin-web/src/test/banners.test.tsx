@@ -50,6 +50,6 @@ describe('banner ads', () => {
     const table = await screen.findByRole('table', { name: 'Banner ads' });
     expect(await within(table).findByText('Diwali sale')).toBeInTheDocument();
     expect(await within(table).findByText(/Hyderabad · All services/)).toBeInTheDocument();
-    expect(within(table).getByText('4')).toBeInTheDocument();
+    expect(within(table).getByText('0 / 4')).toBeInTheDocument();
   });
 });
