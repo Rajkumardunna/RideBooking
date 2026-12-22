@@ -10,6 +10,7 @@ import '../../core/services_availability.dart';
 import '../bus/bus_search_screen.dart';
 import '../friendly/friendly_home_screen.dart';
 import '../local/local_ride_screen.dart';
+import 'ad_sound.dart';
 import 'ad_video.dart';
 
 /// Banner ads from Admin > Banner Ads (GET /api/public/banners), also the paid ads from "Promote my business".
@@ -204,7 +205,7 @@ class _HomeBannersState extends State<HomeBanners> {
                         child: Stack(fit: StackFit.expand, children: [
                           _AdImage(b),
                           // Video plays only on the banner that is showing
-                          AdVideoLayer(ad: b, server: context.read<AppState>().api.baseUrl(), active: i == _page),
+                          AdVideoLayer(ad: b, server: context.read<AppState>().api.baseUrl(), active: i == _page, place: 'banner'),
                           const DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(colors: [Color(0xB3000000), Color(0x40000000), Color(0x00000000)], stops: [0, .55, .85]),
@@ -233,7 +234,7 @@ class _HomeBannersState extends State<HomeBanners> {
                             ]),
                           ),
                           const Positioned(top: 8, left: 8, child: _AdLabel()),
-                          if (adVideoOf(b) != null) const Positioned(bottom: 10, right: 10, child: AdVideoBadge()),
+                          if (adVideoOf(b) != null) Positioned(bottom: 4, right: 4, child: AdSoundButton(spot: AdVideoLayer.spotOf(b, 'banner'))),
                         ]),
                       ),
                     ),
@@ -342,9 +343,9 @@ class _HomeOffersState extends State<HomeOffers> {
                             height: 110,
                             child: Stack(fit: StackFit.expand, children: [
                               _AdImage(b, showTitleOnError: false),
-                              AdVideoLayer(ad: b, server: context.read<AppState>().api.baseUrl(), active: HomeOffers.cardInView(i, _offset, box.maxWidth)),
+                              AdVideoLayer(ad: b, server: context.read<AppState>().api.baseUrl(), active: HomeOffers.cardInView(i, _offset, box.maxWidth), place: 'offers'),
                               const Positioned(top: 8, left: 8, child: _AdLabel()),
-                              if (adVideoOf(b) != null) const Positioned(top: 8, right: 8, child: AdVideoBadge()),
+                              if (adVideoOf(b) != null) Positioned(top: 2, right: 2, child: AdSoundButton(spot: AdVideoLayer.spotOf(b, 'offers'))),
                             ]),
                           ),
                           Padding(

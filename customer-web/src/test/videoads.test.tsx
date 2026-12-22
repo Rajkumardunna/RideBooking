@@ -1,4 +1,8 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { ApiClient } from '../lib/api';
+import { BannerAds, HomeBanner, OffersRow } from '../ui/BannerAds';
+import { adSound } from '../ui/adSound';
 import { AdMedia, adVideo, youtubeEmbed, youtubeId } from '../ui/AdMedia';
 import { checkAdForm, emptyAdForm, editFormFromAd, videoProblem, MyAd, VideoRules } from '../pages/PromotePages';
 
@@ -71,5 +75,97 @@ describe('video ads (website)', () => {
       views: 0, taps: 0 } as MyAd;
     expect(editFormFromAd(a).videoUrl).toBe(FILE);
     expect(editFormFromAd({ ...a, pendingEdit: { title: 'T', imageUrl: 'https://x/a.jpg', linkType: 'NONE', videoUrl: 'https://youtu.be/dQw4w9WgXcQ' } }).videoUrl).toBe('https://youtu.be/dQw4w9WgXcQ');
+  });
+});
+
+describe('speaker button on video ads', () => {
+  const ios: { el: Element; cb: (e: unknown[]) => void }[] = [];
+  class IO {
+    constructor(private cb: (e: unknown[]) => void) {}
+    observe(el: Element) { ios.push({ el, cb: this.cb }); }
+    disconnect() {}
+  }
+  const show = (el: Element, on: boolean) => act(() => ios.filter((i) => i.el === el).forEach((i) => i.cb([{ isIntersecting: on, intersectionRatio: on ? 1 : 0 }])));
+  const pub = vi.fn(async () => ({}));
+  const api = { abs, pub } as unknown as ApiClient;
+  const file = (id: number): HomeBanner => ({ id, title: `Ad ${id}`, imageUrl: '/p.jpg', service: 'ALL', linkUrl: 'https://shop.example/', videoType: 'FILE', videoUrl: FILE });
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+
+  beforeEach(() => {
+    ios.length = 0;
+    pub.mockClear();
+    adSound.reset();
+    play.mockReset().mockResolvedValue(undefined);
+    (globalThis as unknown as { IntersectionObserver: unknown }).IntersectionObserver = IO;
+  });
+  afterEach(() => { delete (globalThis as unknown as { IntersectionObserver?: unknown }).IntersectionObserver; });
+
+  const page = (list: HomeBanner[]) => render(
+    <MemoryRouter><div data-testid="top"><BannerAds api={api} banners={list} /></div><div data-testid="row"><OffersRow api={api} banners={list} /></div></MemoryRouter>);
+  const media = (c: HTMLElement, where: string) => [...c.querySelectorAll(`[data-testid=${where}] .ad-media`)];
+
+  it('turns sound on and off without opening the ad; a tap elsewhere opens it', () => {
+    const { container } = page([file(1)]);
+    expect(screen.queryByRole('button', { name: /sound/ })).toBeNull(); // nothing is playing yet
+    const [top] = media(container, 'top');
+    show(top, true);
+    const video = top.querySelector('video')!;
+    expect(video.muted).toBe(true);
+    const on = screen.getByRole('button', { name: 'Turn sound on: Ad 1' });
+    expect(on.closest('a')).toBeNull();
+    fireEvent.click(on);
+    expect(video.muted).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn sound off: Ad 1' }));
+    expect(video.muted).toBe(true);
+    expect(pub).not.toHaveBeenCalled();
+    const link = top.closest('a')!;
+    expect(link.getAttribute('href')).toBe('https://shop.example/');
+    fireEvent.click(link);
+    expect(pub).toHaveBeenCalledWith('POST', '/api/public/banners/1/click');
+  });
+
+  it('one ad is heard at a time; the next slide keeps the sound; silent off screen and behind another tab', () => {
+    const { container } = page([file(1), file(2)]);
+    const [t1, t2] = media(container, 'top');
+    const [o1] = media(container, 'row');
+    show(t1, true); show(o1, true);
+    const muted = (el: Element) => el.querySelector('video')!.muted;
+    fireEvent.click(screen.getAllByRole('button', { name: 'Turn sound on: Ad 1' })[0]);
+    expect([muted(t1), muted(o1)]).toEqual([false, true]);
+    show(t1, false); show(t2, true);
+    expect([muted(t1), muted(t2), muted(o1)]).toEqual([true, false, true]);
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(muted(t2)).toBe(true);
+    hidden.mockRestore();
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(muted(t2)).toBe(false);
+    show(t2, false);
+    expect(muted(o1)).toBe(true); // the sound was chosen for the top banner, not for the offers
+  });
+
+  it('the browser refuses sound: the video goes on muted and the button says so', async () => {
+    const { container } = page([file(1)]);
+    const [top] = media(container, 'top');
+    show(top, true);
+    play.mockRejectedValueOnce(new DOMException('no tap yet', 'NotAllowedError'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Turn sound on: Ad 1' })); });
+    expect(top.querySelector('video')!.muted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Turn sound on: Ad 1' })).toBeTruthy();
+  });
+
+  it('YouTube: the button sends unMute / mute to the player', () => {
+    const { container } = page([{ ...file(3), videoType: 'YOUTUBE', videoUrl: 'https://youtu.be/dQw4w9WgXcQ', youtubeId: 'dQw4w9WgXcQ' }]);
+    const [top] = media(container, 'top');
+    show(top, true);
+    const frame = top.querySelector('iframe')!;
+    expect(frame.src).toContain('enablejsapi=1');
+    const sent: string[] = [];
+    vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(((m: string, origin: string) => { expect(origin).toBe('https://www.youtube-nocookie.com'); sent.push(JSON.parse(m).func); }) as never);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn sound on: Ad 3' }));
+    expect(sent).toEqual(['unMute', 'setVolume', 'playVideo']);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn sound off: Ad 3' }));
+    expect(sent[sent.length - 1]).toBe('mute');
   });
 });

@@ -4,6 +4,7 @@ import type { ApiClient } from '../lib/api';
 import type { Services } from '../lib/data';
 import { RichText, useSiteContent } from '../lib/siteContent';
 import { AdMedia, adVideo } from './AdMedia';
+import { AdSoundButton } from './adSound';
 
 /** A banner with a video stays longer before sliding on, so the short video can be seen. */
 export const VIDEO_SLIDE_MS = 15000;
@@ -67,7 +68,7 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
         {banners.map((b, i) => (
           <div key={b.id} className="banner-slide" aria-roledescription="slide" aria-label={`${i + 1} of ${banners.length}: ${b.title}`}>
             <AdLink api={api} b={b}>
-              <AdMedia ad={b} abs={(u) => api.abs(u)} alt={b.title} eager={i === 0} />
+              <AdMedia ad={b} abs={(u) => api.abs(u)} alt={b.title} eager={i === 0} spot={{ place: 'banner', id: b.id }} />
               <span className="banner-text">
                 <span className="banner-title">{b.title}</span>
                 {b.subtitle && <span className="banner-sub">{b.subtitle}</span>}
@@ -75,6 +76,7 @@ export function BannerAds({ api, banners, every = 5000 }: { api: ApiClient; bann
               </span>
             </AdLink>
             <span className="banner-ad-label">Ad</span>
+            {adVideo(b) && <AdSoundButton spot={{ place: 'banner', id: b.id }} title={b.title} />}
           </div>
         ))}
       </div>
@@ -132,14 +134,17 @@ export function OffersRow({ api, banners }: { api: ApiClient; banners: HomeBanne
         {banners.map((b) => {
           const t = bannerTarget(b.linkUrl);
           return (
-            <AdLink key={b.id} api={api} b={b} className="ad-card">
-              <span className="ad-card-img"><AdMedia ad={b} abs={(u) => api.abs(u)} /><span className="banner-ad-label left">Ad</span></span>
+            <div key={b.id} className="ad-card-wrap">
+            <AdLink api={api} b={b} className="ad-card">
+              <span className="ad-card-img"><AdMedia ad={b} abs={(u) => api.abs(u)} spot={{ place: 'offers', id: b.id }} /><span className="banner-ad-label left">Ad</span></span>
               <span className="ad-card-body">
                 <span className="ad-card-title">{b.title}</span>
                 <span className="ad-card-sub muted small">{b.subtitle || '\u00a0'}</span>
                 <span className="ad-card-foot">{t.internal || t.external ? <span className="btn btn-primary btn-sm">{b.buttonLabel || 'View'}</span> : <span />}<span className="muted small">Sponsored</span></span>
               </span>
             </AdLink>
+            {adVideo(b) && <AdSoundButton spot={{ place: 'offers', id: b.id }} title={b.title} />}
+            </div>
           );
         })}
       </div>
