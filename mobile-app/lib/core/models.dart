@@ -58,6 +58,21 @@ class UserView {
         referralCode: str(j['referralCode']),
         testAccount: j['testAccount'] == true,
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'phone': phone,
+        'fullName': fullName,
+        'email': email,
+        'gender': gender,
+        'dateOfBirth': dateOfBirth,
+        'roles': roles.toList(),
+        'preferredLanguage': preferredLanguage,
+        'themeMode': themeMode,
+        'accentColor': accentColor,
+        'referralCode': referralCode,
+        'testAccount': testAccount,
+      };
 }
 
 /// The developer signature shown on About and app information screens (never on tickets or QR codes).

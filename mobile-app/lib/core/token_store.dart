@@ -5,6 +5,11 @@ abstract class TokenStore {
   Future<String?> access();
   Future<String?> refresh();
   Future<void> save(String access, String refresh);
+
+  /// The signed-in person's last known profile (JSON), so Skip on the splash can open the app before the server
+  /// answers. Kept beside the tokens and removed with them by [clear].
+  Future<String?> profile();
+  Future<void> saveProfile(String json);
   Future<void> clear();
 }
 
@@ -29,11 +34,18 @@ class SecureTokenStore implements TokenStore {
   }
 
   @override
+  Future<String?> profile() => _s.read(key: 'rb_profile');
+
+  @override
+  Future<void> saveProfile(String json) => _s.write(key: 'rb_profile', value: json);
+
+  @override
   Future<void> clear() async {
     _access = null;
     _refresh = null;
     await _s.delete(key: 'rb_access');
     await _s.delete(key: 'rb_refresh');
+    await _s.delete(key: 'rb_profile');
   }
 }
 
@@ -41,6 +53,7 @@ class SecureTokenStore implements TokenStore {
 class MemoryTokenStore implements TokenStore {
   String? a;
   String? r;
+  String? p;
   @override
   Future<String?> access() async => a;
   @override
@@ -52,8 +65,15 @@ class MemoryTokenStore implements TokenStore {
   }
 
   @override
+  Future<String?> profile() async => p;
+
+  @override
+  Future<void> saveProfile(String json) async => p = json;
+
+  @override
   Future<void> clear() async {
     a = null;
     r = null;
+    p = null;
   }
 }

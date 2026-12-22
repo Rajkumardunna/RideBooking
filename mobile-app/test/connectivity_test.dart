@@ -9,7 +9,10 @@ import 'package:ridebokking/core/api_client.dart';
 import 'package:ridebokking/core/app_state.dart';
 import 'package:ridebokking/core/prefs.dart';
 import 'package:ridebokking/core/token_store.dart';
+import 'package:ridebokking/features/auth/login_screen.dart';
 import 'package:ridebokking/features/bus/bus_search_screen.dart';
+import 'package:ridebokking/features/home/home_shell.dart';
+import 'package:ridebokking/features/intro/intro_screen.dart';
 
 import 'helpers.dart';
 
@@ -106,6 +109,111 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
       expect(s.config.supportPhone, '1800');
       await tester.pump(const Duration(seconds: 120));
+    });
+  });
+
+  group('Skip on the splash does not wait for the server', () {
+    Future<void> openAndSkip(WidgetTester tester, AppState s) async {
+      await tester.pumpWidget(wrap(s, const RootGate()));
+      unawaited(s.init());
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(s.ready, isFalse);
+      expect(find.byType(SplashScreen), findsOneWidget);
+      await tester.tap(find.byKey(const Key('splash_skip')));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(IntroScreen), findsNothing); // the welcome looks the same: not after Skip
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 120));
+    }
+
+    testWidgets('signed out, server asleep: login at once', (tester) async {
+      final s = await startingState(hangingServer());
+      await openAndSkip(tester, s);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('tapping anywhere works like Skip', (tester) async {
+      final s = await startingState(hangingServer());
+      await tester.pumpWidget(wrap(s, const RootGate()));
+      unawaited(s.init());
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tapAt(const Offset(200, 400));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(LoginScreen), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('signed in, server asleep: home at once with the saved profile, and it stays open', (tester) async {
+      final s = await startingState(hangingServer(), signedIn: true);
+      await s.tokens.saveProfile(jsonEncode(me));
+      await openAndSkip(tester, s);
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(s.user!.fullName, 'Asha');
+      await tester.pump(const Duration(seconds: 30)); // the background check gave up
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(await s.tokens.access(), 'a');
+      await close(tester);
+    });
+
+    testWidgets('signed in, no saved profile yet: leaves the splash, then home when the server answers', (tester) async {
+      final answer = Completer<http.Response?>();
+      final s = await startingState(
+          fakeServer((r) => r.url.path == '/api/me' ? answer.future : Completer<http.Response?>().future), signedIn: true);
+      await openAndSkip(tester, s);
+      expect(find.byKey(const Key('startup_waiting')), findsOneWidget);
+      answer.complete(json(me));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(await s.tokens.profile(), contains('Asha')); // next time Skip opens home at once
+      await close(tester);
+    });
+
+    testWidgets('saved sign-in turns out invalid after Skip: back to login, profile removed', (tester) async {
+      final answer = Completer<http.Response?>();
+      final s = await startingState(
+          fakeServer((r) => switch (r.url.path) {
+                '/api/me' => answer.future,
+                '/api/auth/refresh' => Future.value(json({}, 401)),
+                _ => Completer<http.Response?>().future,
+              }),
+          signedIn: true);
+      await s.tokens.saveProfile(jsonEncode(me));
+      await openAndSkip(tester, s);
+      expect(find.byType(HomeShell), findsOneWidget);
+      answer.complete(json({'code': 'UNAUTHORIZED', 'message': 'no'}, 401));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(await s.tokens.profile(), isNull);
+      await close(tester);
+    });
+
+    testWidgets('signing out before the background check ends is not undone by it', (tester) async {
+      final answer = Completer<http.Response?>();
+      final s = await startingState(
+          fakeServer((r) => switch (r.url.path) {
+                '/api/me' => answer.future,
+                '/api/auth/logout' => Future.value(json({})),
+                _ => Completer<http.Response?>().future,
+              }),
+          signedIn: true);
+      await s.tokens.saveProfile(jsonEncode(me));
+      await openAndSkip(tester, s);
+      unawaited(s.logout());
+      await tester.pump(const Duration(milliseconds: 50));
+      answer.complete(json(me));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(s.loggedIn, isFalse);
+      expect(await s.tokens.profile(), isNull);
+      await close(tester);
     });
   });
 

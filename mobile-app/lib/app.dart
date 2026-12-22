@@ -44,6 +44,9 @@ class RootGate extends StatefulWidget {
 class _RootGateState extends State<RootGate> {
   bool _introDone = false;
 
+  /// Skip (or a tap) on the splash: go on now, and no welcome screen with the same scene after it.
+  bool _skipped = false;
+
   /// The start-up splash stays until the Route of stars is back at Pothavaram (owner's ask, 19-Dec-2026), even
   /// when start-up finishes sooner. Null until the first build: already started (tests, restarts) = no splash.
   bool? _splashDone;
@@ -52,6 +55,14 @@ class _RootGateState extends State<RootGate> {
   void _finishSplash() {
     _splashLimit?.cancel();
     if (mounted && _splashDone != true) setState(() => _splashDone = true);
+  }
+
+  void _skip() {
+    final s = context.read<AppState>();
+    s.prefs.setIntroLastShown(IntroPolicy.dayKey(DateTime.now()));
+    s.skipStartupWait();
+    _skipped = _introDone = true;
+    _finishSplash();
   }
 
   @override
@@ -68,7 +79,8 @@ class _RootGateState extends State<RootGate> {
       // Never longer than this for the animation alone (a paused or very slow phone).
       if (!s.ready) _splashLimit = Timer(SplashScreen.maxWait, _finishSplash);
     }
-    if (!s.ready || _splashDone != true) return SplashScreen(onDone: _finishSplash);
+    if (_skipped && !s.ready) return const StartingScreen();
+    if (!s.ready || _splashDone != true) return SplashScreen(onDone: _finishSplash, onSkip: _skip);
     // A signed-in session could not be checked (server not answering): explain and offer Try again, never spin forever.
     if (s.sessionCheckFailed) return const StartupProblemScreen();
     if (!_introDone &&
@@ -83,14 +95,16 @@ class _RootGateState extends State<RootGate> {
 }
 
 /// First screen while the app starts: the "Journey Begins" animation with the brand text.
-/// It is replaced the moment start-up finishes (it never waits for the animation to end).
 /// It stays until start-up has finished AND the route has gone round once (about 3.5 s); a tap or Skip ends the
-/// wait at once.
+/// wait at once, for the animation and for the server.
 class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key, this.onDone});
+  const SplashScreen({super.key, this.onDone, this.onSkip});
 
-  /// The route is back at Pothavaram, or the user tapped / pressed Skip.
+  /// The route is back at Pothavaram.
   final VoidCallback? onDone;
+
+  /// The user tapped the screen or pressed Skip.
+  final VoidCallback? onSkip;
 
   /// The longest the splash waits for the animation alone.
   static const maxWait = Duration(seconds: 6);
@@ -100,7 +114,7 @@ class SplashScreen extends StatelessWidget {
         backgroundColor: RbColors.ink,
         body: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: onDone,
+          onTap: onSkip,
           child: Stack(children: [
             Positioned.fill(
               child: JourneySplash(
@@ -112,7 +126,7 @@ class SplashScreen extends StatelessWidget {
                 ),
               ),
             ),
-            if (onDone != null)
+            if (onSkip != null)
               Positioned(
                 top: 0,
                 right: 0,
@@ -121,7 +135,7 @@ class SplashScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     child: TextButton(
                       key: const Key('splash_skip'),
-                      onPressed: onDone,
+                      onPressed: onSkip,
                       style: TextButton.styleFrom(
                         foregroundColor: Colors.white,
                         shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.35))),
@@ -131,6 +145,23 @@ class SplashScreen extends StatelessWidget {
                   ),
                 ),
               ),
+          ]),
+        ),
+      );
+}
+
+/// After Skip, when the sign-in still has to be checked and no profile is saved on this phone yet.
+class StartingScreen extends StatelessWidget {
+  const StartingScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const BrandMark(size: 64),
+            const SizedBox(height: RbSpace.lg),
+            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4)),
+            const SizedBox(height: RbSpace.md),
+            Text(context.tr('splash_loading'), key: const Key('startup_waiting')),
           ]),
         ),
       );

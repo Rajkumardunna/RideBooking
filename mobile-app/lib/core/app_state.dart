@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +48,16 @@ class AppState extends ChangeNotifier {
   /// a "Try again" screen instead of an endless splash (the sign-in is kept; nothing is logged out).
   bool sessionCheckFailed = false;
 
+  final _skipStartup = Completer<void>();
+
+  /// Goes up on every sign-in and sign-out, so a slow start-up check cannot undo what the person did meanwhile.
+  int _session = 0;
+
+  /// Skip on the splash: stop waiting for the server. Settings and the sign-in check go on in the background.
+  void skipStartupWait() {
+    if (!_skipStartup.isCompleted) _skipStartup.complete();
+  }
+
   /// Start-up: never waits forever. Only restoring a signed-in session is required; everything else is optional.
   Future<void> init() async {
     final cached = decodeBrandingCache(prefs.brandingCache);
@@ -54,11 +65,47 @@ class AppState extends ChangeNotifier {
     // A sleeping hosted server starts waking now, while the splash is on screen.
     unawaited(api.ping());
     final optional = Future.wait([loadConfig(), loadServerTranslations(), loadServiceCities()]);
-    await optional.timeout(optionalStartupWait, onTimeout: () => const []);
-    await _restoreSession();
+    await Future.any<void>([optional.timeout(optionalStartupWait, onTimeout: () => const []), _skipStartup.future]);
+    var checked = false;
+    final session = _restoreSession().whenComplete(() => checked = true);
+    await Future.any<void>([
+      session,
+      _skipStartup.future.then((_) async {
+        final saved = await _savedProfile();
+        if (checked) return;
+        // Without a saved profile (first open after an update) the sign-in check is still needed.
+        if (saved == null) return session;
+        user = saved;
+        _applyUserPrefs();
+      }),
+    ]);
     ready = true;
     notifyListeners();
+    if (!checked) {
+      await session;
+      notifyListeners();
+    }
     _startPush();
+  }
+
+  Future<UserView?> _savedProfile() async {
+    try {
+      if (await tokens.access() == null) return null;
+      final raw = await tokens.profile();
+      return raw == null ? null : UserView.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null; // unreadable: wait for the server instead
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    final u = user;
+    if (u == null) return;
+    try {
+      await tokens.saveProfile(jsonEncode(u.toJson()));
+    } catch (_) {
+      // Only a shortcut for the next start.
+    }
   }
 
   /// Firebase push (only when the build has the Firebase settings). Sends the token for the signed-in login.
@@ -80,19 +127,24 @@ class AppState extends ChangeNotifier {
 
   Future<void> _restoreSession() async {
     if (await tokens.access() == null) return;
+    final session = _session;
     try {
       final me = await api.get('/api/me').timeout(sessionRestoreWait);
+      if (session != _session) return; // signed out or in again meanwhile
       user = UserView.fromJson(me as Map<String, dynamic>);
       sessionCheckFailed = false;
       _applyUserPrefs();
+      await _saveProfile();
     } on ApiException catch (e) {
-      if (e.isNetwork) {
-        sessionCheckFailed = true;
+      if (session != _session) return;
+      if (e.isNetwork || (user != null && e.status >= 500)) {
+        sessionCheckFailed = user == null; // after Skip the app is already open: stay there
       } else {
         await tokens.clear(); // the server answered: the saved sign-in is no longer valid
+        _expired();
       }
     } on TimeoutException {
-      sessionCheckFailed = true;
+      if (session == _session) sessionCheckFailed = user == null;
     }
   }
 
@@ -193,9 +245,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> onLoggedIn(Map<String, dynamic> tokenResponse) async {
+    _session++;
     await tokens.save(tokenResponse['accessToken'] as String, tokenResponse['refreshToken'] as String);
     user = UserView.fromJson(tokenResponse['user'] as Map<String, dynamic>);
     sessionExpired = false;
+    await _saveProfile();
     await prefs.setGuestMode(false);
     // The backend role decides the start screen: drivers open the Driver dashboard, everyone else Customer home.
     await prefs.setDriverMode(user!.isDriver);
@@ -214,6 +268,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> refreshMe() async {
     user = UserView.fromJson(await api.get('/api/me') as Map<String, dynamic>);
+    await _saveProfile();
     notifyListeners();
   }
 
@@ -221,6 +276,7 @@ class AppState extends ChangeNotifier {
     try {
       await api.post('/api/auth/logout');
     } catch (_) {}
+    _session++;
     await tokens.clear();
     user = null;
     await prefs.setDriverMode(false);
