@@ -37,15 +37,15 @@ class AdvertiserAdIT extends IntegrationTestBase {
         String sa = login(TestAccounts.SUPER_ADMIN);
         setting(sa, "ads.upi_id", "-");
         setting(sa, "ads.gst_enabled", "false");
-        setting(sa, "ads.example_title", "Sri Sai Sweets, Kakinada");
+        setting(sa, "ads.example_title", "Nissy HomeFood, Pothavaram");
         setting(sa, "ads.example_image", "-");
     }
 
     @Test
     void exampleAdWordsAndPhotoComeFromAdminSettings() throws Exception {
         String sa = login(TestAccounts.SUPER_ADMIN);
-        get("/api/public/ad-plans", null).andExpect(jsonPath("$.example.title").value("Sri Sai Sweets, Kakinada"))
-                .andExpect(jsonPath("$.example.line").value("Kaja & pootharekulu, 10% off on 1 kg"))
+        get("/api/public/ad-plans", null).andExpect(jsonPath("$.example.title").value("Nissy HomeFood, Pothavaram"))
+                .andExpect(jsonPath("$.example.line").value("Pootharekulu, 10% off on 1 kg"))
                 .andExpect(jsonPath("$.example.tap").value("WhatsApp"))
                 .andExpect(jsonPath("$.example.imageUrl").doesNotExist());
         setting(sa, "ads.example_title", "Ravi Mobiles, Guntur");

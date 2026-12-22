@@ -110,7 +110,7 @@ export function TripSeatsDialog({ tripId, title, onClose }: { tripId: number; ti
           <div className="card card-pad stack">
             <b>Chosen: {picked.join(', ')}</b>
             {freePicked.length > 0 && <>
-              <TextField label="Your booking number (optional)" value={ref} onChange={setRef} placeholder="e.g. RAJ-1001" />
+              <TextField label="Your booking number (optional)" value={ref} onChange={setRef} placeholder="e.g. NISSY-1001" />
               <div className="row" style={{ gap: 8 }}>
                 <button className="btn btn-primary" disabled={busy} onClick={() => run('OUTSIDE')}>Mark {freePicked.length} sold outside</button>
                 <button className="btn" disabled={busy} onClick={() => run('QUOTA')}>Keep {freePicked.length} for us</button>

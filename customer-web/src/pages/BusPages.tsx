@@ -7,6 +7,7 @@ import {
   date as fmtDate, duration, label, ladiesViolations, MAX_SEATS, neighbourViolations, money, Seat, seatSelectable, seatTotal, time, toggleSeat, validPhone,
 } from '../lib/format';
 import { Async, Empty, errorText, Modal, PaymentDialog, PaymentView, toast, useAsync, useRequireLogin } from '../ui/components';
+import { RichText, useSiteContent } from '../lib/siteContent';
 import { TaxLine, taxLinesOf } from '../lib/tax';
 import { Icon } from '../ui/Icon';
 import { BusSearchForm } from './SearchForms';
@@ -446,6 +447,7 @@ function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: 
   const [dropping, setDropping] = useState<number | ''>(detail.droppingPoints[detail.droppingPoints.length - 1]?.id ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [offer, setOffer] = useState('');
+  const content = useSiteContent();
   const [loyalty, setLoyalty] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -555,8 +557,8 @@ function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: 
             <input id="ph" className="input" inputMode="tel" value={phone} aria-invalid={!!errors.phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} />
             {errors.phone && <div className="err">{errors.phone}</div>}</div>
           <div className="field"><label htmlFor="oc">Offer code</label>
-            <input id="oc" className="input" placeholder="e.g. FIRST10" value={offer} onChange={(e) => { setOffer(e.target.value.toUpperCase()); setQuote(null); }} /></div>
-          <label className="check"><input type="checkbox" checked={loyalty} onChange={(e) => { setLoyalty(e.target.checked); setQuote(null); }} />Use my reward points</label>
+            <input id="oc" className="input" placeholder={content.text('booking.offer_sample')} value={offer} onChange={(e) => { setOffer(e.target.value.toUpperCase()); setQuote(null); }} /></div>
+          <label className="check"><input type="checkbox" checked={loyalty} onChange={(e) => { setLoyalty(e.target.checked); setQuote(null); }} />{content.text('booking.points_label')}</label>
         </div>
       </section>
       <aside className="card card-pad sticky-summary">
@@ -581,7 +583,7 @@ function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: 
         {!quote
           ? <button className="btn btn-primary btn-lg block" type="submit" disabled={busy}>{busy ? 'Checking…' : 'See final fare'}</button>
           : <button className="btn btn-primary btn-lg block" type="button" disabled={busy} onClick={bookAndPay}>{busy ? 'Booking…' : `Book and pay ${money(quote.totalAmount)}`}</button>}
-        <p className="muted small">Travel insurance is not offered yet.</p>
+        <p className="muted small"><RichText text={content.text('booking.fare_note')} /></p>
       </aside>
       {payment && (
         <PaymentDialog payment={payment.p} description={'Bus booking ' + payment.ref}

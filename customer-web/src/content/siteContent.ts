@@ -161,6 +161,10 @@ export const SITE_CONTENT: ContentField[] = [
   { key: 'footer.emergency', group: 'Footer', label: 'Emergency line', kind: 'text', default: 'In an emergency call {{emergency_number}}.' },
 
   // ------------------------------------------------------------------ About
+  { key: 'booking.offer_sample', group: 'Bus booking page', label: 'Grey sample text inside the Offer code box', kind: 'text', default: 'Enter offer code' },
+  { key: 'booking.points_label', group: 'Bus booking page', label: 'Reward points tick box', kind: 'text', default: 'Use my reward points' },
+  { key: 'booking.fare_note', group: 'Bus booking page', label: 'Small note under the pay button', kind: 'text', default: 'Travel insurance is not offered yet.' },
+
   { key: 'promote.title', group: 'Promote my business', label: 'Page title', kind: 'text', default: 'Promote my business' },
   { key: 'promote.intro', group: 'Promote my business', label: 'Line under the title', kind: 'text',
     default: 'Show your shop to people booking buses and rides near you. Fill this, pay by UPI, and your ad shows on the RideBooking app and website after a quick check.' },

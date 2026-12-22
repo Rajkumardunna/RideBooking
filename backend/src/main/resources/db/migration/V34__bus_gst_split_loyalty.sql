@@ -26,7 +26,7 @@ INSERT INTO system_settings (setting_key, value, value_type, category, descripti
 ('bus.ticket_gst.base', 'AFTER_DISCOUNT', 'STRING', 'BUS_FEES', 'Ticket GST is worked out on: AFTER_DISCOUNT (fare minus offers and reward points) or FULL_FARE.'),
 ('bus.ticket_gst.split', 'AUTO', 'STRING', 'BUS_FEES', 'How ticket GST is shown: AUTO (boarding city in your home state = CGST + SGST, other state = IGST), CGST_SGST, IGST or SINGLE (one GST line).'),
 ('bus.ticket_gst.label', 'ticket fare', 'STRING', 'BUS_FEES', 'Words after the tax name on the ticket GST lines, e.g. "ticket fare" gives "CGST 2.5% on ticket fare".'),
-('bus.gst.home_state', '-', 'STRING', 'BUS_FEES', 'Your GST home state for AUTO, spelled as in Admin > Cities, e.g. Telangana. "-" = not set: AUTO shows CGST + SGST.'),
+('bus.gst.home_state', '-', 'STRING', 'BUS_FEES', 'Your GST home state for AUTO, spelled as in Admin > Cities, e.g. Andhra Pradesh. "-" = not set: AUTO shows CGST + SGST.'),
 ('bus.gst.cgst_label', 'CGST', 'STRING', 'BUS_FEES', 'Name of the central GST line.'),
 ('bus.gst.sgst_label', 'SGST', 'STRING', 'BUS_FEES', 'Name of the state GST line.'),
 ('bus.gst.igst_label', 'IGST', 'STRING', 'BUS_FEES', 'Name of the GST line for another state.')
@@ -39,3 +39,7 @@ INSERT INTO system_settings (setting_key, value, value_type, category, descripti
 ('bus.loyalty.reset_after_use', 'true', 'BOOLEAN', 'LOYALTY', 'true = after a paid booking that used points, the points still left are cleared and earning starts again from zero. false = left-over points stay until they expire.'),
 ('bus.loyalty.reset_note', 'Your other {left} points are cleared after this payment and you start earning again from zero.', 'STRING', 'LOYALTY', 'Shown on the fare before payment when left-over points will be cleared. {left} = how many. "-" = no message.')
 ON CONFLICT (setting_key) DO NOTHING;
+
+-- Example ad: the owner's sample names (Nissy, Pothavaram). Values Super Admin already changed are kept.
+UPDATE system_settings SET value = 'Nissy HomeFood, Pothavaram' WHERE setting_key = 'ads.example_title' AND value = 'Sri Sai Sweets, Kakinada';
+UPDATE system_settings SET value = 'Pootharekulu, 10% off on 1 kg' WHERE setting_key = 'ads.example_line' AND value = 'Kaja & pootharekulu, 10% off on 1 kg';

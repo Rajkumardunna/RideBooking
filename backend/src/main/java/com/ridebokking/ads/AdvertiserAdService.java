@@ -139,8 +139,8 @@ public class AdvertiserAdService {
     /** Example ad on the form (Admin > Ad plans settings). imageUrl null = the website's built-in picture. */
     Map<String, Object> example() {
         Map<String, Object> e = new LinkedHashMap<>();
-        e.put("title", settings.getString("ads.example_title", "Sri Sai Sweets, Kakinada"));
-        e.put("line", settings.getString("ads.example_line", "Kaja & pootharekulu, 10% off on 1 kg"));
+        e.put("title", settings.getString("ads.example_title", "Nissy HomeFood, Pothavaram"));
+        e.put("line", settings.getString("ads.example_line", "Pootharekulu, 10% off on 1 kg"));
         e.put("tap", settings.getString("ads.example_tap", "WhatsApp"));
         String img = settings.getString("ads.example_image", "-").trim();
         e.put("imageUrl", img.isEmpty() || "-".equals(img) ? null : img);

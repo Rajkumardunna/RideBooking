@@ -37,8 +37,8 @@ export interface PendingAdEdit {
 
 /** Sample ad shown on the form so a new advertiser knows what to put where. Picture drawn here (no download needed). */
 export const EXAMPLE_AD = {
-  title: 'Sri Sai Sweets, Kakinada',
-  subtitle: 'Kaja & pootharekulu, 10% off on 1 kg',
+  title: 'Nissy HomeFood, Pothavaram',
+  subtitle: 'Pootharekulu, 10% off on 1 kg',
   tap: 'WhatsApp',
   image: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300">'
@@ -93,7 +93,7 @@ export function formFromAd(a: MyAd): AdForm {
   };
 }
 
-/** Admin's example ad, with the built-in Sri Sai Sweets text and picture for anything not set. */
+/** Admin's example ad, with the built-in Nissy sample text and picture for anything not set. */
 export function exampleAd(e?: AdExample | null) {
   const t = (v?: string | null) => (v && v.trim() && v.trim() !== '-' ? v.trim() : null);
   return {

@@ -206,7 +206,7 @@ export function CityFormModal({ title, city, onClose, onSubmit }: {
                 error={errors.name} hint={nameInList ? 'Latitude and longitude were filled from the list.' : undefined} />
             : <TextField label="City name *" value={name} onChange={(x) => set({ name: x })} error={errors.name}
                 hint={india ? 'Not in the list? Type it, then enter latitude and longitude.' : undefined} />}
-          <TextField label="Code *" value={String(v.code)} onChange={(x) => set({ code: x })} error={errors.code} hint="Short code, e.g. HYD" />
+          <TextField label="Code *" value={String(v.code)} onChange={(x) => set({ code: x })} error={errors.code} hint="Short code, e.g. POTH" />
           <SelectField label="Default language" value={String(v.defaultLanguage)} onChange={(x) => set({ defaultLanguage: x })} options={LANGS} />
           <TextField label="Latitude *" type="number" step="any" min={-90} max={90} value={String(v.latitude)} onChange={(x) => set({ latitude: x })} error={errors.latitude} />
           <TextField label="Longitude *" type="number" step="any" min={-180} max={180} value={String(v.longitude)} onChange={(x) => set({ longitude: x })} error={errors.longitude} />

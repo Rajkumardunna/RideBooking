@@ -91,7 +91,7 @@ export function BannersPage() {
       upload: (f) => api.upload<{ url: string }>('/api/ads/videos', f).then((r) => r.url), preview: (u) => api.abs(u),
       hint: 'Plays without sound on the app and website; the photo shows until it loads. Paste a YouTube link (free for our server), or upload a short MP4 (size and seconds limits are in Ad plans > Video settings). Empty = photo only.' },
     { name: 'title', label: 'Title', required: true,
-      hint: 'Big text on the ad. Example: shop name, or "Sankranthi offer 10% off".' },
+      hint: 'Big text on the ad. Your shop name or your offer.' },
     { name: 'subtitle', label: 'One-line text (optional)',
       hint: 'Small text under the title. Keep it to one short line.' },
     { name: 'linkUrl', label: 'Opens when tapped (optional)', pattern: BANNER_LINK, patternMessage: 'https://…, tel:+91… or a page like /bus/search',
