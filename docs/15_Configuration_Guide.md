@@ -85,7 +85,24 @@ Both are **OFF** by default. Only Super Admin can change them (reason required, 
 | `bus.convenience_fee.refund_on_customer_cancel` | false | Customer cancels: fee + its GST refunded at the ticket's refund % |
 | `bus.convenience_fee.refund_on_admin_cancel` | true | Admin override cancel: fee refunded at the Admin's % |
 | `bus.convenience_fee.refund_on_trip_cancel` | true | Operator/Admin cancels the trip: fee refunded in full |
-| `bus.fee_gst.enabled` / `.percent` / `.label` | false / 18 / GST | GST on the fee only (never on the seat fare). Ask a CA first. |
+| `bus.fee_gst.enabled` / `.percent` / `.label` | false / 18 / GST | GST on the fee. Ask a CA first. `.label` is used for a SINGLE line. |
+| `bus.fee_gst.split` | CGST_SGST | SINGLE, CGST_SGST, IGST or AUTO (see below) |
+| `bus.ticket_gst.enabled` / `.percent` / `.label` | false / 5 / ticket fare | GST on the ticket fare. Ask a CA first. |
+| `bus.ticket_gst.applies_to` | ALL | ALL, AC or NON_AC buses |
+| `bus.ticket_gst.base` | AFTER_DISCOUNT | AFTER_DISCOUNT (fare minus offers and points) or FULL_FARE |
+| `bus.ticket_gst.split` | AUTO | AUTO: boarding city in `bus.gst.home_state` = CGST + SGST, other state = IGST |
+| `bus.gst.home_state` | - | Home state as spelled in Admin > Cities; not set = AUTO shows CGST + SGST |
+| `bus.gst.cgst_label` / `.sgst_label` / `.igst_label` | CGST / SGST / IGST | Names of the GST lines |
 | `bus.fee_gst.gstin` | - | GSTIN printed on the ticket PDF when GST is on |
 
 The fee is worked out on the seat fares before discounts. It is paid with the ticket but is RideBooking's money: it is not in `booking_passengers.paid_amount`, so operator settlements (sales − refunds − commission) never include it. Report: Admin > Settlements > "Bus convenience fee & GST" (`GET /api/admin/bus/fee-report?from&to`, Super Admin).
+
+Ticket GST is refunded at the same % as the ticket and is also outside operator settlements. Admin > Bus > Operators > "GST" marks an operator that charges its own GST (e.g. a company): no ticket GST is added on its buses.
+
+### Reward points (category LOYALTY)
+
+`bus.loyalty.earn_percent` (1), `max_redeem_percent` (20), `expiry_days` (30), `referral_points` (100), `reset_after_use` (true: after a paid booking that used points, left-over points are cleared and earning starts again from zero; a full cancellation gives them back), `reset_note` (message before payment). Changing `expiry_days` affects points earned from then on.
+
+### Promote my business page
+
+Words and sample texts: Admin > Website content > Promote my business. Example ad (photo upload, title, one line, also used as the grey sample text): Admin > Ad plans > settings.

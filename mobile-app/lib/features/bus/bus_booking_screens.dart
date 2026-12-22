@@ -770,15 +770,19 @@ class _PassengersScreenState extends State<PassengersScreen> {
 }
 
 /// Convenience fee and GST lines (Admin > Settings, BUS_FEES). Empty when the fee is off.
-/// Works for a quote (feeGstAmount) and a booking (same keys).
+/// The server sends ready GST lines (taxLines: CGST, SGST or IGST on the fee and the ticket fare); an older server sends one GST amount.
+/// Works for a quote and a booking (same keys).
 List<Widget> feeRows(Map<String, dynamic> q) {
   final fee = toDouble(q['convenienceFee']);
   final gst = toDouble(q['feeGstAmount']);
   final feeLabel = (q['feeLabel'] as String?) ?? 'Convenience fee';
   final gstLabel = (q['gstLabel'] as String?) ?? 'GST';
   final pct = toDouble(q['feeGstPercent']);
+  final taxes = q['taxLines'];
   return [
     if (fee > 0) KeyValueRow(feeLabel, Fmt.money(fee)),
-    if (gst > 0) KeyValueRow('$gstLabel ${pct == pct.roundToDouble() ? pct.toStringAsFixed(0) : pct}%', Fmt.money(gst)),
+    if (taxes is List)
+      for (final t in taxes.whereType<Map>()) KeyValueRow('${t['label']}', Fmt.money(toDouble(t['amount'])))
+    else if (gst > 0) KeyValueRow('$gstLabel ${pct == pct.roundToDouble() ? pct.toStringAsFixed(0) : pct}%', Fmt.money(gst)),
   ];
 }

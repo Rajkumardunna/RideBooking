@@ -60,7 +60,7 @@ function server(calls: Call[], state: { ad: MyAd; adsOff?: boolean }) {
   }) as typeof fetch;
 }
 
-function renderAt(path: string, signedIn: boolean, adsOff = false) {
+function renderAt(path: string, signedIn: boolean, adsOff = false, wrap?: (f: typeof fetch) => typeof fetch) {
   const calls: Call[] = [];
   const state = { ad: { ...AD }, adsOff };
   const storage = new MemStorage();
@@ -69,7 +69,7 @@ function renderAt(path: string, signedIn: boolean, adsOff = false) {
     storage.setItem('t.refresh', 'ref');
     storage.setItem('t.user', JSON.stringify({ id: 3, phone: '9876543210', fullName: 'Srinivas', roles: ['CUSTOMER'] }));
   }
-  const api = new ApiClient({ base: 'http://test', storageKey: 't', storage, fetchFn: server(calls, state) });
+  const api = new ApiClient({ base: 'http://test', storageKey: 't', storage, fetchFn: wrap ? wrap(server(calls, state)) : server(calls, state) });
   render(<AuthProvider api={api}><MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter></AuthProvider>);
   return { calls, state };
 }
@@ -184,6 +184,27 @@ describe('Promote my business', () => {
     expect(pending).toMatchObject({ title: 'New name', linkType: 'CALL', startDate: '2026-12-21', cityId: '5' });
     // A paid ad that started keeps its old start date: no date error
     expect(checkEditForm({ ...pending, startDate: '2026-12-01' }, false).startDate).toBeUndefined();
+  });
+
+  it('Admin changes every word, sample text and the example photo of the form', async () => {
+    const texts: Record<string, string> = {
+      'promote.title': 'Mee shop ad', 'promote.fields': 'Photo pettandi | Pedda photo', 'promote.samples': 'my-photo-link',
+      'promote.example.title': 'Ila undali', 'promote.example.tips': 'Photo | manchi photo\nPeru | {title} laaga',
+    };
+    renderAt('/promote', true, false, (f) => (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const reply = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (String(input).includes('/api/public/site-content')) return reply({ lang: 'en', items: Object.fromEntries(Object.entries(texts).map(([k, body]) => [k, { body }])) });
+      if (String(input).includes('/api/public/ad-plans')) return reply({ ...PLANS, example: { title: 'Nissy HomeFood, Pothavaram', line: 'Pootharekulu 10% off', tap: 'WhatsApp', imageUrl: '/api/public/ad-images/0123456789abcdef0123456789abcdef.jpg' } });
+      return f(input, init);
+    }) as typeof fetch);
+    expect(await screen.findByRole('heading', { name: 'Mee shop ad' })).toBeInTheDocument();
+    expect(await screen.findByText('Pedda photo')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('my-photo-link')).toBeInTheDocument();
+    expect(screen.getByLabelText('2. Title')).toHaveAttribute('placeholder', 'Nissy HomeFood, Pothavaram');
+    expect(screen.getByLabelText('3. One line about your offer')).toHaveAttribute('placeholder', 'Pootharekulu 10% off');
+    expect(screen.getByText('Ila undali')).toBeInTheDocument();
+    expect(screen.getByText(/Nissy HomeFood, Pothavaram laaga/)).toBeInTheDocument();
+    expect(screen.getByAltText('Example ad photo')).toHaveAttribute('src', 'http://test/api/public/ad-images/0123456789abcdef0123456789abcdef.jpg');
   });
 
   it('paid live ad: Edit locks dates and city, and sends the change for OK', async () => {

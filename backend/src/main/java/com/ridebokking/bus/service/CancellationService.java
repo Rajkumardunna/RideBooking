@@ -58,9 +58,9 @@ public class CancellationService {
         this.audit = audit;
     }
 
-    /** paid/refund/charge include the convenience fee and its GST; fareRefund + feeRefund = refund. */
+    /** paid/refund/charge include the convenience fee and all GST; fareRefund + ticketGstRefund + feeRefund = refund. */
     public record PassengerRefund(Long passengerId, String seatNumber, BigDecimal paid, int refundPercent, BigDecimal refund, BigDecimal charge,
-                                  BigDecimal fareRefund, BigDecimal feeRefund, boolean feeRefunded) {}
+                                  BigDecimal fareRefund, BigDecimal feeRefund, boolean feeRefunded, BigDecimal ticketGstRefund) {}
     public record CancelResult(String bookingRef, String bookingStatus, List<PassengerRefund> passengers, BigDecimal totalRefund,
                                String refundStatus, double hoursBeforeDeparture) {}
 
@@ -173,16 +173,18 @@ public class CancellationService {
 
     private boolean feeRefundable(ConvenienceFees.CancelKind kind) { return fees == null || fees.refundable(kind); }
 
-    /** Fare part refunded at pct; the convenience fee + its GST at the same pct only when the Admin's refund rule allows it. */
+    /** Fare part and the GST on it refunded at pct; the convenience fee + its GST at the same pct only when the Admin's refund rule allows it. */
     static PassengerRefund line(BookingPassenger p, int pct, boolean feeBack) {
         BigDecimal hundred = BigDecimal.valueOf(100);
         BigDecimal fareRefund = p.getPaidAmount().multiply(BigDecimal.valueOf(pct)).divide(hundred, 2, RoundingMode.DOWN);
         BigDecimal feePaid = nz(p.getFeeShare()).add(nz(p.getFeeGstShare()));
         BigDecimal feeRefund = feeBack ? feePaid.multiply(BigDecimal.valueOf(pct)).divide(hundred, 2, RoundingMode.DOWN) : BigDecimal.ZERO.setScale(2);
-        BigDecimal paid = p.getPaidAmount().add(feePaid);
-        BigDecimal refund = fareRefund.add(feeRefund);
+        BigDecimal ticketGst = nz(p.getTicketGstShare());
+        BigDecimal ticketGstRefund = ticketGst.multiply(BigDecimal.valueOf(pct)).divide(hundred, 2, RoundingMode.DOWN);
+        BigDecimal paid = p.getPaidAmount().add(ticketGst).add(feePaid);
+        BigDecimal refund = fareRefund.add(ticketGstRefund).add(feeRefund);
         return new PassengerRefund(p.getId(), p.getSeatNumber(), paid, pct, refund, paid.subtract(refund), fareRefund, feeRefund,
-                feeBack && feePaid.signum() > 0);
+                feeBack && feePaid.signum() > 0, ticketGstRefund);
     }
 
     private static BigDecimal nz(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
@@ -204,6 +206,7 @@ public class CancellationService {
             p.setQrValid(false);
             p.setRefundAmount(l.fareRefund());
             p.setFeeRefundAmount(l.feeRefund());
+            p.setTicketGstRefundAmount(l.ticketGstRefund());
             p.setCancelledAt(now);
             TripSeat s = seatById.get(p.getTripSeatId());
             if (s != null && !BusTrip.CANCELLED.equals(trip.getStatus())) s.release();
@@ -222,9 +225,10 @@ public class CancellationService {
         b.setStatus(anyLeft ? BusBooking.PARTIALLY_CANCELLED : BusBooking.CANCELLED);
         if (!anyLeft) {
             b.setCancelledAt(now);
-            // Points earned on a fully cancelled booking are taken back; points used are returned.
+            // Points earned on a fully cancelled booking are taken back; points used (and points cleared by using them) are returned.
             loyalty.takeBack(b.getUserId(), loyalty.pointsFor(b.getTotalAmount()) + b.getCashbackPoints(), "cancel:" + b.getId());
-            if (b.getLoyaltyPointsUsed() > 0) loyalty.earn(b.getUserId(), b.getLoyaltyPointsUsed(), "REVERSAL", "cancel-return:" + b.getId());
+            int back = b.getLoyaltyPointsUsed() + loyalty.clearedBy(b.getUserId(), "booking:" + b.getId());
+            if (back > 0) loyalty.earn(b.getUserId(), back, "REVERSAL", "cancel-return:" + b.getId());
         }
         bookings.save(b);
         audit.record(actorId, action, "BUS_BOOKING", b.getId(), null,

@@ -30,6 +30,8 @@ public class BusOperator {
     private Long baseCityId;
     /** Commission on RideBooking ticket sales for this operator; null = the system setting bus.commission.percent. */
     private java.math.BigDecimal commissionPercent;
+    /** true = the operator charges and pays its own GST (e.g. a company): RideBooking adds no ticket GST. */
+    private boolean chargesOwnGst;
     private Instant createdAt = Instant.now();
     private Instant approvedAt;
 }

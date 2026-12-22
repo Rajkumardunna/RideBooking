@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { loadCities } from '../lib/data';
 import { addDays, date as fmtDate, money, today } from '../lib/format';
 import { Async, Field, errorText, toast, useAsync } from '../ui/components';
+import { RichText, useSiteContent } from '../lib/siteContent';
 import { PAGE_META } from '../seo';
 
 /** Plans from Admin > Ad plans and the price rules (GET /api/public/ad-plans). */
@@ -64,13 +65,8 @@ export const AD_STATUS: Record<string, { label: string; tone: string; help: stri
   REJECTED: { label: 'Rejected', tone: 'bad', help: 'If you paid, the full money is returned to you.' },
 };
 
-export const TAP_TYPES = [
-  { id: 'WHATSAPP', label: 'WhatsApp', placeholder: '10-digit WhatsApp number', hint: 'Customer taps the ad → WhatsApp chat with your shop opens.' },
-  { id: 'CALL', label: 'Call', placeholder: '10-digit phone number', hint: 'Customer taps the ad → a phone call to you starts.' },
-  { id: 'WEBSITE', label: 'Website link', placeholder: 'https://…', hint: 'Customer taps the ad → your website opens.' },
-  { id: 'MAPS', label: 'Google Maps', placeholder: 'https://maps.app.goo.gl/…', hint: 'Customer taps the ad → directions to your shop open.' },
-  { id: 'NONE', label: 'Nothing', placeholder: '', hint: 'The ad is only a picture.' },
-] as const;
+/** What a tap on the ad opens. Their words come from Website content (promote.taps, promote.samples) in this same order. */
+export const TAP_TYPES = [{ id: 'WHATSAPP' }, { id: 'CALL' }, { id: 'WEBSITE' }, { id: 'MAPS' }, { id: 'NONE' }] as const;
 
 export const PAID_FROM = ['PhonePe', 'Google Pay', 'Paytm', 'BHIM', 'Other UPI app'];
 
@@ -192,6 +188,10 @@ function StatusPill({ status }: { status: string }) {
 export function PromotePage() {
   const { api, user } = useAuth();
   const nav = useNavigate();
+  const content = useSiteContent();
+  const fields = content.items('promote.fields');
+  const samples = content.lines('promote.samples');
+  const tapTexts = content.items('promote.taps');
   const info = useAsync(() => api.pub<AdPlansResponse>('GET', '/api/public/ad-plans'), [api]);
   const cities = useAsync(() => loadCities(api).catch(() => []), [api]);
   const mine = useAsync(() => (user ? api.get<MyAd[]>('/api/ads/mine') : Promise.resolve([] as MyAd[])), [api, user?.id]);
@@ -246,7 +246,9 @@ export function PromotePage() {
       mine.reload();
     } catch (err) { setFormErr(errorText(err)); } finally { setBusy(false); }
   };
-  const tap = TAP_TYPES.find((t) => t.id === f.linkType) ?? TAP_TYPES[0];
+  // Tap buttons with Admin's words (Website content > Promote my business), in the fixed order of TAP_TYPES
+  const taps = TAP_TYPES.map((t, i) => ({ id: t.id, label: tapTexts[i].title, hint: tapTexts[i].text, placeholder: samples[i + 2] ?? '' }));
+  const tap = taps.find((t) => t.id === f.linkType) ?? taps[0];
 
   const upload = async (file?: File) => {
     if (!file) return;
@@ -287,11 +289,11 @@ export function PromotePage() {
 
   return (
     <div className="container page promote">
-      <div className="page-head"><div><h1>Promote my business</h1>
-        <p className="muted">Show your shop to people booking buses and rides near you. Fill this, pay by UPI, and your ad shows on the RideBooking app and website after a quick check.</p></div></div>
+      <div className="page-head"><div><h1>{content.text('promote.title')}</h1>
+        <p className="muted"><RichText text={content.text('promote.intro')} /></p></div></div>
       <Async state={info}>
         {() => !data ? null : !data.enabled ? (
-          <div className="alert alert-info">Advertising is closed right now. Please check again later.</div>
+          <div className="alert alert-info"><RichText text={content.text('promote.closed')} /></div>
         ) : (
           <>
             {!data.payReady && <div className="alert alert-warn">Ad payments are not set up yet. You can look around; paying opens soon.</div>}
@@ -310,7 +312,7 @@ export function PromotePage() {
                         <div className="small">{editNotice(editing)}</div>
                       </div>
                     )}
-                    <Field id="ad-photo" label="1. Ad photo" error={errors.imageUrl} hint="Wide photo of your shop or offer. 1200 × 600 looks best (JPG/PNG, max 2 MB).">
+                    <Field id="ad-photo" label={fields[0].title} error={errors.imageUrl} hint={fields[0].text}>
                       <div className="photo-pick">
                         <label className="photo-drop">
                           <input id="ad-photo" type="file" accept="image/jpeg,image/png" aria-label="Upload photo" disabled={uploading}
@@ -320,12 +322,12 @@ export function PromotePage() {
                         {f.imageUrl && <img className="photo-preview" src={api.abs(f.imageUrl)} alt="Your ad photo" />}
                       </div>
                     </Field>
-                    <Field id="ad-photo-link" label="…or paste a photo link" hint="Only if the photo is already online (starts with https://).">
-                      <input id="ad-photo-link" className="input" value={f.imageUrl.startsWith('/api/') ? '' : f.imageUrl} placeholder="https://…/my-shop-photo.jpg" onChange={(e) => set('imageUrl', e.target.value)} />
+                    <Field id="ad-photo-link" label={fields[1].title} hint={fields[1].text}>
+                      <input id="ad-photo-link" className="input" value={f.imageUrl.startsWith('/api/') ? '' : f.imageUrl} placeholder={samples[0]} onChange={(e) => set('imageUrl', e.target.value)} />
                     </Field>
                     {rules?.enabled && (rules.upload || rules.youtube || f.videoUrl) && (
-                      <Field id="ad-video-link" label="Video (optional)" error={errors.videoUrl || vProblem || undefined}
-                        hint={`Plays without sound on the app and website; your photo shows until it loads.${rules.upload ? ` Upload an MP4 of max ${rules.maxSeconds} seconds and ${rules.maxMb} MB` : ''}${rules.upload && rules.youtube ? ', or' : ''}${rules.youtube ? ' paste a YouTube link' : ''}.`}>
+                      <Field id="ad-video-link" label={fields[2].title} error={errors.videoUrl || vProblem || undefined}
+                        hint={`${fields[2].text}${rules.upload ? ` Upload an MP4 of max ${rules.maxSeconds} seconds and ${rules.maxMb} MB` : ''}${rules.upload && rules.youtube ? ', or' : ''}${rules.youtube ? ' paste a YouTube link' : ''}.`}>
                         <div className="photo-pick">
                           {rules.upload && (
                             <label className="photo-drop">
@@ -342,29 +344,29 @@ export function PromotePage() {
                           {f.videoUrl && <button type="button" className="btn btn-sm" onClick={() => { set('videoUrl', ''); setErrors((e) => ({ ...e, videoUrl: '' })); }}>Remove video</button>}
                         </div>
                         {rules.youtube && (
-                          <input id="ad-video-link" className="input" value={f.videoUrl.startsWith('/api/') ? '' : f.videoUrl} placeholder="https://youtu.be/…"
+                          <input id="ad-video-link" className="input" value={f.videoUrl.startsWith('/api/') ? '' : f.videoUrl} placeholder={samples[1]}
                             aria-label="YouTube link" onChange={(e) => set('videoUrl', e.target.value)} />
                         )}
                       </Field>
                     )}
                     <div className="grid-2">
-                      <Field id="ad-biz" label="Business name" error={errors.businessName} hint="Only our team sees this.">
+                      <Field id="ad-biz" label={fields[3].title} error={errors.businessName} hint={fields[3].text}>
                         <input id="ad-biz" className="input" disabled={!!editing} value={f.businessName} onChange={(e) => set('businessName', e.target.value)} />
                       </Field>
-                      <Field id="ad-phone" label="Contact phone" error={errors.contactPhone} hint="We call this number if there is a problem.">
+                      <Field id="ad-phone" label={fields[4].title} error={errors.contactPhone} hint={fields[4].text}>
                         <input id="ad-phone" className="input" inputMode="tel" disabled={!!editing} value={f.contactPhone} onChange={(e) => set('contactPhone', e.target.value)} />
                       </Field>
                     </div>
-                    <Field id="ad-title" label="2. Title" error={errors.title} hint="Big text on the ad. Shop name works best (max 60 letters).">
-                      <input id="ad-title" className="input" maxLength={60} value={f.title} placeholder="Sri Sai Sweets, Kakinada" onChange={(e) => set('title', e.target.value)} />
+                    <Field id="ad-title" label={fields[5].title} error={errors.title} hint={fields[5].text}>
+                      <input id="ad-title" className="input" maxLength={60} value={f.title} placeholder={ex.title} onChange={(e) => set('title', e.target.value)} />
                     </Field>
-                    <Field id="ad-sub" label="3. One line about your offer" error={errors.subtitle} hint="Small text under the title (optional).">
-                      <input id="ad-sub" className="input" maxLength={100} value={f.subtitle} placeholder="Kaja & pootharekulu, 10% off on 1 kg" onChange={(e) => set('subtitle', e.target.value)} />
+                    <Field id="ad-sub" label={fields[6].title} error={errors.subtitle} hint={fields[6].text}>
+                      <input id="ad-sub" className="input" maxLength={100} value={f.subtitle} placeholder={ex.subtitle} onChange={(e) => set('subtitle', e.target.value)} />
                     </Field>
                     <div className="field">
-                      <label>4. When someone taps the ad, open</label>
-                      <div className="chips" role="radiogroup" aria-label="When someone taps the ad">
-                        {TAP_TYPES.map((t) => (
+                      <label>{fields[7].title}</label>
+                      <div className="chips" role="radiogroup" aria-label={fields[7].title}>
+                        {taps.map((t) => (
                           <button key={t.id} type="button" role="radio" aria-checked={f.linkType === t.id} className={'chip' + (f.linkType === t.id ? ' on' : '')}
                             onClick={() => setF((x) => ({ ...x, linkType: t.id, linkValue: t.id === 'WHATSAPP' || t.id === 'CALL' ? (x.linkValue.startsWith('http') ? x.contactPhone : x.linkValue) : (x.linkValue.startsWith('http') ? x.linkValue : '') }))}>{t.label}</button>
                         ))}
@@ -376,7 +378,7 @@ export function PromotePage() {
                           onChange={(e) => set('linkValue', e.target.value)} />
                       </Field>
                     )}
-                    <Field id="ad-city" label="5. Where to show" hint={canChangeCity ? 'Only people near this city (50 km around) see your ad. All cities = everywhere.' : 'The city cannot change after payment.'}>
+                    <Field id="ad-city" label={fields[8].title} hint={canChangeCity ? fields[8].text : 'The city cannot change after payment.'}>
                       <select id="ad-city" className="input" disabled={!canChangeCity} value={f.cityId} onChange={(e) => set('cityId', e.target.value)}>
                         <option value="">All cities</option>
                         {(cities.data ?? []).map((c) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
@@ -396,7 +398,7 @@ export function PromotePage() {
                     </div>
                   ) : (
                   <div className="field">
-                    <label>6. Choose plan</label>
+                    <label>{fields[9].title}</label>
                     <div className="plan-grid" role="radiogroup" aria-label="Plan">
                       {data.plans.map((p) => (
                         <button key={p.id} type="button" role="radio" aria-checked={f.planId === String(p.id)} className={'plan' + (f.planId === String(p.id) ? ' on' : '')}
@@ -410,10 +412,10 @@ export function PromotePage() {
                   </div>
                   )}
                   <div className="grid-2">
-                    <Field id="ad-start" label="Start date" error={errors.startDate} hint={canChangeDate ? undefined : 'Paid days are fixed. Dates cannot change after payment.'}>
+                    <Field id="ad-start" label={fields[10].title} error={errors.startDate} hint={canChangeDate ? fields[10].text || undefined : 'Paid days are fixed. Dates cannot change after payment.'}>
                       <input id="ad-start" type="date" className="input" disabled={!canChangeDate} min={today()} max={addDays(today(), 60)} value={f.startDate} onChange={(e) => set('startDate', e.target.value)} />
                     </Field>
-                    <Field id="ad-end" label="Ends on" hint={plan ? `Fixed by the plan: ${plan.days} days` : undefined}>
+                    <Field id="ad-end" label={fields[11].title} hint={plan ? `Fixed by the plan: ${plan.days} days` : fields[11].text || undefined}>
                       <input id="ad-end" className="input" readOnly value={plan && f.startDate ? fmtDate(addDays(f.startDate, plan.days - 1)) : '—'} />
                     </Field>
                   </div>
@@ -432,20 +434,19 @@ export function PromotePage() {
                     </div>
                   )}
                   {user && !editing && <button className="btn btn-primary btn-lg" disabled={busy || !data.payReady} onClick={() => void submit()}>{busy ? 'Saving…' : plan ? `Continue to pay ${money(plan.total)}` : 'Continue to payment'}</button>}
-                  {!editing && <p className="muted small center">Pay by UPI (PhonePe, Google Pay, Paytm…). If we reject the ad, the full money is returned.</p>}
+                  {!editing && <p className="muted small center"><RichText text={content.text('promote.pay_note')} /></p>}
                 </div>
                 {!editing && (
                   <div className="card card-pad ad-example" aria-label="Example ad">
-                    <b>Example: how a good ad looks</b>
+                    <b>{content.text('promote.example.title')}</b>
                     <div className="ad-card preview">
                       <span className="ad-card-img"><img src={ex.image ? api.abs(ex.image) : EXAMPLE_AD.image} alt="Example ad photo" /><span className="banner-ad-label left">Ad</span></span>
                       <span className="ad-card-body"><span className="ad-card-title">{ex.title}</span><span className="ad-card-sub muted small">{ex.subtitle}</span></span>
                     </div>
                     <ul className="small muted ad-example-tips">
-                      <li><b>Photo:</b> a clear, wide photo of your shop or product (no small text on it).</li>
-                      <li><b>Title:</b> your shop name and place, like “{ex.title}”.</li>
-                      <li><b>One line:</b> your offer, like “{ex.subtitle}”.</li>
-                      <li><b>Tap:</b> {ex.tap}, so customers can message you in one tap.</li>
+                      {content.items('promote.example.tips').map((t, i) => (
+                        <li key={i}><b>{t.title}:</b> {t.text.split('{title}').join(ex.title).split('{line}').join(ex.subtitle).split('{tap}').join(ex.tap)}</li>
+                      ))}
                     </ul>
                   </div>
                 )}

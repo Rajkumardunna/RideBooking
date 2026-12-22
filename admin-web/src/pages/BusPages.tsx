@@ -14,12 +14,14 @@ export interface BusOperator {
   baseCityId?: number | null;
   /** Own commission % on RideBooking ticket sales; null = system rate (bus.commission.percent). */
   commissionPercent?: number | null;
+  /** true = the operator charges its own GST; RideBooking adds no ticket GST on its buses. */
+  chargesOwnGst?: boolean;
 }
 interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo: string; boardedAt?: string; refundAmount?: number; listedForResale: boolean }
 export interface BookingView {
   id: number; bookingRef: string; status: string; source?: string; passengers: PassengerView[]; baseAmount: number; offerCode?: string; offerDiscount?: number;
   totalAmount: number; refundedAmount: number; createdAt: string; paymentStatus?: string;
-  convenienceFee?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string;
+  convenienceFee?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; taxLines?: { label: string; amount: number }[];
   trip: { tripId: number; fromCity: string; toCity: string; departureAt: string; operatorName: string; busNumber: string; tripStatus: string; boardingPoint?: string; droppingPoint?: string };
 }
 interface RoutePerf { routeId: number; from: string; to: string; trips: number; ticketsSold: number; revenue: number }
@@ -76,7 +78,7 @@ function OperatorList() {
           { key: 'name', header: 'Operator', render: (o) => <><b>{o.name}</b><div className="small muted">{o.legalName}</div></> },
           { key: 'contact', header: 'Contact', render: (o) => <><span className="mono">{o.contactPhone}</span><div className="small muted">{o.email}</div></> },
           { key: 'city', header: 'Base city', render: (o) => cityName(o.baseCityId) ?? <span className="small muted">Not set</span> },
-          { key: 'gst', header: 'GST', render: (o) => <span className="mono small">{o.gstNumber ?? '—'}</span> },
+          { key: 'gst', header: 'GST', render: (o) => <><span className="mono small">{o.gstNumber ?? '—'}</span>{o.chargesOwnGst && <div className="small muted">Charges its own GST</div>}</> },
           { key: 'status', header: 'Status', render: (o) => <><StatusBadge value={o.status} />{o.statusReason && <div className="small muted">{o.statusReason}</div>}</> },
           { key: 'commission', header: 'Commission', render: (o) => o.commissionPercent != null ? <b>{Number(o.commissionPercent)}% (own)</b> : <span className="small muted">System rate</span> },
           { key: 'resale', header: 'Resale', render: (o) => <BoolBadge value={o.supportsTransfer} yes="Allowed" no="No" /> },
@@ -95,6 +97,12 @@ function OperatorList() {
               fields={[{ name: 'percent', label: 'Commission % on RideBooking sales (empty = system rate)', type: 'number', min: 0, max: 50, step: '0.01' }]}
               initial={o.commissionPercent != null ? { percent: String(o.commissionPercent) } : {}}
               onSubmit={(p, reason) => api.put(`/api/admin/bus/operators/${o.id}/commission`, { percent: p.percent === '' || p.percent == null ? null : Number(p.percent), reason })} onDone={reload} />}
+            {isSuper && <FormButton label="GST" small title={'Ticket GST of ' + o.name} reason
+              fields={[{ name: 'own', label: 'Who charges GST on the ticket fare?', type: 'select', required: true,
+                options: [{ value: 'false', label: 'RideBooking adds ticket GST (when it is ON in settings)' }, { value: 'true', label: 'The operator charges its own GST (e.g. a company)' }],
+                hint: 'Ask your CA. "Operator charges its own GST" = no ticket GST line on this operator\'s buses. New bookings only.' }]}
+              initial={{ own: String(!!o.chargesOwnGst) }}
+              onSubmit={(p, reason) => api.put(`/api/admin/bus/operators/${o.id}/own-gst`, { chargesOwnGst: String(p.own) === 'true', reason })} onDone={reload} />}
           </div> },
         ]} />
       {staffOf && <OperatorStaff op={staffOf} onClose={() => setStaffOf(null)} />}
@@ -346,7 +354,7 @@ function BusBookingDetail({ booking: b, onClose, onChanged }: { booking: Booking
         <KeyValues data={{ Status: b.status, Operator: b.trip?.operatorName, Trip: `${b.trip?.fromCity} → ${b.trip?.toCity}`, Departure: dateTime(b.trip?.departureAt), 'Trip status': b.trip?.tripStatus,
           Bus: b.trip?.busNumber, Offer: b.offerCode,
           ...(Number(b.convenienceFee ?? 0) > 0 ? { [b.feeLabel || 'Convenience fee']: money(b.convenienceFee) } : {}),
-          ...(Number(b.feeGstAmount ?? 0) > 0 ? { [b.gstLabel || 'GST']: money(b.feeGstAmount) } : {}), Total: money(b.totalAmount), Refunded: money(b.refundedAmount), Payment: b.paymentStatus }} />
+          ...Object.fromEntries((b.taxLines ?? (Number(b.feeGstAmount ?? 0) > 0 ? [{ label: b.gstLabel || 'GST', amount: Number(b.feeGstAmount) }] : [])).map((t) => [t.label, money(t.amount)])), Total: money(b.totalAmount), Refunded: money(b.refundedAmount), Payment: b.paymentStatus }} />
         <DataTable<PassengerView> rows={b.passengers} rowKey={(p) => p.id} caption="Passengers"
           columns={[
             { key: 'seat', header: 'Seat', render: (p) => <b>{p.seatNumber}</b> }, { key: 'name', header: 'Name', render: (p) => `${p.name} (${p.gender}, ${p.age})` },
@@ -457,7 +465,8 @@ export function OperatorSettlements() {
   );
 }
 
-export interface FeeReport { from: string; to: string; bookings: number; feeCollected: number; gstCollected: number; feeRefunded: number; gstRefunded: number; netFee: number; netGst: number }
+export interface FeeReport { from: string; to: string; bookings: number; feeCollected: number; gstCollected: number; feeRefunded: number; gstRefunded: number; netFee: number; netGst: number;
+  ticketGstCollected?: number; ticketGstRefunded?: number; netTicketGst?: number; netCgst?: number; netSgst?: number; netIgst?: number; netUnsplitGst?: number }
 
 /** Super Admin: RideBooking's own convenience fee + GST on bus tickets. Not part of operator settlements. */
 export function BusFeeReport() {
@@ -470,7 +479,7 @@ export function BusFeeReport() {
     <div className="card">
       <div className="card-head"><h2>Bus convenience fee &amp; GST</h2></div>
       <div className="card-pad">
-        <p className="muted small">Fee and GST that customers paid on bus tickets (bookings paid in these dates). This money stays with RideBooking and is not in any operator settlement.
+        <p className="muted small">Convenience fee, GST on it and GST on ticket fares that customers paid (bookings paid in these dates). This money stays with RideBooking and is not in any operator settlement.
           Turn the fee or GST on/off and change amounts in <b>Settings → BUS_FEES</b>. Ask your CA how to file the GST.</p>
         <div className="filters" style={{ marginBottom: 16 }}>
           <TextField label="From" type="date" value={from} onChange={setFrom} />
@@ -480,8 +489,13 @@ export function BusFeeReport() {
           <div className="grid grid-4">
             <StatTile label="Bookings with a fee" value={Number(data.bookings).toLocaleString('en-IN')} />
             <StatTile label="Fee collected" value={money(data.feeCollected)} hint={'Refunded ' + money(data.feeRefunded) + ' · Net ' + money(data.netFee)} />
-            <StatTile label="GST collected" value={money(data.gstCollected)} hint={'Refunded ' + money(data.gstRefunded) + ' · Net ' + money(data.netGst)} />
-            <StatTile label="Fee + GST kept" value={money(Number(data.netFee) + Number(data.netGst))} />
+            <StatTile label="GST on the fee" value={money(data.gstCollected)} hint={'Refunded ' + money(data.gstRefunded) + ' · Net ' + money(data.netGst)} />
+            <StatTile label="GST on ticket fares" value={money(data.ticketGstCollected ?? 0)} hint={'Refunded ' + money(data.ticketGstRefunded ?? 0) + ' · Net ' + money(data.netTicketGst ?? 0)} />
+            <StatTile label="CGST to pay" value={money(data.netCgst ?? 0)} hint="After refunds" />
+            <StatTile label="SGST to pay" value={money(data.netSgst ?? 0)} hint="After refunds" />
+            <StatTile label="IGST to pay" value={money(data.netIgst ?? 0)} hint="After refunds" />
+            {Number(data.netUnsplitGst ?? 0) > 0 && <StatTile label="GST not split" value={money(data.netUnsplitGst)} hint="Booked with one GST line" />}
+            <StatTile label="Fee + all GST kept" value={money(Number(data.netFee) + Number(data.netGst) + Number(data.netTicketGst ?? 0))} />
           </div>
         )}
       </div>

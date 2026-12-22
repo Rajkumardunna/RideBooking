@@ -242,6 +242,7 @@ public final class BusRepositories {
         List<LoyaltyTransaction> openEarnings(Long userId, Instant now);
         @Query("select t from LoyaltyTransaction t where t.remaining > 0 and t.expiresAt < :now")
         List<LoyaltyTransaction> expired(Instant now);
+        Optional<LoyaltyTransaction> findFirstByUserIdAndTxnTypeAndReference(Long userId, String type, String reference);
         boolean existsByUserIdAndTxnTypeAndReference(Long userId, String type, String reference);
     }
 
@@ -305,6 +306,18 @@ public final class BusRepositories {
             where b.confirmed_at >= :start and b.confirmed_at < :end and p.fee_refund_amount > 0
             """, nativeQuery = true)
         List<Object[]> feeRefunded(Instant start, Instant end);
+
+        /** GST for the tax report: [fee split, ticket split, fee GST kept, ticket GST, ticket GST refunded] on bookings paid in the period. */
+        @Query(value = """
+            select b.fee_gst_split, b.ticket_gst_split,
+                   coalesce(sum(p.fee_gst_share - case when p.fee_share + p.fee_gst_share > 0
+                                     then round(p.fee_refund_amount * p.fee_gst_share / (p.fee_share + p.fee_gst_share), 2) else 0 end),0),
+                   coalesce(sum(p.ticket_gst_share),0), coalesce(sum(p.ticket_gst_refund_amount),0)
+            from booking_passengers p join bus_bookings b on b.id = p.booking_id
+            where b.confirmed_at >= :start and b.confirmed_at < :end and (p.fee_gst_share > 0 or p.ticket_gst_share > 0)
+            group by b.fee_gst_split, b.ticket_gst_split
+            """, nativeQuery = true)
+        List<Object[]> gstBySplit(Instant start, Instant end);
 
         @Query(value = """
             select count(*) from booking_passengers p join bus_trips t on t.id = p.trip_id

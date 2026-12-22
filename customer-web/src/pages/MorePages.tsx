@@ -1,9 +1,10 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { API_BASE, normalizePage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { dateTime, label, money, whatsappBookingUrl, whatsappTicketUrl } from '../lib/format';
 import { Async, Empty, errorText, Modal, StatusBadge, toast, useAsync } from '../ui/components';
+import { TaxLine, taxLinesOf } from '../lib/tax';
 import { Icon } from '../ui/Icon';
 import { LatLng, Marker, TileMap } from '../ui/TileMap';
 
@@ -304,7 +305,7 @@ export function ChatbotPanel({ onTicket }: { onTicket: (category?: string) => vo
 interface PublicTicket { bookingRef: string; ticketNo?: string; status: string; valid: boolean; boardedAt?: string; passengerName: string; age: number; gender: string;
   seatNumber: string; fare: number; fromCity: string; toCity: string; departureAt: string; arrivalAt: string; operatorName: string; busName?: string;
   busNumber?: string; ac: boolean; boardingPoint?: string; droppingPoint?: string; tripStatus: string; delayMinutes: number;
-  convenienceFee?: number; feeGst?: number; feeLabel?: string; gstLabel?: string; gstin?: string | null }
+  convenienceFee?: number; feeGst?: number; feeLabel?: string; gstLabel?: string; gstin?: string | null; ticketGst?: number; taxLines?: TaxLine[] }
 
 /** Public ticket page: opened by scanning the ticket QR or from the WhatsApp message (no sign-in). */
 export function TicketPage() {
@@ -337,7 +338,7 @@ export function TicketPage() {
                 <dt>Bus</dt><dd>{[t.busName, t.busNumber].filter(Boolean).join(' · ')}{t.ac ? ' (AC)' : ''}</dd>
                 <dt>Fare</dt><dd>{money(t.fare)}</dd>
                 {Number(t.convenienceFee ?? 0) > 0 && <><dt>{t.feeLabel || 'Convenience fee'}</dt><dd>{money(t.convenienceFee)}</dd></>}
-                {Number(t.feeGst ?? 0) > 0 && <><dt>{t.gstLabel || 'GST'}</dt><dd>{money(t.feeGst)}</dd></>}
+                {taxLinesOf(t).map((x) => <Fragment key={x.label}><dt>{x.label}</dt><dd>{money(x.amount)}</dd></Fragment>)}
                 {t.gstin && <><dt>GSTIN</dt><dd className="mono">{t.gstin}</dd></>}
               </dl>
               {t.valid && <img src={base + '/qr.png'} alt={`QR code for ticket ${t.ticketNo ?? ''}`} width={200} height={200} style={{ alignSelf: 'center' }} />}
@@ -357,7 +358,7 @@ export function TicketPage() {
 interface PublicBookingTicket { bookingRef: string; status: string; valid: boolean; validSeats: number; boardedSeats: number; fromCity: string; toCity: string;
   departureAt: string; arrivalAt: string; operatorName: string; busName?: string; busNumber?: string; ac: boolean; boardingPoint?: string;
   droppingPoint?: string; tripStatus: string; delayMinutes: number; tickets: PublicTicket[];
-  convenienceFee?: number; feeGst?: number; feeLabel?: string; gstLabel?: string; gstin?: string | null }
+  convenienceFee?: number; feeGst?: number; feeLabel?: string; gstLabel?: string; gstin?: string | null; ticketGst?: number; taxLines?: TaxLine[] }
 
 /** Booking ticket page: every seat of one booking with ONE QR (opened from the booking QR or the WhatsApp message; no sign-in). */
 export function BookingTicketPage() {
@@ -399,11 +400,11 @@ export function BookingTicketPage() {
                   </tbody>
                 </table>
               </div>
-              {Number(b.convenienceFee ?? 0) + Number(b.feeGst ?? 0) > 0 && (
+              {(Number(b.convenienceFee ?? 0) > 0 || taxLinesOf(b).length > 0) && (
                 <dl className="kv">
                   <dt>Seat fares</dt><dd>{money(b.tickets.reduce((a, t) => a + Number(t.fare ?? 0), 0))}</dd>
-                  <dt>{b.feeLabel || 'Convenience fee'}</dt><dd>{money(b.convenienceFee)}</dd>
-                  {Number(b.feeGst ?? 0) > 0 && <><dt>{b.gstLabel || 'GST'}</dt><dd>{money(b.feeGst)}</dd></>}
+                  {Number(b.convenienceFee ?? 0) > 0 && <><dt>{b.feeLabel || 'Convenience fee'}</dt><dd>{money(b.convenienceFee)}</dd></>}
+                  {taxLinesOf(b).map((x) => <Fragment key={x.label}><dt>{x.label}</dt><dd>{money(x.amount)}</dd></Fragment>)}
                   {b.gstin && <><dt>GSTIN</dt><dd className="mono">{b.gstin}</dd></>}
                 </dl>
               )}

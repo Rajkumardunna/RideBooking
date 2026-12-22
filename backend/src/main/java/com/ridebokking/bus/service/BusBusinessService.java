@@ -87,9 +87,14 @@ public class BusBusinessService {
 
     // ---------------- convenience fee + GST report ----------------
 
-    /** RideBooking's own convenience fee and GST on it, for bookings paid in the period (IST dates). Not part of any settlement. */
+    /**
+     * RideBooking's own convenience fee, GST on it and GST on ticket fares, for bookings paid in the period (IST dates).
+     * Not part of any settlement. netCgst + netSgst + netIgst + netUnsplitGst = netGst + netTicketGst.
+     */
     public record FeeReport(LocalDate from, LocalDate to, long bookings, BigDecimal feeCollected, BigDecimal gstCollected,
-                            BigDecimal feeRefunded, BigDecimal gstRefunded, BigDecimal netFee, BigDecimal netGst) {}
+                            BigDecimal feeRefunded, BigDecimal gstRefunded, BigDecimal netFee, BigDecimal netGst,
+                            BigDecimal ticketGstCollected, BigDecimal ticketGstRefunded, BigDecimal netTicketGst,
+                            BigDecimal netCgst, BigDecimal netSgst, BigDecimal netIgst, BigDecimal netUnsplitGst) {}
 
     public FeeReport feeReport(LocalDate from, LocalDate to) {
         LocalDate today = LocalDate.now(PricingService.IST);
@@ -101,7 +106,20 @@ public class BusBusinessService {
         Object[] r = stats.feeRefunded(s, e).get(0);
         BigDecimal fee = dec(c[1]), gst = dec(c[2]), refundedAll = dec(r[0]), gstRefunded = dec(r[1]);
         BigDecimal feeRefunded = refundedAll.subtract(gstRefunded);
-        return new FeeReport(f, t, ((Number) c[0]).longValue(), fee, gst, feeRefunded, gstRefunded, fee.subtract(feeRefunded), gst.subtract(gstRefunded));
+        BigDecimal ticketGst = BigDecimal.ZERO.setScale(2), ticketGstRefunded = ticketGst;
+        Map<String, BigDecimal> bySplit = new java.util.HashMap<>();
+        for (Object[] x : stats.gstBySplit(s, e)) { // [fee split, ticket split, fee GST kept, ticket GST, ticket GST refunded]
+            BigDecimal tg = dec(x[3]), tr = dec(x[4]);
+            ticketGst = ticketGst.add(tg);
+            ticketGstRefunded = ticketGstRefunded.add(tr);
+            bySplit.merge(String.valueOf(x[0]), dec(x[2]), BigDecimal::add);
+            bySplit.merge(String.valueOf(x[1]), tg.subtract(tr), BigDecimal::add);
+        }
+        BigDecimal zero = BigDecimal.ZERO.setScale(2), both = bySplit.getOrDefault(ConvenienceFees.CGST_SGST, zero);
+        BigDecimal cgst = both.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
+        return new FeeReport(f, t, ((Number) c[0]).longValue(), fee, gst, feeRefunded, gstRefunded, fee.subtract(feeRefunded), gst.subtract(gstRefunded),
+                ticketGst, ticketGstRefunded, ticketGst.subtract(ticketGstRefunded), cgst, both.subtract(cgst),
+                bySplit.getOrDefault(ConvenienceFees.IGST, zero), bySplit.getOrDefault(ConvenienceFees.SINGLE, zero));
     }
 
     private static BigDecimal dec(Object o) {
@@ -184,6 +202,18 @@ public class BusBusinessService {
         operators.save(op);
         audit.record(actorId, "OPERATOR_COMMISSION_SET", "BUS_OPERATOR", operatorId, old == null ? "system" : old.toPlainString(),
                 percent == null ? "system" : op.getCommissionPercent().toPlainString(), reason);
+        return op;
+    }
+
+    /** Super Admin: whether this operator charges its own GST (then no ticket GST is added on its buses). New bookings only. */
+    @Transactional
+    public BusOperator setChargesOwnGst(Long operatorId, boolean ownGst, String reason, Long actorId) {
+        if (reason == null || reason.isBlank()) throw ApiException.badRequest("REASON_REQUIRED", "Please give a reason for this change");
+        BusOperator op = operators.findById(operatorId).orElseThrow(() -> ApiException.notFound("Operator"));
+        boolean old = op.isChargesOwnGst();
+        op.setChargesOwnGst(ownGst);
+        operators.save(op);
+        audit.record(actorId, "OPERATOR_GST_SET", "BUS_OPERATOR", operatorId, String.valueOf(old), String.valueOf(ownGst), reason);
         return op;
     }
 

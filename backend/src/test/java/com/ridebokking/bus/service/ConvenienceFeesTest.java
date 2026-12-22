@@ -3,6 +3,7 @@ package com.ridebokking.bus.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ConvenienceFeesTest {
@@ -23,8 +24,16 @@ class ConvenienceFeesTest {
 
     @Test
     void ticketFareTextShowsFeeAndGst() {
-        assertThat(TicketPdf.fareText(new BigDecimal("599"), BigDecimal.ZERO, BigDecimal.ZERO, "Convenience fee", "GST")).isEqualTo("Rs. 599");
-        assertThat(TicketPdf.fareText(new BigDecimal("599"), new BigDecimal("15"), new BigDecimal("2.70"), "Convenience fee", "GST"))
-                .isEqualTo("Rs. 599 + Convenience fee Rs. 15 + GST Rs. 2.70 = Rs. 616.70");
+        assertThat(TicketPdf.fareText(new BigDecimal("599"), BigDecimal.ZERO, "Convenience fee", List.of())).isEqualTo("Rs. 599");
+        assertThat(TicketPdf.fareText(new BigDecimal("599"), new BigDecimal("15"), "Convenience fee", List.of(
+                new ConvenienceFees.TaxLine("CGST 9% on convenience fee", new BigDecimal("9"), new BigDecimal("1.35")),
+                new ConvenienceFees.TaxLine("SGST 9% on convenience fee", new BigDecimal("9"), new BigDecimal("1.35")))))
+                .isEqualTo("Rs. 599 + Convenience fee Rs. 15 + CGST 9% on convenience fee Rs. 1.35 + SGST 9% on convenience fee Rs. 1.35 = Rs. 616.70");
+    }
+
+    @Test
+    void centralAndStateHalvesAreAlwaysEqual() {
+        assertThat(ConvenienceFees.gstOn(new BigDecimal("599"), new BigDecimal("5"), "CGST_SGST")).isEqualByComparingTo("29.96"); // 14.98 + 14.98
+        assertThat(ConvenienceFees.gstOn(new BigDecimal("599"), new BigDecimal("5"), "IGST")).isEqualByComparingTo("29.95");
     }
 }

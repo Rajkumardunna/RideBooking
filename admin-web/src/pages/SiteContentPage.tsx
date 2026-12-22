@@ -38,7 +38,7 @@ export function SiteContentPage() {
   return (
     <>
       <PageHeader title="Website content"
-        subtitle="Change the customer website's texts without a new build: home page, footer and the About, Contact, FAQ, Terms, Privacy, Refund and Delivery pages. Every change needs a reason and is audited. The site shows a change within about a minute." />
+        subtitle="Change the customer website's texts without a new build: home page, footer, Promote my business and the About, Contact, FAQ, Terms, Privacy, Refund and Delivery pages. Every change needs a reason and is audited. The site shows a change within about a minute." />
       <div className="card">
         <div className="card-head filters">
           <SelectField label="Language" value={lang} onChange={(v) => { setLang(v); setEditing(null); }} options={langOptions}

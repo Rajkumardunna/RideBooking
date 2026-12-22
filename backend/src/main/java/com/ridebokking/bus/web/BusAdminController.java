@@ -132,6 +132,15 @@ public class BusAdminController {
         return business.setCommission(id, r.percent(), r.reason(), CurrentUser.id());
     }
 
+    public record OwnGstRequest(boolean chargesOwnGst, String reason) {}
+
+    /** Super Admin: true = the operator charges its own GST, so RideBooking adds no ticket GST on its buses. */
+    @PutMapping("/operators/{id}/own-gst")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public BusOperator operatorOwnGst(@PathVariable Long id, @RequestBody OwnGstRequest r) {
+        return business.setChargesOwnGst(id, r.chargesOwnGst(), r.reason(), CurrentUser.id());
+    }
+
     private BusOperator operatorOrThrow(Long id) {
         return operatorRepo.findById(id).orElseThrow(() -> ApiException.notFound("Operator"));
     }

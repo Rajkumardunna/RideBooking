@@ -17,12 +17,17 @@ describe('bus convenience fee & GST report', () => {
     const fetchFn = (async (url: string) => {
       urls.push(String(url));
       return new Response(JSON.stringify({ from: '2026-12-01', to: '2026-12-21', bookings: 3, feeCollected: 90, gstCollected: 16.2, feeRefunded: 15,
-        gstRefunded: 2.7, netFee: 75, netGst: 13.5 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        gstRefunded: 2.7, netFee: 75, netGst: 13.5,
+        ticketGstCollected: 50, ticketGstRefunded: 10, netTicketGst: 40, netCgst: 26.75, netSgst: 26.75, netIgst: 0, netUnsplitGst: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }) as unknown as typeof fetch;
     const api = new ApiClient({ base: 'http://x', storageKey: 't', storage: s, fetchFn });
     render(<ToastProvider><AuthProvider api={api}><BusFeeReport /></AuthProvider></ToastProvider>);
     expect(await screen.findByText('Bookings with a fee')).toBeInTheDocument();
-    expect(screen.getByText('GST collected')).toBeInTheDocument();
+    expect(screen.getByText('GST on the fee')).toBeInTheDocument();
+    expect(screen.getByText('CGST to pay')).toBeInTheDocument();
+    expect(screen.getAllByText('₹26.75')).toHaveLength(2);
+    expect(screen.getByText('₹128.50')).toBeInTheDocument();
+    expect(screen.queryByText('GST not split')).toBeNull();
     expect(screen.getByText(/Settings → BUS_FEES/)).toBeInTheDocument();
     expect(urls.some((u) => u.includes('/api/admin/bus/fee-report?from='))).toBe(true);
   });

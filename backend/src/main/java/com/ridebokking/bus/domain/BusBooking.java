@@ -39,6 +39,12 @@ public class BusBooking {
     private BigDecimal convenienceFee = BigDecimal.ZERO;
     private BigDecimal feeGstPercent = BigDecimal.ZERO;
     private BigDecimal feeGstAmount = BigDecimal.ZERO;
+    /** SINGLE, CGST_SGST or IGST, as it was when booked. */
+    private String feeGstSplit = "SINGLE";
+    /** GST on the ticket fare (collected to pay the government, not the operator's money). Included in totalAmount. */
+    private BigDecimal ticketGstPercent = BigDecimal.ZERO;
+    private BigDecimal ticketGstAmount = BigDecimal.ZERO;
+    private String ticketGstSplit = "SINGLE";
     private String contactPhone;
     private String contactEmail;
     private Long paymentId;

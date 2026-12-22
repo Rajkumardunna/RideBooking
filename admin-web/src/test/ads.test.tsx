@@ -83,6 +83,22 @@ describe('advertiser ads (admin)', () => {
     expect(within(settings).getByText('Add GST on ads')).toBeInTheDocument();
   });
 
+  it('example ad photo: Admin uploads a photo and saves it', async () => {
+    const url = '/api/public/ad-images/0123456789abcdef0123456789abcdef.png';
+    const { api, calls } = setup((u) => (u.includes('/api/admin/ad-plans') ? [] : u.endsWith('/api/ads/images') ? { url }
+      : u.includes('/api/admin/settings') ? [{ key: 'ads.example_image', value: '-', valueType: 'STRING' }] : {}));
+    render(<ToastProvider><AuthProvider api={api}><AdPlansPage /></AuthProvider></ToastProvider>);
+    const table = await screen.findByRole('table', { name: 'Ad payment settings' });
+    fireEvent.click(await within(table).findByRole('button', { name: 'Change' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Upload photo'), { target: { files: [new File(['x'], 'shop.png', { type: 'image/png' })] } });
+    expect(await within(dialog).findByDisplayValue(url)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'my own photo' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved');
+    expect(calls.find((c) => c.method === 'PUT' && c.url.endsWith('/api/admin/settings/ads.example_image'))?.body).toContain(url);
+  });
+
   it('Add banner form has a simple hint under the boxes and an Upload photo button', async () => {
     const { api } = setup((u) => (u.includes('/api/admin/banners') || u.includes('/api/admin/cities') || u.includes('/api/admin/settings') ? [] : {}));
     render(<ToastProvider><AuthProvider api={api}><BannersPage /></AuthProvider></ToastProvider>);

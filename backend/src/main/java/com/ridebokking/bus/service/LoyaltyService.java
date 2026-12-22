@@ -58,7 +58,7 @@ public class LoyaltyService {
         t.setRemaining(points);
         t.setTxnType(type);
         t.setReference(reference);
-        t.setExpiresAt(Instant.now().plus(Duration.ofDays(settings.getInt("bus.loyalty.expiry_days", 365))));
+        t.setExpiresAt(Instant.now().plus(Duration.ofDays(settings.getInt("bus.loyalty.expiry_days", 30))));
         txns.save(t);
         a.setPointsBalance(a.getPointsBalance() + points);
         a.setUpdatedAt(Instant.now());
@@ -101,6 +101,44 @@ public class LoyaltyService {
         a.setPointsBalance(a.getPointsBalance() - points);
         a.setUpdatedAt(Instant.now());
         accounts.save(a);
+    }
+
+    /**
+     * After a paid booking that used points: the points still left are cleared, so earning starts again from zero
+     * (bus.loyalty.reset_after_use). Written as a RESET entry so a cancelled booking can give them back.
+     */
+    @Transactional
+    public void resetAfterUse(Long userId, String reference) {
+        if (!settings.getBool("bus.loyalty.reset_after_use", true)) return;
+        if (txns.findFirstByUserIdAndTxnTypeAndReference(userId, "RESET", reference).isPresent()) return;
+        LoyaltyAccount a = lockAccount(userId);
+        int left = a.getPointsBalance();
+        if (left <= 0) return;
+        for (LoyaltyTransaction e : txns.openEarnings(userId, Instant.EPOCH)) {
+            e.setRemaining(0);
+            txns.save(e);
+        }
+        LoyaltyTransaction t = new LoyaltyTransaction();
+        t.setUserId(userId);
+        t.setPoints(-left);
+        t.setTxnType("RESET");
+        t.setReference(reference);
+        txns.save(t);
+        a.setPointsBalance(0);
+        a.setUpdatedAt(Instant.now());
+        accounts.save(a);
+    }
+
+    /** What the customer is told before paying when left-over points will be cleared, or null. Words: bus.loyalty.reset_note. */
+    public String resetNote(int left) {
+        if (left <= 0 || !settings.getBool("bus.loyalty.reset_after_use", true)) return null;
+        String note = settings.getString("bus.loyalty.reset_note", "-").trim();
+        return note.isEmpty() || "-".equals(note) ? null : note.replace("{left}", String.valueOf(left));
+    }
+
+    /** Points cleared by {@link #resetAfterUse} for this reference (0 when nothing was cleared). */
+    public int clearedBy(Long userId, String reference) {
+        return txns.findFirstByUserIdAndTxnTypeAndReference(userId, "RESET", reference).map(t -> -t.getPoints()).orElse(0);
     }
 
     /** Takes back points (e.g. earned on a booking that was cancelled), never below zero. */

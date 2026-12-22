@@ -125,12 +125,29 @@ public class SettingsService {
                 BigDecimal p = new BigDecimal(v);
                 if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(10000)) > 0) throw ApiException.badRequest("INVALID_AMOUNT", "Use an amount from 0 to 10000");
             }
-            case "bus.fee_gst.percent" -> {
+            case "bus.fee_gst.split", "bus.ticket_gst.split" -> oneOf(v, "AUTO", "CGST_SGST", "IGST", "SINGLE");
+            case "bus.ticket_gst.applies_to" -> oneOf(v, "ALL", "AC", "NON_AC");
+            case "bus.ticket_gst.base" -> oneOf(v, "AFTER_DISCOUNT", "FULL_FARE");
+            case "bus.loyalty.expiry_days" -> {
+                int n = Integer.parseInt(v);
+                if (n < 1 || n > 3650) throw ApiException.badRequest("VALIDATION_FAILED", "Use 1 to 3650 days");
+            }
+            case "bus.loyalty.earn_percent", "bus.loyalty.max_redeem_percent" -> {
+                BigDecimal p = new BigDecimal(v);
+                if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(100)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "Use 0 to 100");
+            }
+            case "bus.gst.home_state" -> {
+                if (v.isEmpty() || v.length() > 60) throw ApiException.badRequest("VALIDATION_FAILED", "Use a state name like Telangana (or - for not set)");
+            }
+            case "bus.fee_gst.percent", "bus.ticket_gst.percent" -> {
                 BigDecimal p = new BigDecimal(v);
                 if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(28)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "GST % must be between 0 and 28");
             }
-            case "bus.convenience_fee.label", "bus.fee_gst.label" -> {
+            case "bus.convenience_fee.label", "bus.fee_gst.label", "bus.ticket_gst.label", "bus.gst.cgst_label", "bus.gst.sgst_label", "bus.gst.igst_label" -> {
                 if (v.isEmpty() || v.length() > 40) throw ApiException.badRequest("VALIDATION_FAILED", "Label must be 1 to 40 letters");
+            }
+            case "bus.loyalty.reset_note" -> {
+                if (v.length() > 200) throw ApiException.badRequest("VALIDATION_FAILED", "Message is too long (max 200)");
             }
             case "bus.convenience_fee.note" -> {
                 if (v.length() > 120) throw ApiException.badRequest("VALIDATION_FAILED", "Note is too long (max 120)");
@@ -154,6 +171,10 @@ public class SettingsService {
             }
             default -> { }
         }
+    }
+
+    private static void oneOf(String v, String... allowed) {
+        if (!java.util.List.of(allowed).contains(v)) throw ApiException.badRequest("INVALID_VALUE", "Use " + String.join(", ", allowed));
     }
 
     private static void validateType(String type, String value) {

@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth';
 import { useServices } from '../lib/data';
 import { bookingTicketLink, date, dateTime, label, money, ticketLink, time, whatsappBookingUrl, whatsappTicketUrl } from '../lib/format';
 import { Async, Empty, errorText, Modal, PaymentDialog, PaymentView, StatusBadge, toast, useAsync } from '../ui/components';
+import { TaxLine, taxLinesOf } from '../lib/tax';
 import { Icon } from '../ui/Icon';
 import { Row } from './BusPages';
 
@@ -12,7 +13,7 @@ interface TripSummary { tripId: number; fromCity: string; toCity: string; depart
 interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo?: string; qrValid: boolean; refundAmount?: number; qrToken?: string | null; qrContent?: string | null }
 export interface BookingView {
   id: number; bookingRef: string; status: string; trip: TripSummary; passengers: PassengerView[]; baseAmount: number; offerCode?: string;
-  offerDiscount: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string;
+  offerDiscount: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; taxLines?: TaxLine[];
   totalAmount: number; refundedAmount?: number; createdAt: string; expiresAt?: string; paymentStatus?: string;
   /** Booking ticket (all seats, one QR); only for the booking's owner while a seat is valid. */
   ticketToken?: string | null; ticketQrContent?: string | null;
@@ -204,7 +205,7 @@ export function BusBookingPage() {
                 <dl className="kv">
                   {b.offerDiscount > 0 && <Row k={`Offer ${b.offerCode ?? ''}`} v={'− ' + money(b.offerDiscount)} />}
                   {Number(b.convenienceFee ?? 0) > 0 && <Row k={b.feeLabel || 'Convenience fee'} v={money(b.convenienceFee)} />}
-                  {Number(b.feeGstAmount ?? 0) > 0 && <Row k={`${b.gstLabel || 'GST'} ${Number(b.feeGstPercent ?? 0)}%`} v={money(b.feeGstAmount)} />}
+                  {taxLinesOf(b).map((t) => <Row key={t.label} k={t.label} v={money(t.amount)} />)}
                   <Row k="Total" v={money(b.totalAmount)} strong />
                   <Row k="Payment" v={label(b.paymentStatus ?? '—')} />
                   {Number(b.refundedAmount ?? 0) > 0 && <Row k="Refunded" v={money(b.refundedAmount)} />}

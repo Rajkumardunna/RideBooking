@@ -65,10 +65,10 @@ const SETTING_LABELS: Record<string, { label: string; hint: string }> = {
   'ads.upi_name': { label: 'Name shown in the UPI app', hint: 'As in your bank account. - = RideBooking.' },
   'ads.gst_enabled': { label: 'Add GST on ads', hint: 'false = no GST line (default). true = GST % below is added to the plan price.' },
   'ads.gst_percent': { label: 'GST %', hint: 'Only used when "Add GST on ads" is true. Usually 18.' },
-  'ads.example_title': { label: 'Example ad: title', hint: 'Shown on the "Promote my business" form so advertisers know what to write. Example: Sri Sai Sweets, Kakinada.' },
-  'ads.example_line': { label: 'Example ad: one line', hint: 'Small text under the example title. Example: Kaja & pootharekulu, 10% off on 1 kg.' },
+  'ads.example_title': { label: 'Example ad: title', hint: 'Shown in the example ad and as the grey sample text inside the Title box on "Promote my business". Other words of that page: Website content > Promote my business.' },
+  'ads.example_line': { label: 'Example ad: one line', hint: 'Small text under the example title, and the grey sample text inside the One line box.' },
   'ads.example_tap': { label: 'Example ad: tap opens', hint: 'Shown in the tips, like WhatsApp or Call.' },
-  'ads.example_image': { label: 'Example ad: photo link', hint: 'A photo link starting with https://. - = the built-in sweet shop picture.' },
+  'ads.example_image': { label: 'Example ad: photo', hint: 'Press Upload photo to use your own (wide photo, 1200 × 600, JPG/PNG, max 2 MB), or paste a link starting with https://. - = the built-in shop drawing.' },
   'ads.video_enabled': { label: 'Video ads', hint: 'true = ads can have a video (plays without sound). false = every ad shows only its photo; no video plays anywhere.' },
   'ads.video_upload_enabled': { label: 'Video upload (MP4)', hint: 'true = advertisers can upload a short MP4. false = no new uploads and uploaded videos stop playing (saves server data). YouTube links still play.' },
   'ads.video_youtube_enabled': { label: 'YouTube video links', hint: 'true = advertisers can paste a YouTube link (YouTube serves it: no cost for our server). false = YouTube videos are not accepted or played.' },
@@ -96,6 +96,9 @@ export function AdPlansPage() {
   ];
   const settingFields = (s: Setting): FormField[] => [s.valueType === 'BOOLEAN'
     ? { name: 'value', label: SETTING_LABELS[s.key]?.label ?? s.key, type: 'select', required: true, options: [{ value: 'true', label: 'true (ON)' }, { value: 'false', label: 'false (OFF)' }], hint: SETTING_LABELS[s.key]?.hint }
+    : s.key === 'ads.example_image'
+    ? { name: 'value', label: SETTING_LABELS[s.key].label, type: 'image', required: true, hint: SETTING_LABELS[s.key].hint,
+        upload: (f) => api.upload<{ url: string }>('/api/ads/images', f).then((r) => r.url), preview: (u) => (u === '-' ? '' : api.abs(u)) }
     : { name: 'value', label: SETTING_LABELS[s.key]?.label ?? s.key, required: true, hint: SETTING_LABELS[s.key]?.hint }];
   const ads = (settings.data ?? []).filter((s) => s.key.startsWith('ads.'))
     .sort((a, b) => Object.keys(SETTING_LABELS).indexOf(a.key) - Object.keys(SETTING_LABELS).indexOf(b.key));
@@ -122,7 +125,7 @@ export function AdPlansPage() {
         <DataTable<Setting> rows={ads} loading={settings.loading} error={settings.error} onRetry={settings.reload} rowKey={(s) => s.key} caption="Ad payment settings"
           columns={[
             { key: 'k', header: 'Setting', render: (s) => <div><b>{SETTING_LABELS[s.key]?.label ?? s.key}</b><div className="small muted">{SETTING_LABELS[s.key]?.hint ?? s.description}</div></div> },
-            { key: 'v', header: 'Value', render: (s) => <code>{s.value}</code> },
+            { key: 'v', header: 'Value', render: (s) => s.key === 'ads.example_image' && s.value !== '-' ? <img src={api.abs(s.value)} alt="Example ad photo" style={{ width: 160, height: 80, objectFit: 'cover', borderRadius: 8 }} /> : <code>{s.value}</code> },
             { key: 'act', header: '', render: (s) => <FormButton label="Change" small title={SETTING_LABELS[s.key]?.label ?? s.key} fields={settingFields(s)} reason
               initial={{ value: s.value }} onSubmit={(v, r) => api.put(`/api/admin/settings/${s.key}`, { value: String(v.value), reason: r })} onDone={settings.reload} /> },
           ]} />

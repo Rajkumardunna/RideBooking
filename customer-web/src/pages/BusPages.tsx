@@ -7,6 +7,7 @@ import {
   date as fmtDate, duration, label, ladiesViolations, MAX_SEATS, neighbourViolations, money, Seat, seatSelectable, seatTotal, time, toggleSeat, validPhone,
 } from '../lib/format';
 import { Async, Empty, errorText, Modal, PaymentDialog, PaymentView, toast, useAsync, useRequireLogin } from '../ui/components';
+import { TaxLine, taxLinesOf } from '../lib/tax';
 import { Icon } from '../ui/Icon';
 import { BusSearchForm } from './SearchForms';
 
@@ -435,7 +436,7 @@ export function SeatMap({ seats, selected, onTap }: { seats: Seat[]; selected: s
   );
 }
 
-interface Quote { seatFares?: { label: string; amount: number }[]; baseAmount: number; offerCode?: string; offerDiscount: number; corporateDiscount: number; birthdayDiscount: number; loyaltyDiscount: number; cashbackPoints: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; feeNote?: string | null; totalAmount: number; notes?: string[] }
+interface Quote { seatFares?: { label: string; amount: number }[]; baseAmount: number; offerCode?: string; offerDiscount: number; corporateDiscount: number; birthdayDiscount: number; loyaltyDiscount: number; cashbackPoints: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; feeNote?: string | null; taxLines?: TaxLine[]; totalAmount: number; notes?: string[] }
 
 function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: number; detail: TripDetail; seats: Seat[]; lockUntil: string; onBack: () => void }) {
   const { api, user } = useAuth();
@@ -571,7 +572,7 @@ function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: 
             {quote.loyaltyDiscount > 0 && <Row k="Reward points" v={'− ' + money(quote.loyaltyDiscount)} />}
             {quote.cashbackPoints > 0 && <Row k="Cashback points" v={String(quote.cashbackPoints)} />}
             {Number(quote.convenienceFee ?? 0) > 0 && <Row k={quote.feeLabel || 'Convenience fee'} v={money(quote.convenienceFee)} />}
-            {Number(quote.feeGstAmount ?? 0) > 0 && <Row k={`${quote.gstLabel || 'GST'} ${Number(quote.feeGstPercent ?? 0)}% on ${(quote.feeLabel || 'convenience fee').toLowerCase()}`} v={money(quote.feeGstAmount)} />}
+            {taxLinesOf(quote).map((t) => <Row key={t.label} k={t.label} v={money(t.amount)} />)}
             <Row k="Total" v={money(quote.totalAmount)} strong />
           </dl>
         ) : <p className="muted">Fill in the passengers, then see the final fare with offers applied.</p>}

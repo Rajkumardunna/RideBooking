@@ -172,3 +172,10 @@ Simple English. Newest entries at the bottom of each day.
 - **Files:** migration `V31__bus_convenience_fee_gst.sql`, `bus/service/ConvenienceFees.java`, `BookingService` (fare lines, payment amount, per-ticket fee share), `CancellationService` (refund rules), `BusBusinessService` + `BusAdminController` (`/api/admin/bus/fee-report`), `TicketPdf`, settings validation; customer site fare/booking/ticket pages; app fare card, booking details, cancel message; admin Settlements tab and booking details.
 - **Money:** customer pays fare + fee + GST in one payment; operator settlement uses fares only; fee refunds kept in `booking_passengers.fee_refund_amount` (not in operator refunds).
 - **Tests:** backend `ConvenienceFeeIT` (3) + `ConvenienceFeesTest` (2); admin `busfees.test.tsx`.
+
+## 22-Dec-2026
+
+### Ticket GST, CGST/SGST/IGST lines, reward points reset, Promote page texts
+- **Feature:** GST on the ticket fare (OFF by default) and split GST lines on fare, booking, tickets, PDF and admin report; reward points expire after 30 days and start from zero after use (switch); every word of the Promote page and its example ad photo editable in Admin.
+- **Files:** migration `V34__bus_gst_split_loyalty.sql`, `ConvenienceFees`, `BookingService`, `CancellationService`, `LoyaltyService`, `TicketPdf`, `BusBusinessService`; `siteContent.ts` (group "Promote my business"), `PromotePages.tsx`, admin `AdsPages.tsx`, `BusPages.tsx`; app `feeRows`.
+- **Tests:** backend `TicketGstAndPointsIT` (3), admin `ads`/`busfees`, customer `promote`, app `bus_fee_test`.

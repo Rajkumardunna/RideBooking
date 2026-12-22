@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
 
 /** One-page bus e-ticket PDF (sent on WhatsApp or downloaded). Uses the built-in Helvetica font, so the rupee sign is written "Rs.". */
@@ -61,7 +62,7 @@ public final class TicketPdf {
         cell(grid, "Dropping point", nz(t.droppingPoint()), label, value);
         cell(grid, "Operator", nz(t.operatorName()), label, value);
         cell(grid, "Bus", nz(t.busName()) + (t.busNumber() == null ? "" : " - " + t.busNumber()) + (t.ac() ? " (AC)" : ""), label, value);
-        cell(grid, "Fare", fareText(t.fare(), t.convenienceFee(), t.feeGst(), t.feeLabel(), t.gstLabel()), label, value);
+        cell(grid, "Fare", fareText(t.fare(), t.convenienceFee(), t.feeLabel(), t.taxLines()), label, value);
         cell(grid, "Trip", nz(t.tripStatus()) + (t.delayMinutes() > 0 ? " - " + t.delayMinutes() + " min late" : ""), label, value);
         doc.add(grid);
 
@@ -147,11 +148,11 @@ public final class TicketPdf {
             }
         }
         doc.add(list);
-        BigDecimal fee = zero(b.convenienceFee()), gst = zero(b.feeGst());
+        BigDecimal fee = zero(b.convenienceFee()), gst = taxTotal(b.taxLines());
         if (fee.add(gst).signum() > 0) {
             BigDecimal fares = b.tickets().stream().map(BookingService.PublicTicket::fare).filter(java.util.Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
-            Paragraph sum = new Paragraph("Seat fares " + money(fares) + "   " + nz(b.feeLabel()) + " " + money(fee)
-                    + (gst.signum() > 0 ? "   " + nz(b.gstLabel()) + " " + money(gst) : "") + "   Total " + money(fares.add(fee).add(gst)), body);
+            Paragraph sum = new Paragraph("Seat fares " + money(fares) + (fee.signum() > 0 ? "   " + nz(b.feeLabel()) + " " + money(fee) : "")
+                    + taxText(b.taxLines(), "   ") + "   Total " + money(fares.add(fee).add(gst)), body);
             sum.setAlignment(Element.ALIGN_RIGHT);
             sum.setSpacingBefore(6);
             doc.add(sum);
@@ -196,12 +197,20 @@ public final class TicketPdf {
         grid.addCell(c);
     }
 
-    /** "Rs. 599" or, with a convenience fee, "Rs. 599 + Convenience fee Rs. 15 + GST Rs. 2.70 = Rs. 616.70". */
-    static String fareText(BigDecimal fare, BigDecimal fee, BigDecimal gst, String feeLabel, String gstLabel) {
-        BigDecimal f = zero(fee), g = zero(gst);
+    /** "Rs. 599" or, with a fee and GST, "Rs. 599 + Convenience fee Rs. 15 + CGST 9% on convenience fee Rs. 1.35 + ... = Rs. 616.70". */
+    static String fareText(BigDecimal fare, BigDecimal fee, String feeLabel, List<ConvenienceFees.TaxLine> taxes) {
+        BigDecimal f = zero(fee), g = taxTotal(taxes);
         if (fare == null || f.add(g).signum() == 0) return money(fare);
-        return money(fare) + " + " + nz(feeLabel) + " " + money(f) + (g.signum() > 0 ? " + " + nz(gstLabel) + " " + money(g) : "")
+        return money(fare) + (f.signum() > 0 ? " + " + nz(feeLabel) + " " + money(f) : "") + taxText(taxes, " + ")
                 + " = " + money(fare.add(f).add(g));
+    }
+
+    private static BigDecimal taxTotal(List<ConvenienceFees.TaxLine> taxes) {
+        return taxes.stream().map(ConvenienceFees.TaxLine::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static String taxText(List<ConvenienceFees.TaxLine> taxes, String before) {
+        return taxes.stream().map(t -> before + t.label() + " " + money(t.amount())).collect(java.util.stream.Collectors.joining());
     }
 
     private static String gstinText(String gstin) { return gstin == null || gstin.isBlank() ? "" : " GSTIN: " + gstin.toUpperCase() + "."; }
