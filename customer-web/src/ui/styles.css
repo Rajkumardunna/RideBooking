@@ -96,12 +96,12 @@ ul.list li { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .back { margin-bottom: 10px; padding-left: 6px; }
 
 /* Hero + search */
-.hero { position: relative; overflow: hidden; background: linear-gradient(135deg, #0b3b37 0%, #0f766e 55%, #14a37f 100%); color: #fff; padding: 48px 0 64px; }
+.hero { position: relative; background: linear-gradient(135deg, #0b3b37 0%, #0f766e 55%, #14a37f 100%); color: #fff; padding: 48px 0 64px; }
 .hero-copy { max-width: 640px; margin-bottom: 26px; }
 .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-size: 12.5px; font-weight: 700; color: #9fe8dc; margin-bottom: 10px; }
 .hero h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.08; letter-spacing: -0.03em; }
 .lead { margin-top: 12px; font-size: 17px; color: #cfd9e6; }
-.search-card { background: var(--surface); color: var(--text); border-radius: 22px; padding: 18px; box-shadow: 0 24px 64px rgba(0,0,0,.35); }
+.search-card { background: var(--surface); color: var(--text); border-radius: 22px; padding: 18px; box-shadow: 0 10px 28px rgba(0,0,0,.28); }
 .seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 14px; flex-wrap: wrap; }
 .seg-btn { display: inline-flex; align-items: center; gap: 8px; border: none; background: transparent; color: var(--text-2); padding: 9px 14px; border-radius: 10px; font: inherit; font-weight: 650; cursor: pointer; }
 .seg-btn.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
@@ -510,10 +510,13 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; }
 }
 @media print { .site-head, .site-foot, .tabbar, .receipt .chips { display: none !important; } }
 /* Home page sections (trust strip, why us, refund promise, live tracking, download, FAQ, city links) */
-.hero::after { content: ""; position: absolute; right: -40px; top: -30px; width: 520px; height: 420px; pointer-events: none; opacity: .5;
+/* The stars are a background cut at the hero's own edge: the hero must not use overflow: hidden, it would cut the From / To list. */
+.hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
   background: radial-gradient(circle at 80% 18%, rgba(255,217,120,.55) 0 6px, transparent 7px), radial-gradient(circle at 62% 10%, #fff 0 1.5px, transparent 2.5px),
-    radial-gradient(circle at 92% 46%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 40% 30%, #fff 0 1px, transparent 2px); }
-.hero > .container { position: relative; z-index: 1; }
+    radial-gradient(circle at 92% 46%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 40% 30%, #fff 0 1px, transparent 2px);
+  background-size: 520px 420px; background-position: right -40px top -30px; background-repeat: no-repeat; }
+/* Above the banner arrows (2) so the open From / To list covers them; below the sticky header (30). */
+.hero > .container { position: relative; z-index: 5; }
 .home-page > section { margin-top: 36px; }
 .home-page > .trust-strip { margin-top: 0; }
 .trust-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
@@ -681,6 +684,7 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
   .svc-tab-title { font-size: 15px; }
   .svc-tab-sub { font-size: 11.5px; }
   .hero { padding: 20px 0 26px; }
+  .search-card { box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 }
 @media (max-width: 420px) { .svc-tab-sub { display: none; } .svc-tab-title { font-size: 13.5px; } }
 @media (max-width: 640px) {
@@ -743,7 +747,7 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
 }
 /* Bus From / To: type any city, town or village in India */
 .place-field { position: relative; }
-.place-list { position: absolute; z-index: 30; top: 100%; left: 0; right: 0; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 320px; overflow-y: auto;
+.place-list { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 320px; overflow-y: auto; overscroll-behavior: contain;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: 0 10px 28px rgb(0 0 0 / .14); min-width: 260px; }
 .place-list li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
 .place-list li > span:first-of-type { display: flex; flex-direction: column; min-width: 0; flex: 1; }

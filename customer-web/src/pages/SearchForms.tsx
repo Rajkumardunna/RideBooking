@@ -49,6 +49,7 @@ export function PlaceInput({ id, label, value, onChange }: { id: string; label: 
   const [active, setActive] = useState(0);
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
   const seq = useRef(0);
+  const list = useRef<HTMLUListElement>(null);
   const typing = useRef(false);
 
   // follow the chosen place (a link, swap, or a pick); typing clears the choice but keeps the letters
@@ -71,6 +72,15 @@ export function PlaceInput({ id, label, value, onChange }: { id: string; label: 
     return () => clearTimeout(t);
   }, [text, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // arrow keys: keep the marked place in view inside the list (without moving the page)
+  useEffect(() => {
+    const ul = list.current;
+    const li = ul?.children[active] as HTMLElement | undefined;
+    if (!ul || !li) return;
+    if (li.offsetTop < ul.scrollTop) ul.scrollTop = li.offsetTop;
+    else if (li.offsetTop + li.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = li.offsetTop + li.offsetHeight - ul.clientHeight;
+  }, [active, items]);
+
   const choose = (p: BusPlace) => { onChange(p); setText(placeLabel(p)); setOpen(false); setItems([]); };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setOpen(true); setActive((a) => Math.min(items.length - 1, a + 1)); }
@@ -90,7 +100,8 @@ export function PlaceInput({ id, label, value, onChange }: { id: string; label: 
         value={text} onKeyDown={onKey} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onChange={(e) => { setText(e.target.value); setOpen(true); if (value) { typing.current = true; onChange(null); } }} />
       {showList && (
-        <ul id={listId} role="listbox" className="place-list" aria-label={label}>
+        <ul ref={list} id={listId} role="listbox" className="place-list" aria-label={label}
+          onMouseDown={(e) => e.preventDefault() /* dragging the scrollbar must not close the list */}>
           {items.map((p, i) => (
             <li key={(p.cityId ?? '') + placeLabel(p)} id={`${listId}-${i}`} role="option" aria-selected={i === active}
               className={i === active ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); choose(p); }}>
