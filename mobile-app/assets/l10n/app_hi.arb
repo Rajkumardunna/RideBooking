@@ -729,5 +729,10 @@
   "buses_tag": "बसें",
   "no_route_title": "कोई बस नहीं मिली",
   "no_route_help": "RideBooking पर अभी कोई बस ऑपरेटर {from} से {to} तक बस नहीं चलाता। अपने रास्ते का नज़दीकी कस्बा या शहर आज़माएँ।",
-  "change_places": "जगह बदलें"
+  "change_places": "जगह बदलें",
+  "date_of_birth": "जन्म तिथि",
+  "date_of_birth_optional": "जन्म तिथि (वैकल्पिक)",
+  "validation_dob": "अपनी जन्म तिथि चुनें",
+  "add_date_of_birth": "जन्म तिथि जोड़ें",
+  "dob_confirm": "इसे अपनी जन्म तिथि के रूप में सेव करें? बाद में बदल नहीं सकेंगे।"
 }

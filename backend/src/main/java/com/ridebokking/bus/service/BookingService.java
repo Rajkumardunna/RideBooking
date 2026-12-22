@@ -64,6 +64,8 @@ public class BookingService implements PaymentHandler {
     private com.ridebokking.payment.PaymentRepositories.PaymentRepository paymentRepo;
     @org.springframework.beans.factory.annotation.Autowired
     private ResaleRepository resaleRepo;
+    @org.springframework.beans.factory.annotation.Autowired
+    private BirthdayOffer birthday;
     @org.springframework.beans.factory.annotation.Value("${rb.public.customer-web-url:}")
     private String customerWebUrl = "";
 
@@ -112,7 +114,7 @@ public class BookingService implements PaymentHandler {
                                 BigDecimal loyaltyDiscount, BigDecimal insurance, BigDecimal convenienceFee, BigDecimal feeGstPercent,
                                 BigDecimal feeGstAmount, String feeLabel, String gstLabel, String feeNote, BigDecimal totalAmount,
                                 List<String> notes, String feeGstSplit, BigDecimal ticketGstPercent, BigDecimal ticketGstAmount,
-                                String ticketGstSplit, List<ConvenienceFees.TaxLine> taxLines) {}
+                                String ticketGstSplit, List<ConvenienceFees.TaxLine> taxLines, String birthdayLabel) {}
 
     public record PassengerView(Long id, String seatNumber, String name, int age, String gender, String assistance,
                                 boolean lowerBerthPref, BigDecimal fare, BigDecimal paidAmount, String status, String ticketNo,
@@ -131,12 +133,12 @@ public class BookingService implements PaymentHandler {
                               Instant expiresAt, Instant confirmedAt, Instant cancelledAt, String paymentStatus,
                               String ticketToken, String ticketQrContent, BigDecimal convenienceFee, BigDecimal feeGstPercent,
                               BigDecimal feeGstAmount, String feeLabel, String gstLabel, BigDecimal ticketGstPercent,
-                              BigDecimal ticketGstAmount, List<ConvenienceFees.TaxLine> taxLines) {}
+                              BigDecimal ticketGstAmount, List<ConvenienceFees.TaxLine> taxLines, String birthdayLabel) {}
 
     // ------------------------------------------------------------------ quote
 
     private record Computed(BusTrip trip, List<TripSeat> seatRows, Map<String, PassengerInput> bySeat, FareBreakdown fare,
-                            OfferService.Applied offer, CorporateAccount corporate) {}
+                            OfferService.Applied offer, CorporateAccount corporate, BirthdayOffer.Gift gift) {}
 
     /** Fare breakdown for the seats the customer holds, without creating a booking. */
     @Transactional(readOnly = true)
@@ -212,7 +214,9 @@ public class BookingService implements PaymentHandler {
             corpDisc = remaining.multiply(corp.getDiscountPercent()).divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN).setScale(2);
             remaining = remaining.subtract(corpDisc);
         }
-        BigDecimal bday = birthdayDiscount(userId, rows, remaining, notes);
+        BirthdayOffer.Gift gift = birthday.gift(userId, trip, rows.stream().map(TripSeat::getLockedFare).toList(), remaining, forUpdate);
+        BigDecimal bday = gift.amount();
+        if (gift.note() != null) notes.add(gift.note());
         remaining = remaining.subtract(bday);
         int points = 0;
         if (Boolean.TRUE.equals(r.useLoyaltyPoints())) {
@@ -235,8 +239,8 @@ public class BookingService implements PaymentHandler {
                 corpDisc, bday, points, BigDecimal.valueOf(points).setScale(2), BigDecimal.ZERO.setScale(2), fee.fee(), fee.gstPercent(),
                 fee.gst(), fee.feeLabel(), fee.gstLabel(), fee.note(), remaining.add(fee.total()).add(tg.amount()).setScale(2), notes,
                 fee.gstSplit(), tg.percent(), tg.amount(), tg.split(),
-                fees.taxLines(tg.amount(), tg.percent(), tg.split(), fee.gst(), fee.gstPercent(), fee.gstSplit()));
-        return new Computed(trip, rows, bySeat, fb, applied, corp);
+                fees.taxLines(tg.amount(), tg.percent(), tg.split(), fee.gst(), fee.gstPercent(), fee.gstSplit()), birthday.label());
+        return new Computed(trip, rows, bySeat, fb, applied, corp, gift);
     }
 
     private PassengerInput resolveSaved(Long userId, PassengerInput p) {
@@ -245,32 +249,6 @@ public class BookingService implements PaymentHandler {
                 .orElseThrow(() -> ApiException.notFound("Saved passenger"));
         return new PassengerInput(p.seatNumber(), sp.getName(), sp.getAge(), sp.getGender(),
                 p.assistance() != null ? p.assistance() : sp.getAssistance(), p.lowerBerthPref(), sp.getId(), false);
-    }
-
-    /**
-     * Birthday month discount (future feature, OFF by default): one ticket per year, in the customer's
-     * birthday month, limited by the Admin budget and maximum.
-     */
-    private BigDecimal birthdayDiscount(Long userId, List<TripSeat> rows, BigDecimal remaining, List<String> notes) {
-        BigDecimal zero = BigDecimal.ZERO.setScale(2);
-        if (!settings.getBool("bus.birthday.enabled", false)) return zero;
-        User u = users.findById(userId).orElse(null);
-        if (u == null || u.getDateOfBirth() == null) return zero;
-        LocalDate today = LocalDate.now(PricingService.IST);
-        if (u.getDateOfBirth().getMonthValue() != today.getMonthValue()) return zero;
-        Instant yearStart = today.withDayOfYear(1).atStartOfDay(PricingService.IST).toInstant();
-        if (bookings.birthdayUsesSince(userId, yearStart) > 0) return zero;
-        BigDecimal oneTicket = rows.stream().map(TripSeat::getLockedFare).max(Comparator.naturalOrder()).orElse(BigDecimal.ZERO);
-        BigDecimal d = oneTicket.multiply(settings.getDecimal("bus.birthday.percent", BigDecimal.valueOf(50))).divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN);
-        d = d.min(settings.getDecimal("bus.birthday.max_discount", BigDecimal.valueOf(300)));
-        BigDecimal budget = settings.getDecimal("bus.birthday.budget_total", BigDecimal.ZERO);
-        if (budget.signum() > 0) {
-            BigDecimal left = budget.subtract(settings.getDecimal("bus.birthday.budget_used", BigDecimal.ZERO));
-            d = d.min(left.max(BigDecimal.ZERO));
-        }
-        d = d.min(remaining.subtract(BigDecimal.ONE).max(BigDecimal.ZERO));
-        if (d.signum() > 0) notes.add("Happy birthday! Birthday discount applied on one ticket.");
-        return d.setScale(2);
     }
 
     // ------------------------------------------------------------------ create
@@ -297,7 +275,7 @@ public class BookingService implements PaymentHandler {
         b.setOfferDiscount(f.offerDiscount());
         b.setCashbackPoints(f.cashbackPoints());
         b.setCorporateDiscount(f.corporateDiscount());
-        b.setBirthdayDiscount(f.birthdayDiscount());
+        birthday.apply(b, c.gift());
         b.setLoyaltyPointsUsed(f.loyaltyPointsUsed());
         b.setLoyaltyDiscount(f.loyaltyDiscount());
         b.setConvenienceFee(f.convenienceFee());
@@ -324,11 +302,13 @@ public class BookingService implements PaymentHandler {
             throw ApiException.badRequest("OFFER_LIMIT_REACHED", "This offer has just been fully used");
         }
         if (f.loyaltyPointsUsed() > 0) loyalty.redeem(userId, f.loyaltyPointsUsed(), "booking:" + b.getId());
-        if (f.birthdayDiscount().signum() > 0) adjustBirthdayBudget(f.birthdayDiscount());
 
         // Split the amount actually paid across tickets in proportion to the seat price. The convenience fee and its
         // GST, and the GST on the fare, are split the same way but kept apart (fee_share / fee_gst_share / ticket_gst_share): paid_amount is the operator's fare.
         BigDecimal fareTotal = f.totalAmount().subtract(f.convenienceFee()).subtract(f.feeGstAmount()).subtract(f.ticketGstAmount());
+        // Birthday discount paid by RideBooking: split the same way, for the operator's settlement.
+        BigDecimal topup = BirthdayOffer.PLATFORM.equals(b.getBirthdayPaidBy()) ? f.birthdayDiscount() : BigDecimal.ZERO.setScale(2);
+        BigDecimal topupAllocated = BigDecimal.ZERO;
         List<BookingPassenger> created = new ArrayList<>();
         BigDecimal allocated = BigDecimal.ZERO, feeAllocated = BigDecimal.ZERO, gstAllocated = BigDecimal.ZERO, ticketGstAllocated = BigDecimal.ZERO;
         for (int i = 0; i < c.seatRows().size(); i++) {
@@ -351,6 +331,9 @@ public class BookingService implements PaymentHandler {
             BigDecimal feeShare = last ? f.convenienceFee().subtract(feeAllocated) : split(s.getLockedFare(), f.convenienceFee(), f.baseAmount());
             BigDecimal gstShare = last ? f.feeGstAmount().subtract(gstAllocated) : split(s.getLockedFare(), f.feeGstAmount(), f.baseAmount());
             BigDecimal ticketGstShare = last ? f.ticketGstAmount().subtract(ticketGstAllocated) : split(s.getLockedFare(), f.ticketGstAmount(), f.baseAmount());
+            BigDecimal topupShare = last ? topup.subtract(topupAllocated) : split(s.getLockedFare(), topup, f.baseAmount());
+            topupAllocated = topupAllocated.add(topupShare);
+            bp.setBirthdayTopup(topupShare);
             allocated = allocated.add(share);
             ticketGstAllocated = ticketGstAllocated.add(ticketGstShare);
             feeAllocated = feeAllocated.add(feeShare);
@@ -389,11 +372,6 @@ public class BookingService implements PaymentHandler {
         }
         return ofType.stream().filter(s -> s.getId().equals(wanted)).findFirst()
                 .orElseThrow(() -> ApiException.badRequest("INVALID_STOP", "This " + type.toLowerCase() + " point is not on this route")).getId();
-    }
-
-    private void adjustBirthdayBudget(BigDecimal delta) {
-        BigDecimal used = settings.getDecimal("bus.birthday.budget_used", BigDecimal.ZERO).add(delta).max(BigDecimal.ZERO);
-        settings.update("bus.birthday.budget_used", used.toPlainString(), null, "Birthday discount budget used (system)");
     }
 
     // ------------------------------------------------------------------ pay
@@ -501,12 +479,12 @@ public class BookingService implements PaymentHandler {
     }
 
     private void releaseReservations(BusBooking b) {
+        birthday.release(b);
         offerUsages.findByBookingId(b.getId()).ifPresent(u -> {
             offerRepo.lockById(u.getOfferId()).ifPresent(o -> { o.setUsedCount(Math.max(0, o.getUsedCount() - 1)); offerRepo.save(o); });
             offerUsages.delete(u);
         });
         if (b.getLoyaltyPointsUsed() > 0) loyalty.earn(b.getUserId(), b.getLoyaltyPointsUsed(), "REVERSAL", "return:" + b.getId());
-        if (b.getBirthdayDiscount().signum() > 0) adjustBirthdayBudget(b.getBirthdayDiscount().negate());
     }
 
     /** Scheduler: unpaid bookings past their hold time expire (a late payment is refunded automatically). */
@@ -555,7 +533,8 @@ public class BookingService implements PaymentHandler {
                 b.getLoyaltyDiscount(), b.getTotalAmount(), b.getRefundedAmount(), b.getCreatedAt(), b.getExpiresAt(), b.getConfirmedAt(),
                 b.getCancelledAt(), payStatus, bookingToken, TicketQr.bookingContent(bookingToken, customerWebUrl),
                 nz(b.getConvenienceFee()), nz(b.getFeeGstPercent()), nz(b.getFeeGstAmount()), fees.feeLabel(), fees.gstLabel(),
-                nz(b.getTicketGstPercent()), nz(b.getTicketGstAmount()), taxLines(b, b.getTicketGstAmount(), b.getFeeGstAmount()));
+                nz(b.getTicketGstPercent()), nz(b.getTicketGstAmount()), taxLines(b, b.getTicketGstAmount(), b.getFeeGstAmount()),
+                birthday.label());
     }
 
     /** The booking ticket (all seats, one QR) is shown only to the booking's owner, and only while at least one of its seats is a valid ticket they hold. */

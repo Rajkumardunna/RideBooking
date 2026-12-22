@@ -25,6 +25,8 @@ public class OperatorSettlement {
     private int outsideSeats;
     private BigDecimal outsideSeatFee = BigDecimal.ZERO;
     private BigDecimal apiFee = BigDecimal.ZERO;
+    /** Birthday discounts paid by RideBooking, added to the operator's money. */
+    private BigDecimal birthdayTopup = BigDecimal.ZERO;
     private String status = "PENDING";
     private String note;
     private Instant createdAt = Instant.now();

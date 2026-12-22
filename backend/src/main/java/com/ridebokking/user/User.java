@@ -28,6 +28,8 @@ public class User {
     private String fullName;
     private String gender;
     private LocalDate dateOfBirth;
+    /** When the date of birth was saved (null = before this was recorded). */
+    private Instant dateOfBirthSetAt;
     @JsonIgnore
     private String passwordHash;
     private String status = ACTIVE;

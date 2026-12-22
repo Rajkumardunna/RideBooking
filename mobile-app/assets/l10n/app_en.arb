@@ -729,5 +729,10 @@
   "buses_tag": "Buses",
   "no_route_title": "No buses found",
   "no_route_help": "No bus operator on RideBooking runs a bus from {from} to {to} yet. Try the nearest town or city on your route.",
-  "change_places": "Change places"
+  "change_places": "Change places",
+  "date_of_birth": "Date of birth",
+  "date_of_birth_optional": "Date of birth (optional)",
+  "validation_dob": "Choose your date of birth",
+  "add_date_of_birth": "Add date of birth",
+  "dob_confirm": "Save this as your date of birth? You cannot change it later."
 }

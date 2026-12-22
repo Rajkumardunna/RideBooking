@@ -29,6 +29,8 @@ public class BusCustomerController {
     private final TripOpsService tripOps;
     private final BusBusinessService business;
     private final PassengerRepository passengers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private BirthdayOffer birthday;
 
     public BusCustomerController(OperatorService operators, SearchService search, SeatLockService seatLocks, BookingService bookings,
                                  CancellationService cancellations, ResaleService resale, WaitlistService waitlist, LoyaltyService loyalty,
@@ -51,6 +53,10 @@ public class BusCustomerController {
     public BusOperator registerOperator(@RequestBody OperatorService.RegisterRequest r) {
         return operators.register(CurrentUser.id(), r);
     }
+
+    /** Home page card: happy birthday, or "add your date of birth". */
+    @GetMapping("/birthday-offer")
+    public BirthdayOffer.Card birthdayOffer() { return birthday.card(CurrentUser.id()); }
 
     // ---- search with history ----
     @PostMapping("/search")

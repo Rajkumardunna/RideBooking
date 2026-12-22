@@ -175,6 +175,30 @@ public class AdminUserController {
         return view(users.save(u));
     }
 
+    /** dateOfBirth null = clear it, so the person can enter it again. */
+    public record DateOfBirthRequest(java.time.LocalDate dateOfBirth, @NotBlank String reason) {}
+
+    /** Corrects a date of birth the person can no longer change (account.dob.locked). Birthday offers already used stay used. */
+    @PutMapping("/{id}/date-of-birth")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
+    @Transactional
+    public AdminUserView correctDateOfBirth(@PathVariable Long id, @Valid @RequestBody DateOfBirthRequest r) {
+        User u = visibleUser(id);
+        checkInMyCities(id);
+        if (User.DELETED.equals(u.getStatus())) throw ApiException.badRequest("USER_DELETED", "A deleted account cannot be changed");
+        if (!CurrentUser.require().isSuperAdmin()) {
+            if (u.getId().equals(CurrentUser.id())) throw ApiException.badRequest("SELF_ACTION", "You cannot change your own date of birth here");
+            if (isStaff(u)) throw ApiException.forbidden("Only Super Admin can change an admin account");
+        }
+        AuthService.checkDateOfBirth(r.dateOfBirth());
+        String old = u.getDateOfBirth() == null ? "-" : u.getDateOfBirth().toString();
+        u.setDateOfBirth(r.dateOfBirth());
+        u.setDateOfBirthSetAt(r.dateOfBirth() == null ? null : Instant.now());
+        u.setUpdatedAt(Instant.now());
+        audit.record(CurrentUser.id(), "DATE_OF_BIRTH_CHANGED", "USER", id, old, r.dateOfBirth() == null ? "-" : r.dateOfBirth().toString(), r.reason());
+        return view(users.save(u));
+    }
+
     /** Switches an admin account off (for example, the person left). Signs it out everywhere. Only Super Admin. */
     @PostMapping("/{id}/deactivate")
     @PreAuthorize("hasRole('SUPER_ADMIN')")

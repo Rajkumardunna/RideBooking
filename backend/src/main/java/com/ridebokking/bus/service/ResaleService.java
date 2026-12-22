@@ -97,6 +97,12 @@ public class ResaleService implements PaymentHandler {
         BigDecimal maxPct = settings.getDecimal("bus.resale.max_price_percent", BigDecimal.valueOf(100)).min(BigDecimal.valueOf(100));
         BigDecimal min = original.multiply(minPct).divide(BigDecimal.valueOf(100), 2, RoundingMode.UP);
         BigDecimal max = original.multiply(maxPct).divide(BigDecimal.valueOf(100), 2, RoundingMode.DOWN);
+        // A ticket bought with the birthday discount cannot be sold for more than was paid for it.
+        BigDecimal paid = p.getPaidAmount();
+        if (max.compareTo(paid) > 0 && bookings.findById(p.getBookingId()).filter(b -> b.getBirthdayDiscount().signum() > 0).isPresent()) {
+            max = paid;
+            min = min.min(max);
+        }
         BigDecimal price = askingPrice.setScale(2, RoundingMode.HALF_UP);
         if (price.compareTo(min) < 0 || price.compareTo(max) > 0) {
             throw ApiException.badRequest("RESALE_PRICE_OUT_OF_LIMIT", "Price must be between Rs " + min + " and Rs " + max);

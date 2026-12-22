@@ -14,6 +14,8 @@ export interface AppConfig {
   portals?: { admin?: string; operator?: string };
   /** Business details for About / Contact / policy pages (Admin > Settings, COMPANY). Missing = placeholder shown. */
   company?: { legalName?: string; address?: string; email?: string; phone?: string; hours?: string; refundDays?: string; grievanceOfficer?: string };
+  /** Date of birth rules and the birthday offer text (Admin > Settings, BIRTHDAY). */
+  dateOfBirth?: { signup?: 'OPTIONAL' | 'REQUIRED' | 'OFF'; locked?: boolean; lockedNote?: string; note?: string };
   splash?: { text?: import('./splashWords').SplashText };
 }
 

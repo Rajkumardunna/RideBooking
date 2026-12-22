@@ -20,6 +20,8 @@ export interface UserView {
   emailVerified?: boolean;
   fullName: string;
   gender?: string;
+  /** yyyy-mm-dd */
+  dateOfBirth?: string | null;
   roles: string[];
   preferredLanguage?: string;
   themeMode?: string;

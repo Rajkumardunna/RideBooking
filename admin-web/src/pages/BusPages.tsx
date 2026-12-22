@@ -21,13 +21,13 @@ interface PassengerView { id: number; seatNumber: string; name: string; age: num
 export interface BookingView {
   id: number; bookingRef: string; status: string; source?: string; passengers: PassengerView[]; baseAmount: number; offerCode?: string; offerDiscount?: number;
   totalAmount: number; refundedAmount: number; createdAt: string; paymentStatus?: string;
-  convenienceFee?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; taxLines?: { label: string; amount: number }[];
+  birthdayDiscount?: number; birthdayLabel?: string; convenienceFee?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; taxLines?: { label: string; amount: number }[];
   trip: { tripId: number; fromCity: string; toCity: string; departureAt: string; operatorName: string; busNumber: string; tripStatus: string; boardingPoint?: string; droppingPoint?: string };
 }
 interface RoutePerf { routeId: number; from: string; to: string; trips: number; ticketsSold: number; revenue: number }
 interface Analytics { operatorId: number; operatorName: string; bookings: number; revenue: number; cancelledTickets: number; refunds: number; netRevenue: number; ratingAvg: number; ratingCount: number; occupancyPercent: number; onTimePercent: number; departedTrips: number; routes: RoutePerf[] }
 interface OperatorSettlement { id: number; operatorId: number; periodStart: string; periodEnd: string; grossAmount: number; commissionAmount: number; refundAmount: number; netAmount: number; status: string; note?: string; processedAt?: string;
-  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number }
+  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number; birthdayTopup?: number }
 
 export function useOperators() {
   const { api } = useAuth();
@@ -353,6 +353,7 @@ function BusBookingDetail({ booking: b, onClose, onChanged }: { booking: Booking
       <div className="stack">
         <KeyValues data={{ Status: b.status, Operator: b.trip?.operatorName, Trip: `${b.trip?.fromCity} → ${b.trip?.toCity}`, Departure: dateTime(b.trip?.departureAt), 'Trip status': b.trip?.tripStatus,
           Bus: b.trip?.busNumber, Offer: b.offerCode,
+          ...(Number(b.birthdayDiscount ?? 0) > 0 ? { [b.birthdayLabel || 'Birthday discount']: '− ' + money(b.birthdayDiscount) } : {}),
           ...(Number(b.convenienceFee ?? 0) > 0 ? { [b.feeLabel || 'Convenience fee']: money(b.convenienceFee) } : {}),
           ...Object.fromEntries((b.taxLines ?? (Number(b.feeGstAmount ?? 0) > 0 ? [{ label: b.gstLabel || 'GST', amount: Number(b.feeGstAmount) }] : [])).map((t) => [t.label, money(t.amount)])), Total: money(b.totalAmount), Refunded: money(b.refundedAmount), Payment: b.paymentStatus }} />
         <DataTable<PassengerView> rows={b.passengers} rowKey={(p) => p.id} caption="Passengers"
@@ -451,9 +452,10 @@ export function OperatorSettlements() {
           { key: 'period', header: 'Period', render: (s) => `${dateOnly(s.periodStart)} – ${dateOnly(s.periodEnd)}` },
           { key: 'gross', header: 'Sales', render: (s) => money(s.grossAmount) },
           { key: 'ref', header: 'Refunds', render: (s) => money(s.refundAmount) },
+          { key: 'bday', header: 'Birthday offers', render: (s) => (Number(s.birthdayTopup ?? 0) > 0 ? '+ ' + money(s.birthdayTopup) : '—') },
           { key: 'comm', header: 'Commission', render: (s) => <>{money(s.commissionAmount)}{s.commissionPercent != null && <div className="small muted">{Number(s.commissionPercent)}%</div>}</> },
           { key: 'fees', header: 'Outside seats + API fee', render: (s) => <>{money(Number(s.outsideSeatFee ?? 0) + Number(s.apiFee ?? 0))}<div className="small muted">{s.outsideSeats ?? 0} seats · API {money(s.apiFee ?? 0)}</div></> },
-          { key: 'earn', header: 'RideBooking earns', render: (s) => <b>{money(Number(s.commissionAmount) + Number(s.outsideSeatFee ?? 0) + Number(s.apiFee ?? 0))}</b> },
+          { key: 'earn', header: 'RideBooking earns', render: (s) => <b>{money(Number(s.commissionAmount) + Number(s.outsideSeatFee ?? 0) + Number(s.apiFee ?? 0) - Number(s.birthdayTopup ?? 0))}</b> },
           { key: 'net', header: 'Pay operator', render: (s) => Number(s.netAmount) < 0 ? <b style={{ color: "var(--bad)" }}>Operator owes {money(-Number(s.netAmount))}</b> : <b>{money(s.netAmount)}</b> },
           { key: 'status', header: 'Status', render: (s) => <><StatusBadge value={s.status} />{s.note && <div className="small muted">{s.note}</div>}</> },
           { key: 'act', header: '', render: (s) => isSuper && s.status !== 'COMPLETED' && <FormButton label="Update" small title="Settlement status"

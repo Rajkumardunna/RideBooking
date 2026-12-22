@@ -179,3 +179,8 @@ Simple English. Newest entries at the bottom of each day.
 - **Feature:** GST on the ticket fare (OFF by default) and split GST lines on fare, booking, tickets, PDF and admin report; reward points expire after 30 days and start from zero after use (switch); every word of the Promote page and its example ad photo editable in Admin.
 - **Files:** migration `V34__bus_gst_split_loyalty.sql`, `ConvenienceFees`, `BookingService`, `CancellationService`, `LoyaltyService`, `TicketPdf`, `BusBusinessService`; `siteContent.ts` (group "Promote my business"), `PromotePages.tsx`, admin `AdsPages.tsx`, `BusPages.tsx`; app `feeRows`.
 - **Tests:** backend `TicketGstAndPointsIT` (3), admin `ads`/`busfees`, customer `promote`, app `bus_fee_test`.
+
+### Date of birth and birthday offer
+- **Feature:** date of birth at sign-up and in the profile (app and customer website), locked once saved; on the birthday one bus ticket gets 50% off. OFF by default, every value and text in Admin > Settings (BIRTHDAY). See `15_Configuration_Guide.md`.
+- **Files:** migration `V35__birthday_offer_date_of_birth.sql`, `bus/service/BirthdayOffer.java`, `BookingService`, `CancellationService`, `BusBusinessService`, `ResaleService`, `AuthService`, `AccountController`, `AdminUserController`, settings validation; customer site sign-up, account, home card, fare lines; app sign-up, profile, home card, fare lines; admin "Date of birth" button and settlement column; operator settlement column.
+- **Tests:** backend `BirthdayOfferIT` (6) + `BirthdayOfferTest` (1); admin and customer `birthday.test.tsx`; app `birthday_test.dart`; birthday part of `tests/e2e/booking-cancel-refund-e2e.mjs`.

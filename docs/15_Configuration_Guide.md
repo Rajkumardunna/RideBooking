@@ -106,3 +106,26 @@ Ticket GST is refunded at the same % as the ticket and is also outside operator 
 ### Promote my business page
 
 Words and sample texts: Admin > Website content > Promote my business. Example ad (photo upload, title, one line, also used as the grey sample text): Admin > Ad plans > settings.
+
+### Date of birth and birthday offer (Admin > Settings, category BIRTHDAY)
+
+OFF by default. Bus tickets only.
+
+| Key | Values | Default |
+|---|---|---|
+| `bus.birthday.enabled` | true / false | false |
+| `bus.birthday.percent` | % off | 50 |
+| `bus.birthday.max_discount` | Most ₹ off per ticket, 0 = no limit | 300 |
+| `bus.birthday.tickets` | Tickets that get the discount, per birthday | 1 |
+| `bus.birthday.window` | DAY or MONTH | DAY |
+| `bus.birthday.date_used` | BOOKING (book on the birthday) or TRAVEL (travel on the birthday) | BOOKING |
+| `bus.birthday.min_days_after_dob` | Days to wait after the date of birth is saved, 0 = no wait | 0 |
+| `bus.birthday.budget_total` / `budget_used` | Total ₹ that may be given, 0 = no limit / given so far | 0 |
+| `bus.birthday.paid_by` | PLATFORM (added back in the operator settlement) or OPERATOR | PLATFORM |
+| `bus.birthday.return_on_customer_cancel`, `return_on_admin_cancel`, `return_on_trip_cancel` | Offer can be used again after a full cancellation | false, true, true |
+| `bus.birthday.label`, `fare_note`, `signup_note`, `banner_title`, `banner_text`, `add_dob_title`, `add_dob_text` | Words shown; `{percent} {upto} {tickets} {name}` are filled in | |
+| `account.dob.signup` | OPTIONAL, REQUIRED or OFF. REQUIRED stops sign-up from app versions without the date of birth field | OPTIONAL |
+| `account.dob.locked`, `account.dob.locked_note` | Customer cannot change a saved date of birth | true |
+
+Before turning it on, set `min_days_after_dob` to 1 or more. With 0, a person can enter today as the birthday and use the offer at once.
+Refunds are a % of what was paid for the ticket, after the discount.

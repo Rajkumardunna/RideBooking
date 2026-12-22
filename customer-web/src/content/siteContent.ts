@@ -296,7 +296,7 @@ export const SITE_CONTENT: ContentField[] = [
     '',
     '## 1. What we collect',
     '',
-    '- Account details: name, mobile number, email, gender (for seat rules) and language.',
+    '- Account details: name, mobile number, email, gender (for seat rules), date of birth (for birthday offers) and language.',
     '- Trip details: bookings, passengers, pickup and drop places, and your location while you use rides or share a trip.',
     '- Payment details: payment reference and status. Card and UPI details are handled by our payment partner, not stored by us.',
     '- Device details: app version and a notification token, so we can send trip alerts.',

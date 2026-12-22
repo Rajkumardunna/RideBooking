@@ -27,6 +27,8 @@ public class AppConfigController {
     private final PaymentService payments;
     private final AppProperties props;
     private final BrandingConfig branding;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ridebokking.bus.service.BirthdayOffer birthday;
     private final String adminWebUrl;
     private final String operatorWebUrl;
     private final String customerWebUrl;
@@ -85,6 +87,8 @@ public class AppConfigController {
         putIfSet(company, "refundDays", settings.getString("company.refund_days", ""));
         putIfSet(company, "grievanceOfficer", settings.getString("company.grievance_officer", ""));
         m.put("company", company);
+        // Date of birth at sign-up and in the profile, with the birthday offer text (Admin > Settings, category BIRTHDAY).
+        m.put("dateOfBirth", birthday.publicConfig());
         // Staff web portals, so the app can show admins and operators the right address. Only safe links are given.
         Map<String, String> portals = portalLinks(adminWebUrl, operatorWebUrl, props.isTesting());
         if (!portals.isEmpty()) m.put("portals", portals);

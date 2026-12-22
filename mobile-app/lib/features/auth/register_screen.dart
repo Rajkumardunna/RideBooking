@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
+import '../../ui/date_of_birth_field.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import 'login_screen.dart';
@@ -25,6 +26,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _pass2 = TextEditingController();
   bool _hide = true;
   String? _gender;
+  DateTime? _dob;
   bool _sent = false;
   bool _busy = false;
   Map<dynamic, dynamic>? _otpInfo;
@@ -62,6 +64,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             'password': _pass.text,
             if (_email.text.trim().isNotEmpty) 'email': _email.text.trim(),
             if (_gender != null) 'gender': _gender,
+            if (_dob != null && s.config.dateOfBirth.signup != 'OFF') 'dateOfBirth': Fmt.apiDate(_dob!),
             if (_referral.text.trim().isNotEmpty) 'referralCode': _referral.text.trim(),
             'device': s.device(),
           },
@@ -78,6 +81,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final dobRule = context.watch<AppState>().config.dateOfBirth.signup;
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('create_account'))),
       body: Form(
@@ -151,6 +155,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Text(context.tr('gender_why'), style: Theme.of(context).textTheme.bodySmall),
             ),
             const SizedBox(height: RbSpace.md),
+            if (dobRule != 'OFF') ...[
+              DateOfBirthField(
+                key: const Key('register_dob'),
+                value: _dob,
+                required: dobRule == 'REQUIRED',
+                onChanged: (d) => setState(() => _dob = d),
+              ),
+              const SizedBox(height: RbSpace.md),
+            ],
             TextFormField(
               controller: _pass,
               obscureText: _hide,

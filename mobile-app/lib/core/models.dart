@@ -78,6 +78,30 @@ class UserView {
 /// The developer signature shown on About and app information screens (never on tickets or QR codes).
 const developerSignature = '@rajkumardunna';
 
+/// Date of birth rules (app-config "dateOfBirth"; Admin > System Configuration, category BIRTHDAY).
+class DateOfBirthRules {
+  const DateOfBirthRules({this.signup = 'OPTIONAL', this.locked = true, this.lockedNote, this.note});
+
+  /// At sign-up: OPTIONAL, REQUIRED or OFF (not asked).
+  final String signup;
+
+  /// Once saved, only support can change it.
+  final bool locked;
+  final String? lockedNote;
+
+  /// The birthday offer line; null while the offer is off.
+  final String? note;
+
+  factory DateOfBirthRules.fromJson(Object? j) => j is! Map
+      ? const DateOfBirthRules()
+      : DateOfBirthRules(
+          signup: str(j['signup']) ?? 'OPTIONAL',
+          locked: j['locked'] != false,
+          lockedNote: str(j['lockedNote']),
+          note: str(j['note']),
+        );
+}
+
 /// Public app settings (/api/public/app-config). Defaults are safe if the call fails.
 class AppConfig {
   AppConfig({
@@ -97,7 +121,11 @@ class AppConfig {
     this.adminPortalUrl,
     this.operatorPortalUrl,
     this.customerWebsiteUrl,
+    this.dateOfBirth = const DateOfBirthRules(),
   });
+
+  /// Date of birth at sign-up and in the profile, with the birthday offer line.
+  final DateOfBirthRules dateOfBirth;
 
   /// Customer website address (https) from the server, for links such as "Promote my business".
   final String? customerWebsiteUrl;
@@ -187,6 +215,7 @@ class AppConfig {
       adminPortalUrl: pick(['portals', 'admin']) is String ? pick(['portals', 'admin']) as String : null,
       operatorPortalUrl: pick(['portals', 'operator']) is String ? pick(['portals', 'operator']) as String : null,
       customerWebsiteUrl: pick(['customerWebsite']) is String ? pick(['customerWebsite']) as String : null,
+      dateOfBirth: DateOfBirthRules.fromJson(pick(['dateOfBirth'])),
     );
   }
 }

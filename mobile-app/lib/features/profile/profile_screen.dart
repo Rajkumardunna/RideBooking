@@ -8,6 +8,7 @@ import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/auth_gate.dart';
+import '../../ui/date_of_birth_field.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../auth/login_screen.dart' show newPasswordValidator;
@@ -352,14 +353,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final _name = TextEditingController(text: u.fullName);
   late final _email = TextEditingController(text: u.email ?? '');
   late String? _gender = u.gender;
+  late DateTime? _dob = DateTime.tryParse(u.dateOfBirth ?? '');
   bool _busy = false;
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final s = context.read<AppState>();
+    final dob = _dob == null ? null : Fmt.apiDate(_dob!);
+    final newDob = dob == u.dateOfBirth ? null : dob;
+    if (newDob != null && s.config.dateOfBirth.locked) {
+      if (!await confirm(context, Fmt.date(_dob), context.tr('dob_confirm')) || !mounted) return;
+    }
     setState(() => _busy = true);
     try {
-      await s.api.put('/api/me', {'fullName': _name.text.trim(), 'email': _email.text.trim(), 'gender': ?_gender});
+      await s.api.put('/api/me',
+          {'fullName': _name.text.trim(), 'email': _email.text.trim(), 'gender': ?_gender, 'dateOfBirth': ?newDob});
       await s.refreshMe();
       if (mounted) Navigator.pop(context);
     } catch (e) {
@@ -395,6 +403,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             decoration: InputDecoration(labelText: context.tr('gender')),
             items: ['MALE', 'FEMALE', 'OTHER'].map((g) => DropdownMenuItem(value: g, child: Text(context.tr('gender_$g')))).toList(),
             onChanged: (v) => setState(() => _gender = v),
+          ),
+          const SizedBox(height: RbSpace.md),
+          DateOfBirthField(
+            key: const Key('profile_dob'),
+            value: _dob,
+            locked: u.dateOfBirth != null && context.watch<AppState>().config.dateOfBirth.locked,
+            onChanged: (d) => setState(() => _dob = d),
           ),
           const SizedBox(height: RbSpace.lg),
           FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('save'))),

@@ -28,6 +28,8 @@ public class AccountController {
     private final UserSessionRepository sessions;
     private final PasswordEncoder encoder;
     private final AuditService audit;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ridebokking.common.settings.SettingsService settings;
 
     private final com.ridebokking.auth.EmailVerificationService emailVerification;
 
@@ -75,7 +77,16 @@ public class AccountController {
             u.setEmail(email);
         }
         if (req.gender() != null) u.setGender(req.gender());
-        if (req.dateOfBirth() != null) u.setDateOfBirth(req.dateOfBirth());
+        if (req.dateOfBirth() != null && !req.dateOfBirth().equals(u.getDateOfBirth())) {
+            // The birthday offer depends on it, so once saved only Support or Super Admin can correct it (Admin > Customers).
+            if (u.getDateOfBirth() != null && settings.getBool("account.dob.locked", true)) {
+                String note = settings.getString("account.dob.locked_note", "-").trim();
+                throw ApiException.conflict("DOB_LOCKED", "-".equals(note) ? "Your date of birth is already saved" : note);
+            }
+            AuthService.checkDateOfBirth(req.dateOfBirth());
+            u.setDateOfBirth(req.dateOfBirth());
+            u.setDateOfBirthSetAt(Instant.now());
+        }
         if (req.preferredLanguage() != null) u.setPreferredLanguage(req.preferredLanguage());
         if (req.themeMode() != null) u.setThemeMode(req.themeMode());
         if (req.accentColor() != null) u.setAccentColor(req.accentColor());
@@ -151,6 +162,7 @@ public class AccountController {
         u.setPhone("DEL" + u.getId());
         u.setEmail(null);
         u.setDateOfBirth(null);
+        u.setDateOfBirthSetAt(null);
         u.setGender(null);
         u.setPasswordHash(encoder.encode(UUID.randomUUID().toString()));
         u.setDeletedAt(Instant.now());

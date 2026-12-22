@@ -1,11 +1,11 @@
 // End-to-end check of bus money flows against a running TESTING backend (real API, real database, sandbox payments):
 // convenience fee + GST, offers, tickets (per seat and whole booking: page, PDF, QR, boarding scan),
 // and every cancel / refund path (customer full/partial at each refund tier, fee refund switches,
-// Admin override, operator and Admin trip cancel, departed / boarded / already cancelled guards, role limits).
+// Admin override, operator and Admin trip cancel, birthday offer, departed / boarded / already cancelled guards, role limits).
 //
 //   node tests/e2e/booking-cancel-refund-e2e.mjs [http://localhost:8080]
 //
-// It changes BUS_FEES settings while it runs and puts them back at the end. It adds "E2E" buses, routes and trips.
+// It changes BUS_FEES and BIRTHDAY settings (and one test customer's date of birth) while it runs and puts them back at the end. It adds "E2E" buses, routes and trips.
 
 const BASE = (process.argv[2] || 'http://localhost:8080').replace(/\/$/, '');
 const PASSWORD = process.env.RB_TEST_ACCOUNT_PASSWORD || 'Test@12345';
@@ -264,7 +264,36 @@ async function main() {
     const sac = await post(`/api/admin/bus/trips/${t30.id}/cancel`, T.cityAdmin, { reason: 'road closed (e2e)' });
     check('City Admin cancels a trip in their city, 100% refund', sac.status === 200 && sac.data?.ticketsRefunded === 1 && n(sac.data?.totalRefund) === n(Bt.booking.totalAmount), j(sac.data));
 
-    log('\n13. Fee report (Super Admin)');
+    log('\n13. Birthday offer: 50% off one ticket, once, and refunds on what was paid');
+    const bdayBefore = Object.fromEntries(((await get('/api/admin/settings?category=BIRTHDAY', sa)).data ?? []).map((s) => [s.key ?? s.settingKey, s.value ?? s.settingValue]));
+    const me2 = (await get('/api/me', T.customer2)).data;
+    const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).split('-');
+    const fixDob = (dob, token = T.supportAdmin) => put(`/api/admin/users/${me2.id}/date-of-birth`, token, { dateOfBirth: dob, reason: 'e2e birthday check' });
+    try {
+      check('the offer is off by default', bdayBefore['bus.birthday.enabled'] === 'false', j(bdayBefore));
+      check('customer cannot change a saved date of birth', (await put('/api/me', T.customer2, { dateOfBirth: '1991-02-03' })).status === 409);
+      check('Support Admin can correct it', (await fixDob(`2000-${m}-${d}`)).status === 200);
+      const off = await book(tFar, 1, T.customer2);
+      check('offer off: no discount', n(off.quote?.birthdayDiscount) === 0, j(off.quote));
+      await setS('bus.birthday.enabled', true);
+      await setS('bus.birthday.max_discount', 200);
+      const B = await book(tFar, 2, T.customer2);
+      const paid = B.booking;
+      check('2 seats: discount on one ticket, capped at Rs 200', n(B.quote?.birthdayDiscount) === 200, j(B.quote));
+      check('total = fares - 200 + fee + GST', n(paid.totalAmount) === n(sum(paid.passengers, (p) => p.fare) - 200 + 40 + 7.2), j(paid));
+      check('second booking gets none', n((await book(tFar, 1, T.customer2)).quote?.birthdayDiscount) === 0);
+      const c1 = await post(`/api/bus/bookings/${paid.id}/cancel`, T.customer2, { passengerIds: [paid.passengers[0].id], reason: 'e2e' });
+      check('cancel one seat: 90% of what was paid for it, fee kept', n(c1.data?.totalRefund) === n(Math.floor(paid.passengers[0].paidAmount * 90) / 100), j(c1.data));
+      const c2 = await post(`/api/admin/bus/bookings/${paid.id}/cancel`, sa, { refundPercent: 100, reason: 'e2e' });
+      check('Admin cancels the rest at 100%', c2.status === 200 && n(c2.data?.totalRefund) === n(paid.passengers[1].paidAmount + 23.6), j(c2.data));
+      check('refunds never exceed what was paid', n((await get(`/api/bus/bookings/${paid.id}`, T.customer2)).data.refundedAmount) < n(paid.totalAmount));
+      check('Admin cancelled the last seat: the offer can be used again', n((await book(tFar, 1, T.customer2)).quote?.birthdayDiscount) > 0);
+    } finally {
+      for (const k of ['bus.birthday.enabled', 'bus.birthday.max_discount', 'bus.birthday.budget_used']) await setS(k, bdayBefore[k]);
+      await fixDob(me2.dateOfBirth, sa);
+    }
+
+    log('\n14. Fee report (Super Admin)');
     const fr = await get('/api/admin/bus/fee-report', sa);
     check('fee report opens for Super Admin', fr.status === 200, j(fr.data));
     check('fee report closed to City Admin', (await get('/api/admin/bus/fee-report', T.cityAdmin)).status === 403);

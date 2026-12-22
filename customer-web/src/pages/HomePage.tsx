@@ -7,6 +7,7 @@ import { date as fmtDate, money, today } from '../lib/format';
 import { useAsync } from '../ui/components';
 import { RichText, useSiteContent } from '../lib/siteContent';
 import { BannerAds, HomeBanner, OffersRow, PromoteCard, visibleBanners } from '../ui/BannerAds';
+import { BirthdayCard } from '../ui/BirthdayCard';
 import { Icon } from '../ui/Icon';
 import { BusSearchForm, CarpoolSearchForm } from './SearchForms';
 import { CityLinks, DownloadBlock, HomeFaq, LiveTracking, RefundPromise, TrustStrip, WhyUs } from './HomeSections';
@@ -103,6 +104,8 @@ export function HomePage() {
         {user?.roles.includes('DRIVER') && (
           <div className="alert alert-info">Driver tools (going online, ride requests, earnings) are in the RideBooking mobile app.</div>
         )}
+
+        {services.bus && <BirthdayCard />}
 
         {(hasRecent || hasRoutes || hasOffers) && (
           <div className={'home-zone quick-zone' + quickCols}>

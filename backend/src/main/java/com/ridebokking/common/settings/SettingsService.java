@@ -82,6 +82,21 @@ public class SettingsService {
 
     public void clearCache() { cache.clear(); }
 
+    /** A running total kept by the system (e.g. budget used), read from the database and not from the cache. */
+    public BigDecimal freshDecimal(String key) { return decimalOrZero(repo.currentValue(key)); }
+
+    /** The same, and other bookings wait until this transaction ends. */
+    public BigDecimal lockedDecimal(String key) { return decimalOrZero(repo.lockedValue(key)); }
+
+    /** Adds to a running total in one step, so two bookings at the same moment are both counted. Never below 0. */
+    @Transactional
+    public void addSystemAmount(String key, BigDecimal delta) {
+        repo.add(key, delta);
+        cache.remove(key);
+    }
+
+    private static BigDecimal decimalOrZero(String v) { return v == null || v.isBlank() ? BigDecimal.ZERO : new BigDecimal(v.trim()); }
+
     /** Extra checks for settings that apps act on (update notice). "-" always means "not set". */
     static void validateKnown(String key, String v) {
         com.ridebokking.appconfig.BrandingConfig.validate(key, v);
@@ -136,6 +151,29 @@ public class SettingsService {
                 BigDecimal p = new BigDecimal(v);
                 if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(100)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "Use 0 to 100");
             }
+            case "bus.birthday.percent" -> {
+                BigDecimal p = new BigDecimal(v);
+                if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(100)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "Use 0 to 100");
+            }
+            case "bus.birthday.max_discount", "bus.birthday.budget_total", "bus.birthday.budget_used" -> {
+                if (new BigDecimal(v).signum() < 0) throw ApiException.badRequest("INVALID_AMOUNT", "Use 0 or more");
+            }
+            case "bus.birthday.tickets" -> {
+                int n = Integer.parseInt(v);
+                if (n < 1 || n > 20) throw ApiException.badRequest("VALIDATION_FAILED", "Use 1 to 20 tickets");
+            }
+            case "bus.birthday.min_days_after_dob" -> {
+                int n = Integer.parseInt(v);
+                if (n < 0 || n > 365) throw ApiException.badRequest("VALIDATION_FAILED", "Use 0 to 365 days");
+            }
+            case "bus.birthday.window" -> oneOf(v, "DAY", "MONTH");
+            case "bus.birthday.date_used" -> oneOf(v, "BOOKING", "TRAVEL");
+            case "bus.birthday.paid_by" -> oneOf(v, "PLATFORM", "OPERATOR");
+            case "account.dob.signup" -> oneOf(v, "OPTIONAL", "REQUIRED", "OFF");
+            case "bus.birthday.fare_note", "bus.birthday.signup_note", "bus.birthday.banner_title", "bus.birthday.banner_text",
+                 "bus.birthday.add_dob_title", "bus.birthday.add_dob_text", "account.dob.locked_note" -> {
+                if (v.isEmpty() || v.length() > 200) throw ApiException.badRequest("VALIDATION_FAILED", "Use 1 to 200 letters (or - for no message)");
+            }
             case "bus.gst.home_state" -> {
                 if (v.isEmpty() || v.length() > 60) throw ApiException.badRequest("VALIDATION_FAILED", "Use a state name like Telangana (or - for not set)");
             }
@@ -143,7 +181,8 @@ public class SettingsService {
                 BigDecimal p = new BigDecimal(v);
                 if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(28)) > 0) throw ApiException.badRequest("INVALID_PERCENT", "GST % must be between 0 and 28");
             }
-            case "bus.convenience_fee.label", "bus.fee_gst.label", "bus.ticket_gst.label", "bus.gst.cgst_label", "bus.gst.sgst_label", "bus.gst.igst_label" -> {
+            case "bus.convenience_fee.label", "bus.fee_gst.label", "bus.ticket_gst.label", "bus.gst.cgst_label", "bus.gst.sgst_label", "bus.gst.igst_label",
+                 "bus.birthday.label" -> {
                 if (v.isEmpty() || v.length() > 40) throw ApiException.badRequest("VALIDATION_FAILED", "Label must be 1 to 40 letters");
             }
             case "bus.loyalty.reset_note" -> {

@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { query } from '../lib/api';
 import { useAuth, useCan } from '../lib/auth';
 import { SUPER, SUPPORT } from '../nav';
-import { Check, Modal, PageHeader, SelectField, TextArea, TextField, StatusBadge, dateTime, errorText, useAsync, useToast } from '../ui/components';
+import { Check, Modal, PageHeader, ReasonDialog, SelectField, TextArea, TextField, StatusBadge, dateTime, errorText, useAsync, useToast } from '../ui/components';
 import { ActionButton, ApiTable } from '../ui/resource';
 
 export interface AdminUser {
-  user: { id: number; phone: string; email?: string; fullName: string; gender?: string; roles: string[]; testAccount?: boolean };
+  user: { id: number; phone: string; email?: string; fullName: string; gender?: string; dateOfBirth?: string | null; roles: string[]; testAccount?: boolean };
   status: string; suspensionReason?: string; createdAt: string; adminCityIds: number[];
 }
 
@@ -17,6 +17,7 @@ export function CustomersPage({ role = 'CUSTOMER', title = 'Customers' }: { role
   const canSuspend = useCan(SUPER, SUPPORT);
   const canChangePhone = useCan(SUPER);
   const [changePhone, setChangePhone] = useState<AdminUser | null>(null);
+  const [changeDob, setChangeDob] = useState<AdminUser | null>(null);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState({ q: '', status: '' });
@@ -57,14 +58,35 @@ export function CustomersPage({ role = 'CUSTOMER', title = 'Customers' }: { role
                   ? <ActionButton label="Reactivate" run={(reason) => api.post(`/api/admin/users/${r.user.id}/reactivate`, { reason })} onDone={() => setTick(tick + 1)} />
                   : <ActionButton label="Suspend" danger description="The user is logged out on all devices and cannot log in until reactivated. Confirmed bookings are not cancelled."
                       run={(reason) => api.post(`/api/admin/users/${r.user.id}/suspend`, { reason })} onDone={() => setTick(tick + 1)} />}
+                <button className="btn btn-sm" onClick={() => setChangeDob(r)}>Date of birth</button>
                 {canChangePhone && <button className="btn btn-sm" onClick={() => setChangePhone(r)}>Change mobile</button>}
               </div>
             ) },
           ]}
         />
       </div>
+      {changeDob && <DateOfBirthDialog row={changeDob} onClose={() => setChangeDob(null)} onSaved={() => { setChangeDob(null); setTick(tick + 1); }} />}
       {changePhone && <ChangePhoneDialog row={changePhone} onClose={() => setChangePhone(null)} onSaved={() => { setChangePhone(null); setTick(tick + 1); }} />}
     </>
+  );
+}
+
+/** Correct a date of birth: customers cannot change it themselves once it is saved, because the birthday offer uses it. */
+export function DateOfBirthDialog({ row, onClose, onSaved }: { row: AdminUser; onClose: () => void; onSaved: () => void }) {
+  const { api } = useAuth();
+  const toast = useToast();
+  const [dob, setDob] = useState(row.user.dateOfBirth ?? '');
+  return (
+    <ReasonDialog title={'Date of birth – ' + row.user.fullName} onCancel={onClose}
+      description="Check a proof of age before you change it. Leave the date empty to let the person enter it again. A birthday offer already used this year stays used."
+      onConfirm={async (reason) => {
+        await api.put(`/api/admin/users/${row.user.id}/date-of-birth`, { dateOfBirth: dob || null, reason });
+        toast('Date of birth saved');
+        onSaved();
+      }}>
+      <TextField label="Date of birth" type="date" value={dob} onChange={setDob} />
+      <div className="small muted">Saved now: {row.user.dateOfBirth ? row.user.dateOfBirth.split('-').reverse().join('-') : 'not given'}</div>
+    </ReasonDialog>
   );
 }
 

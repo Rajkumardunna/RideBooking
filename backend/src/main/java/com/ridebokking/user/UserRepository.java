@@ -13,6 +13,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByReferralCode(String code);
     boolean existsByPhone(String phone);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> lockById(@Param("id") Long id);
+
     /** True when any user (any status) has the role. Used by the one-time Super Admin bootstrap. */
     @Query("select count(u) > 0 from User u where :role member of u.roles")
     boolean existsWithRole(@Param("role") Role role);

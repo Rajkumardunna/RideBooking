@@ -45,6 +45,8 @@ public class AuthService {
     private final AuditService audit;
     private final OtpPolicy otpPolicy;
     private final DevOtpOutbox devOutbox;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ridebokking.common.settings.SettingsService settings;
 
     public AuthService(UserRepository users, OtpCodeRepository otps, UserSessionRepository sessions, PasswordEncoder encoder,
                        JwtService jwt, AppProperties props, NotificationService notifications, AuditService audit,
@@ -213,13 +215,19 @@ public class AuthService {
         if (req.email() != null && !req.email().isBlank() && users.findByEmailIgnoreCase(req.email()).isPresent()) {
             throw ApiException.conflict("EMAIL_ALREADY_USED", "This email is already used by another account");
         }
+        String dobRule = settings.getString("account.dob.signup", "OPTIONAL");
+        if (req.dateOfBirth() == null && "REQUIRED".equals(dobRule)) throw ApiException.badRequest("DOB_REQUIRED", "Please enter your date of birth");
+        checkDateOfBirth(req.dateOfBirth());
         verifyOtp(req.phone(), "REGISTER", req.otp());
         User u = new User();
         u.setPhone(req.phone());
         u.setEmail(req.email() == null || req.email().isBlank() ? null : req.email().trim().toLowerCase());
         u.setFullName(req.fullName().trim());
         u.setGender(req.gender());
-        u.setDateOfBirth(req.dateOfBirth());
+        if (req.dateOfBirth() != null && !"OFF".equals(dobRule)) {
+            u.setDateOfBirth(req.dateOfBirth());
+            u.setDateOfBirthSetAt(Instant.now());
+        }
         u.setPasswordHash(encoder.encode(req.password()));
         u.setPhoneVerified(true);
         u.setReferralCode(uniqueReferralCode());
@@ -229,6 +237,14 @@ public class AuthService {
         users.save(u);
         audit.record(u.getId(), "USER_REGISTERED", "USER", u.getId(), null, null, null);
         return issueTokens(u, req.device(), ip);
+    }
+
+    /** A real date: in the past (India time) and not more than 120 years ago. null is fine (nothing given). */
+    public static void checkDateOfBirth(java.time.LocalDate dob) {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        if (dob != null && (!dob.isBefore(today) || dob.isBefore(today.minusYears(120)))) {
+            throw ApiException.badRequest("INVALID_DOB", "Please check the date of birth");
+        }
     }
 
     /**

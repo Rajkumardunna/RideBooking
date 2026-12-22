@@ -437,7 +437,7 @@ export function SeatMap({ seats, selected, onTap }: { seats: Seat[]; selected: s
   );
 }
 
-interface Quote { seatFares?: { label: string; amount: number }[]; baseAmount: number; offerCode?: string; offerDiscount: number; corporateDiscount: number; birthdayDiscount: number; loyaltyDiscount: number; cashbackPoints: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; feeNote?: string | null; taxLines?: TaxLine[]; totalAmount: number; notes?: string[] }
+interface Quote { seatFares?: { label: string; amount: number }[]; baseAmount: number; offerCode?: string; offerDiscount: number; corporateDiscount: number; birthdayDiscount: number; birthdayLabel?: string; loyaltyDiscount: number; cashbackPoints: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; feeNote?: string | null; taxLines?: TaxLine[]; totalAmount: number; notes?: string[] }
 
 function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: number; detail: TripDetail; seats: Seat[]; lockUntil: string; onBack: () => void }) {
   const { api, user } = useAuth();
@@ -570,7 +570,7 @@ function PassengersStep({ tripId, detail, seats, lockUntil, onBack }: { tripId: 
             <Row k="Base fare" v={money(quote.baseAmount)} />
             {quote.offerDiscount > 0 && <Row k={`Offer ${quote.offerCode ?? ''}`} v={'− ' + money(quote.offerDiscount)} />}
             {quote.corporateDiscount > 0 && <Row k="Corporate discount" v={'− ' + money(quote.corporateDiscount)} />}
-            {quote.birthdayDiscount > 0 && <Row k="Birthday discount" v={'− ' + money(quote.birthdayDiscount)} />}
+            {quote.birthdayDiscount > 0 && <Row k={quote.birthdayLabel || 'Birthday discount'} v={'− ' + money(quote.birthdayDiscount)} />}
             {quote.loyaltyDiscount > 0 && <Row k="Reward points" v={'− ' + money(quote.loyaltyDiscount)} />}
             {quote.cashbackPoints > 0 && <Row k="Cashback points" v={String(quote.cashbackPoints)} />}
             {Number(quote.convenienceFee ?? 0) > 0 && <Row k={quote.feeLabel || 'Convenience fee'} v={money(quote.convenienceFee)} />}

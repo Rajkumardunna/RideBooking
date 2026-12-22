@@ -2,17 +2,19 @@ import { FormEvent, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { UserView } from '../lib/api';
 import { staffPortal, useAuth, useTheme, ThemeMode } from '../lib/auth';
-import { dateTime, label } from '../lib/format';
+import { addDays, dateTime, label, today, validBirthDate } from '../lib/format';
 import { Async, Empty, errorText, Modal, StatusBadge, toast, useAsync } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { ChatbotPanel, DevicesSection, RewardsSection, SavedPlacesSection } from './MorePages';
 
 export function AccountPage() {
-  const { api, user, setUser, logout } = useAuth();
+  const { api, user, setUser, logout, config } = useAuth();
   const nav = useNavigate();
   const { mode, setMode } = useTheme();
   const [name, setName] = useState(user?.fullName ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
+  const [dob, setDob] = useState(user?.dateOfBirth ?? '');
+  const dobLocked = !!user?.dateOfBirth && config.dateOfBirth?.locked !== false;
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState({ current: '', next: '', again: '' });
   const [pwErr, setPwErr] = useState<string | null>(null);
@@ -23,9 +25,12 @@ export function AccountPage() {
     e.preventDefault();
     if (name.trim().length < 2) return toast('Enter your full name.', true);
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Enter a valid email address.', true);
+    const newDob = !dobLocked && dob && dob !== user?.dateOfBirth ? dob : null;
+    if (newDob && !validBirthDate(newDob)) return toast('Check your date of birth.', true);
+    if (newDob && config.dateOfBirth?.locked !== false && !window.confirm(`Save ${newDob.split('-').reverse().join('-')} as your date of birth? You cannot change it later.`)) return;
     setBusy(true);
     try {
-      const u = await api.put<UserView>('/api/me', { fullName: name.trim(), ...(email ? { email: email.trim() } : {}) });
+      const u = await api.put<UserView>('/api/me', { fullName: name.trim(), ...(email ? { email: email.trim() } : {}), ...(newDob ? { dateOfBirth: newDob } : {}) });
       setUser(u);
       toast('Profile saved.');
     } catch (err) { toast(errorText(err), true); } finally { setBusy(false); }
@@ -76,6 +81,9 @@ export function AccountPage() {
                   }}>Send verification link</button></>}
             </div>
           )}
+          <div className="field"><label htmlFor="ad">Date of birth</label>
+            <input id="ad" type="date" className="input" autoComplete="bday" max={addDays(today(), -1)} value={dobLocked ? user?.dateOfBirth ?? '' : dob} disabled={dobLocked} onChange={(e) => setDob(e.target.value)} />
+            {(dobLocked ? config.dateOfBirth?.lockedNote : config.dateOfBirth?.note) && <div className="muted small">{dobLocked ? config.dateOfBirth?.lockedNote : config.dateOfBirth?.note}</div>}</div>
           <div className="field"><label>Mobile number</label><div className="muted">+91 {user?.phone} · cannot be changed here</div></div>
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
         </form>

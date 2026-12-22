@@ -13,7 +13,7 @@ interface TripSummary { tripId: number; fromCity: string; toCity: string; depart
 interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo?: string; qrValid: boolean; refundAmount?: number; qrToken?: string | null; qrContent?: string | null }
 export interface BookingView {
   id: number; bookingRef: string; status: string; trip: TripSummary; passengers: PassengerView[]; baseAmount: number; offerCode?: string;
-  offerDiscount: number; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; taxLines?: TaxLine[];
+  offerDiscount: number; birthdayDiscount?: number; birthdayLabel?: string; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; taxLines?: TaxLine[];
   totalAmount: number; refundedAmount?: number; createdAt: string; expiresAt?: string; paymentStatus?: string;
   /** Booking ticket (all seats, one QR); only for the booking's owner while a seat is valid. */
   ticketToken?: string | null; ticketQrContent?: string | null;
@@ -204,6 +204,7 @@ export function BusBookingPage() {
                 </div>
                 <dl className="kv">
                   {b.offerDiscount > 0 && <Row k={`Offer ${b.offerCode ?? ''}`} v={'− ' + money(b.offerDiscount)} />}
+                  {Number(b.birthdayDiscount ?? 0) > 0 && <Row k={b.birthdayLabel || 'Birthday discount'} v={'− ' + money(b.birthdayDiscount)} />}
                   {Number(b.convenienceFee ?? 0) > 0 && <Row k={b.feeLabel || 'Convenience fee'} v={money(b.convenienceFee)} />}
                   {taxLinesOf(b).map((t) => <Row key={t.label} k={t.label} v={money(t.amount)} />)}
                   <Row k="Total" v={money(b.totalAmount)} strong />

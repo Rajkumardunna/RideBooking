@@ -755,7 +755,7 @@ class _PassengersScreenState extends State<PassengersScreen> {
         KeyValueRow(context.tr('base_fare'), m('baseAmount')),
         if (toDouble(q['offerDiscount']) > 0) KeyValueRow('${context.tr('offer')} ${q['offerCode'] ?? ''}', '− ${m('offerDiscount')}'),
         if (toDouble(q['corporateDiscount']) > 0) KeyValueRow(context.tr('corporate_discount'), '− ${m('corporateDiscount')}'),
-        if (toDouble(q['birthdayDiscount']) > 0) KeyValueRow(context.tr('birthday_discount'), '− ${m('birthdayDiscount')}'),
+        ...birthdayRow(context, q),
         if (toDouble(q['loyaltyDiscount']) > 0) KeyValueRow(context.tr('loyalty_discount'), '− ${m('loyaltyDiscount')}'),
         if (toInt(q['cashbackPoints']) > 0) KeyValueRow(context.tr('cashback_points'), '${q['cashbackPoints']}'),
         ...feeRows(q),
@@ -767,6 +767,15 @@ class _PassengersScreenState extends State<PassengersScreen> {
       ]),
     );
   }
+}
+
+/// Birthday discount line of a quote or a booking. In English it uses the name set by Super Admin; the other languages
+/// use the app's own translation (Admin > Languages > Translations can change it).
+List<Widget> birthdayRow(BuildContext context, Map<String, dynamic> q) {
+  final off = toDouble(q['birthdayDiscount']);
+  if (off <= 0) return const [];
+  final own = Localizations.localeOf(context).languageCode == 'en' ? q['birthdayLabel'] : null;
+  return [KeyValueRow('${own ?? context.tr('birthday_discount')}', '− ${Fmt.money(off)}')];
 }
 
 /// Convenience fee and GST lines (Admin > Settings, BUS_FEES). Empty when the fee is off.

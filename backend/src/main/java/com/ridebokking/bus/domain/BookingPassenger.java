@@ -43,6 +43,8 @@ public class BookingPassenger {
     /** This ticket's part of the GST on the fare (not in paidAmount), and how much of it was refunded. */
     private BigDecimal ticketGstShare = BigDecimal.ZERO;
     private BigDecimal ticketGstRefundAmount = BigDecimal.ZERO;
+    /** Part of the birthday discount RideBooking pays the operator for this ticket (0 when the operator bears it). */
+    private BigDecimal birthdayTopup = BigDecimal.ZERO;
     private Instant cancelledAt;
     private Instant createdAt = Instant.now();
     @Version

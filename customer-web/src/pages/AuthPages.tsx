@@ -2,7 +2,7 @@ import { otpNotice } from '../lib/api';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { validPhone } from '../lib/format';
+import { addDays, today, validBirthDate, validPhone } from '../lib/format';
 import { errorText } from '../ui/components';
 import { BrandMark, Icon } from '../ui/Icon';
 
@@ -153,13 +153,15 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
-  const { register, user } = useAuth();
+  const { register, user, config } = useAuth();
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const next = safeNext(sp.get('next'));
   const [step, setStep] = useState<1 | 2>(1);
   const [phone, setPhone] = useState('');
-  const [f, setF] = useState({ otp: '', name: '', email: '', gender: '', password: '', again: '' });
+  const [f, setF] = useState({ otp: '', name: '', email: '', gender: '', dob: '', password: '', again: '' });
+  // Asked, optional or required: Admin > Settings, account.dob.signup.
+  const dobRule = config.dateOfBirth?.signup ?? 'OPTIONAL';
   const [hint, setHint] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -181,6 +183,8 @@ export function RegisterPage() {
     if (!/^\d{6}$/.test(f.otp)) er.otp = 'Enter the 6-digit code';
     if (f.name.trim().length < 2) er.name = 'Enter your full name';
     if (f.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) er.email = 'Enter a valid email or leave it empty';
+    if (dobRule === 'REQUIRED' && !f.dob) er.dob = 'Enter your date of birth';
+    else if (dobRule !== 'OFF' && f.dob && !validBirthDate(f.dob)) er.dob = 'Check your date of birth';
     if (f.password.length < 8 || f.password.length > 72) er.password = 'Use 8 to 72 characters';
     else if (!STRONG_PASSWORD.test(f.password)) er.password = 'Use at least one letter and one number';
     if (f.password !== f.again) er.again = 'Passwords do not match';
@@ -188,7 +192,7 @@ export function RegisterPage() {
     if (Object.keys(er).length) return;
     setBusy(true);
     try {
-      await register({ phone, otp: f.otp, fullName: f.name.trim(), password: f.password, ...(f.email ? { email: f.email.trim() } : {}), ...(f.gender ? { gender: f.gender } : {}) });
+      await register({ phone, otp: f.otp, fullName: f.name.trim(), password: f.password, ...(f.email ? { email: f.email.trim() } : {}), ...(f.gender ? { gender: f.gender } : {}), ...(dobRule !== 'OFF' && f.dob ? { dateOfBirth: f.dob } : {}) });
     } catch (err) { setErrors({ form: errorText(err) }); } finally { setBusy(false); }
   };
 
@@ -211,6 +215,12 @@ export function RegisterPage() {
             <div className="field"><label htmlFor="r-email">Email <span className="muted">(optional)</span></label><input id="r-email" type="email" className="input" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />{errors.email && <div className="err">{errors.email}</div>}</div>
             <div className="field"><label htmlFor="r-g">Gender <span className="muted">(optional)</span></label><select id="r-g" className="input" value={f.gender} onChange={(e) => setF({ ...f, gender: e.target.value })}><option value="">Prefer not to say</option><option value="FEMALE">Female</option><option value="MALE">Male</option><option value="OTHER">Other</option></select></div>
           </div>
+          {dobRule !== 'OFF' && (
+            <div className="field"><label htmlFor="r-dob">Date of birth {dobRule === 'OPTIONAL' && <span className="muted">(optional)</span>}</label>
+              <input id="r-dob" type="date" className="input" autoComplete="bday" max={addDays(today(), -1)} value={f.dob} aria-invalid={!!errors.dob} onChange={(e) => setF({ ...f, dob: e.target.value })} />
+              {errors.dob && <div className="err">{errors.dob}</div>}
+              {config.dateOfBirth?.note && <div className="muted small">{config.dateOfBirth.note}</div>}</div>
+          )}
           <PasswordField id="r-pw" label="Password (8+ characters, a letter and a number)" value={f.password} onChange={(v) => setF({ ...f, password: v })} error={errors.password} autoComplete="new-password" />
           <PasswordField id="r-pw2" label="Confirm password" value={f.again} onChange={(v) => setF({ ...f, again: v })} error={errors.again} autoComplete="new-password" />
           <button className="btn btn-primary btn-lg block" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>

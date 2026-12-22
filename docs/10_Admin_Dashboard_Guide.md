@@ -243,6 +243,12 @@ Each change needs a reason and is written to the audit log. City Admin and Suppo
 `-` means "use the built-in translated text". Text is limited to 120 characters and may not contain `<` or `>`.
 Phones pick up a change the next time they load the app settings.
 
+### Date of birth and birthday offer
+
+- **Turn on, change %, limits and words:** Settings, category BIRTHDAY (Super Admin). List of settings: `15_Configuration_Guide.md`.
+- **Correct a customer's date of birth:** Users > "Date of birth" (Super Admin, Support Admin). A reason is needed and the change is in the audit log.
+- **What RideBooking owes operators for birthday discounts:** Settlements, column "Birthday offers".
+
 ### Menu change (DEV cycles)
 
 **Routes** is shown only to Super Admin and City Admin (the API allows only those roles). **Verification Codes** (`/verification-codes`) shows OTP codes only on DEV/testing servers in TEST OTP mode.

@@ -155,8 +155,9 @@ public final class BusRepositories {
         @Query("select b.id from BusBooking b where b.status = 'PENDING_PAYMENT' and b.expiresAt < :now")
         List<Long> expiredPending(Instant now);
         long countByUserIdAndStatusIn(Long userId, Collection<String> statuses);
-        @Query("select count(b) from BusBooking b where b.userId = :userId and b.birthdayDiscount > 0 and b.status in ('CONFIRMED','PARTIALLY_CANCELLED','CANCELLED') and b.confirmedAt >= :since")
-        long birthdayUsesSince(Long userId, Instant since);
+        /** Birthday tickets used for that year's birthday, with unpaid bookings that still hold seats counted too. */
+        @Query("select coalesce(sum(b.birthdayTickets), 0) from BusBooking b where b.userId = :userId and b.birthdayYear = :year and b.status in ('PENDING_PAYMENT','CONFIRMED','PARTIALLY_CANCELLED','CANCELLED')")
+        long birthdayTicketsUsed(Long userId, int year);
         @Query("""
             select b from BusBooking b where (cast(:status as string) is null or b.status = :status)
               and (cast(:ref as string) is null or b.bookingRef = :ref)
@@ -282,6 +283,14 @@ public final class BusRepositories {
             where t.operator_id = :op and t.departure_at >= :start and t.departure_at < :end
             """, nativeQuery = true)
         BigDecimal refunds(Long op, Instant start, Instant end);
+
+        /** Birthday discounts RideBooking pays the operator for these trips (what is left after refunds). */
+        @Query(value = """
+            select coalesce(sum(p.birthday_topup),0) from booking_passengers p join bus_trips t on t.id = p.trip_id
+            where t.operator_id = :op and t.departure_at >= :start and t.departure_at < :end
+              and t.status <> 'CANCELLED' and p.status in ('CONFIRMED','CANCELLED','TRANSFERRED')
+            """, nativeQuery = true)
+        BigDecimal birthdayTopup(Long op, Instant start, Instant end);
 
         @Query(value = """
             select count(distinct b.id) from bus_bookings b join bus_trips t on t.id = b.trip_id

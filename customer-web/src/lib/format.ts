@@ -27,6 +27,11 @@ export function apiDate(d: Date) {
 
 export const today = () => apiDate(new Date());
 
+/** Date of birth check, same rule as the server: a past date, not more than 120 years ago. */
+export function validBirthDate(iso: string, now = today()): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso < now && iso >= `${Number(now.slice(0, 4)) - 120}${now.slice(4)}`;
+}
+
 export function addDays(iso: string, n: number) {
   const [y, m, d] = iso.split('-').map(Number);
   return apiDate(new Date(y, m - 1, d + n));

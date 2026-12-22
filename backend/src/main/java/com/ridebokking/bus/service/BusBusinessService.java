@@ -129,8 +129,8 @@ public class BusBusinessService {
     // ---------------- settlements ----------------
 
     /**
-     * Settlement for trips that departed in the period: money paid for tickets minus refunds minus the
-     * platform commission. The bank transfer itself is outside the app (no payout provider yet).
+     * Settlement for trips that departed in the period: money paid for tickets minus refunds, plus birthday discounts
+     * that RideBooking pays, minus the platform commission. The bank transfer itself is outside the app (no payout provider yet).
      */
     @Transactional
     public OperatorSettlement generate(Long operatorId, LocalDate from, LocalDate to, Long actorId) {
@@ -144,7 +144,8 @@ public class BusBusinessService {
         Instant e = to.plusDays(1).atStartOfDay(PricingService.IST).toInstant();
         BigDecimal gross = stats.grossPaid(operatorId, s, e);
         BigDecimal refunds = stats.refunds(operatorId, s, e);
-        BigDecimal kept = gross.subtract(refunds);
+        BigDecimal birthdayTopup = stats.birthdayTopup(operatorId, s, e);
+        BigDecimal kept = gross.subtract(refunds).add(birthdayTopup);
         Fees fees = fees(op);
         BigDecimal commission = kept.multiply(fees.commissionPercent()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         long outside = outsideSales.chargeable(operatorId, s, e);
@@ -162,6 +163,7 @@ public class BusBusinessService {
         st.setOutsideSeats((int) outside);
         st.setOutsideSeatFee(outsideFee);
         st.setApiFee(apiFee);
+        st.setBirthdayTopup(birthdayTopup);
         // Negative = the operator owes RideBooking (it sold more outside than on RideBooking).
         st.setNetAmount(kept.subtract(commission).subtract(outsideFee).subtract(apiFee));
         settlements.save(st);

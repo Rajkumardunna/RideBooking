@@ -15,7 +15,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../local/local_ride_screen.dart' show osmTiles, pin;
 import '../payment/payment_screens.dart';
-import 'bus_booking_screens.dart' show feeRows;
+import 'bus_booking_screens.dart' show birthdayRow, feeRows;
 
 /// Customer's bus bookings (GET /api/bus/bookings).
 class MyBookingsList extends StatelessWidget {
@@ -223,8 +223,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   KeyValueRow(context.tr('dropping_point'), '${t['droppingPoint'] ?? '-'}'),
                   KeyValueRow(context.tr('trip_status'), '${t['tripStatus'] ?? ''}'),
                   if (toInt(t['delayMinutes']) > 0) KeyValueRow(context.tr('delay'), '${t['delayMinutes']} min'),
+                  ...birthdayRow(context, b),
                   ...feeRows(b),
-                  if (toDouble(b['convenienceFee']) > 0) KeyValueRow(context.tr('total'), Fmt.money(toDouble(b['totalAmount'])), bold: true),
+                  if (toDouble(b['convenienceFee']) > 0 || toDouble(b['birthdayDiscount']) > 0) KeyValueRow(context.tr('total'), Fmt.money(toDouble(b['totalAmount'])), bold: true),
                   KeyValueRow(context.tr('payment'), '${b['paymentStatus'] ?? '-'}'),
                   if (toDouble(b['refundedAmount']) > 0) KeyValueRow(context.tr('refunded'), Fmt.money(toDouble(b['refundedAmount']))),
                 ]),

@@ -22,6 +22,7 @@ import '../local/local_ride_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../profile/profile_screen.dart';
 import '../settings/app_update_ui.dart';
+import 'birthday_card.dart';
 import 'bus_first_home.dart';
 import 'home_banners.dart';
 import '../support/sos_screen.dart';
@@ -219,6 +220,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   /// the bus card when there are any; the guest banner and popular routes come after the ads.
   List<Widget> _busFirst(AppState s) => [
         const HomeBusCard(),
+        if (s.loggedIn) BirthdayCard(key: ValueKey('bd$_refresh')),
         if (s.loggedIn) _UpcomingTrips(key: ValueKey('up$_refresh'), onSeeAll: () => widget.onOpenTab?.call(1)),
         if (s.loggedIn) HomeRecentSearches(key: ValueKey('rs$_refresh')),
         const HomeRidesCard(),

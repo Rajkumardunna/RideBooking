@@ -31,6 +31,10 @@ public class BusBooking {
     private Long corporateAccountId;
     private BigDecimal corporateDiscount = BigDecimal.ZERO;
     private BigDecimal birthdayDiscount = BigDecimal.ZERO;
+    /** The birthday (year) the discount was for, how many of its tickets were used (0 = given back), and who pays: PLATFORM or OPERATOR. */
+    private Integer birthdayYear;
+    private int birthdayTickets;
+    private String birthdayPaidBy = "OPERATOR";
     private int loyaltyPointsUsed;
     private BigDecimal loyaltyDiscount = BigDecimal.ZERO;
     private BigDecimal totalAmount;

@@ -12,7 +12,7 @@ export interface Analytics {
 export interface OperatorSettlement {
   id: number; operatorId: number; periodStart: string; periodEnd: string; grossAmount: number; commissionAmount: number; refundAmount: number;
   netAmount: number; status: string; note?: string; createdAt: string; processedAt?: string;
-  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number;
+  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number; birthdayTopup?: number;
 }
 
 const ist = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -75,6 +75,7 @@ export function settlementColumns() {
     { key: 'period', header: 'Period', render: (s: OperatorSettlement) => `${dateOnly(s.periodStart)} – ${dateOnly(s.periodEnd)}` },
     { key: 'gross', header: 'Ticket sales', render: (s: OperatorSettlement) => money(s.grossAmount) },
     { key: 'refunds', header: 'Refunds', render: (s: OperatorSettlement) => money(s.refundAmount) },
+    { key: 'birthday', header: 'Birthday offers', render: (s: OperatorSettlement) => (Number(s.birthdayTopup ?? 0) > 0 ? <>+ {money(s.birthdayTopup!)}<div className="small muted">paid by RideBooking</div></> : '—') },
     { key: 'commission', header: 'Commission', render: (s: OperatorSettlement) => <>{money(s.commissionAmount)}{s.commissionPercent != null && <div className="small muted">{Number(s.commissionPercent)}%</div>}</> },
     { key: 'fees', header: 'Outside seats / API fee', render: (s: OperatorSettlement) => <>{money(s.outsideSeatFee ?? 0)} / {money(s.apiFee ?? 0)}<div className="small muted">{s.outsideSeats ?? 0} seats sold outside</div></> },
     { key: 'net', header: 'Net payable', render: (s: OperatorSettlement) => Number(s.netAmount) < 0 ? <b>You owe {money(-Number(s.netAmount))}</b> : <b>{money(s.netAmount)}</b> },

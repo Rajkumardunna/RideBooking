@@ -40,6 +40,8 @@ public class CancellationService {
     private final AuditService audit;
     @org.springframework.beans.factory.annotation.Autowired
     private ConvenienceFees fees;
+    @org.springframework.beans.factory.annotation.Autowired
+    private BirthdayOffer birthday;
 
     public CancellationService(BookingRepository bookings, PassengerRepository passengers, TripRepository trips, TripSeatRepository seats,
                                ResaleRepository resale, InventoryService inventory, PaymentService payments, LoyaltyService loyalty,
@@ -207,6 +209,7 @@ public class CancellationService {
             p.setRefundAmount(l.fareRefund());
             p.setFeeRefundAmount(l.feeRefund());
             p.setTicketGstRefundAmount(l.ticketGstRefund());
+            p.setBirthdayTopup(BirthdayOffer.topupAfterRefund(p, pct));
             p.setCancelledAt(now);
             TripSeat s = seatById.get(p.getTripSeatId());
             if (s != null && !BusTrip.CANCELLED.equals(trip.getStatus())) s.release();
@@ -225,6 +228,7 @@ public class CancellationService {
         b.setStatus(anyLeft ? BusBooking.PARTIALLY_CANCELLED : BusBooking.CANCELLED);
         if (!anyLeft) {
             b.setCancelledAt(now);
+            birthday.onFullyCancelled(b, kind);
             // Points earned on a fully cancelled booking are taken back; points used (and points cleared by using them) are returned.
             loyalty.takeBack(b.getUserId(), loyalty.pointsFor(b.getTotalAmount()) + b.getCashbackPoints(), "cancel:" + b.getId());
             int back = b.getLoyaltyPointsUsed() + loyalty.clearedBy(b.getUserId(), "booking:" + b.getId());
