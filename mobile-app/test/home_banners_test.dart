@@ -57,6 +57,22 @@ void main() {
     expect(PromoteBusinessCard.promoteUrl('javascript:x'), isNull);
   });
 
+  testWidgets('no ads from the server (all ads switched off): no banner, no Offers row, no empty gap', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'}, client: fakeServer((r) async {
+      if (r.url.path != '/api/public/banners') return null;
+      return http.Response('[]', 200, headers: {'content-type': 'application/json; charset=utf-8'});
+    }));
+    final ads = loadHomeAds(s);
+    await tester.pumpWidget(wrap(s, Scaffold(body: SingleChildScrollView(child: Column(children: [HomeBanners(ads: ads), HomeOffers(ads: ads)])))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home_banners')), findsNothing);
+    expect(find.byKey(const Key('home_offers')), findsNothing);
+    expect(find.text('Offers near you'), findsNothing);
+    expect(tester.getSize(find.byType(HomeBanners)).height, 0);
+    expect(tester.getSize(find.byType(HomeOffers)).height, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('top banner shows one line and the button word; Offers row shows every ad as a card', (tester) async {
     final s = await makeState(prefs: {'language': 'en'}, client: fakeServer((r) async {
       if (r.url.path != '/api/public/banners') return null;

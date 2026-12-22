@@ -59,6 +59,7 @@ export function adActions(a: Pick<AdRequest, 'paymentStatus' | 'reviewStatus'> &
 }
 
 const SETTING_LABELS: Record<string, { label: string; hint: string }> = {
+  'ads.banners_enabled': { label: 'All banner ads', hint: 'true = live ads show on the app and website. false = no ad shows anywhere. Same switch as "Turn off all ads" on the Banner Ads page.' },
   'ads.self_serve_enabled': { label: '"Promote my business" is open', hint: 'true = businesses can buy ads on the customer website. false = the page says advertising is closed.' },
   'ads.upi_id': { label: 'UPI ID that receives the money', hint: 'Example yourname@ybl. Advertisers pay straight to this UPI ID (no gateway, no fee). - = not set: nobody can pay yet.' },
   'ads.upi_name': { label: 'Name shown in the UPI app', hint: 'As in your bank account. - = RideBooking.' },

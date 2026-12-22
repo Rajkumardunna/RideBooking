@@ -34,7 +34,7 @@ const LIVE_AD: MyAd = {
 
 type Call = { url: string; method: string; body?: unknown };
 
-function server(calls: Call[], state: { ad: MyAd }) {
+function server(calls: Call[], state: { ad: MyAd; adsOff?: boolean }) {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -44,7 +44,7 @@ function server(calls: Call[], state: { ad: MyAd }) {
     if (url.includes('/api/public/app-config')) return json({ environment: 'TESTING' });
     if (url.endsWith('/api/public/cities')) return json([{ id: 5, name: 'Kakinada', latitude: 16.9, longitude: 82.2 }]);
     if (url.includes('/api/public/ad-plans')) return json(PLANS);
-    if (url.includes('/api/public/banners')) return json([
+    if (url.includes('/api/public/banners')) return json(state.adsOff ? [] : [
       { id: 7, title: 'Hotel Annapurna', subtitle: 'AC rooms from 999', buttonLabel: 'Call now', imageUrl: '/api/public/ad-images/0123456789abcdef0123456789abcdef.jpg', linkUrl: 'tel:+919000011122', service: 'ALL' },
       { id: 8, title: 'Vijaya Mobiles', imageUrl: 'https://cdn.test/m.jpg', linkUrl: 'https://wa.me/919876543210', service: 'ALL' },
     ]);
@@ -60,9 +60,9 @@ function server(calls: Call[], state: { ad: MyAd }) {
   }) as typeof fetch;
 }
 
-function renderAt(path: string, signedIn: boolean) {
+function renderAt(path: string, signedIn: boolean, adsOff = false) {
   const calls: Call[] = [];
-  const state = { ad: { ...AD } };
+  const state = { ad: { ...AD }, adsOff };
   const storage = new MemStorage();
   if (signedIn) {
     storage.setItem('t.access', 'tok');
@@ -87,6 +87,15 @@ describe('ads on the home page', () => {
     expect(within(offers).getByRole('button', { name: 'More offers' })).toBeInTheDocument();
     expect(within(offers).getByText('Vijaya Mobiles').closest('a')?.getAttribute('href')).toBe('https://wa.me/919876543210');
     expect(screen.getAllByRole('link', { name: /Promote my business/ })[0]).toHaveAttribute('href', '/promote');
+  });
+
+  it('all ads switched off: no top banner and no Offers row; the rest of the home stays', async () => {
+    const { calls } = renderAt('/', false, true);
+    await waitFor(() => expect(calls.some((c) => c.url.includes('/api/public/banners'))).toBe(true));
+    expect((await screen.findAllByRole('link', { name: /Promote my business/ })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('region', { name: 'Featured' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Offers near you' })).toBeNull();
+    expect(document.querySelector('.top-banner')).toBeNull();
   });
 
   it('top banner has left/right arrow buttons and clickable dots', async () => {

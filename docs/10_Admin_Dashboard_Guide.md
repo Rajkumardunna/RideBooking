@@ -184,6 +184,13 @@ Promo codes: type, PERCENT or FLAT discount, maximum discount, minimum amount an
 operator, dates, total and per-customer limits, cashback (points). Test codes: FIRST10, FAMILY,
 KRISHNA50, CASHBACK5, FESTIVE15.
 
+### Banner Ads: turn all ads off or on (Super Admin only)
+The **All ads** box at the top of Banner Ads hides every ad at once (top banner and Offers row, app and
+website) and brings them back. It asks for a reason and is saved in the audit log. The banners are not
+changed: after turning on, only those that are Active and inside their dates show. Paid ads are hidden too
+and their end dates do not move. New ad sales have their own switch ("Promote my business" in Ad plans).
+Setting: `ads.banners_enabled` (default true, migration V33).
+
 ### Insurance – BLOCKED
 The page shows a red **BLOCKED – insurance is not sold** banner. There is no authorised insurance
 partner and no policy API. Partners can be listed but cannot be activated.

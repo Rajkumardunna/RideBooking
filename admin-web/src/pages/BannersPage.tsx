@@ -1,6 +1,6 @@
 import { useAuth } from '../lib/auth';
-import { BoolBadge, DataTable, PageHeader, dateTime, useAsync } from '../ui/components';
-import { FormButton, FormField, toValues } from '../ui/resource';
+import { BoolBadge, DataTable, ErrorState, LoadingState, PageHeader, dateTime, useAsync } from '../ui/components';
+import { ActionButton, FormButton, FormField, toValues } from '../ui/resource';
 
 /** Banner ad shown on the customer app home and the customer website home (Super Admin only). */
 export interface Banner {
@@ -46,10 +46,42 @@ export function bannerPayload(p: Record<string, unknown>, reason: string) {
   };
 }
 
+const MASTER_KEY = 'ads.banners_enabled';
+type AdSettings = ReturnType<typeof useAsync<{ key: string; value: string }[]>>;
+
+/** One switch for all ads (setting ads.banners_enabled). Each banner keeps its own Active setting. */
+function AllAdsSwitch({ settings }: { settings: AdSettings }) {
+  const { api } = useAuth();
+  const { data, error, loading, reload } = settings;
+  if (error) return <div className="card" style={{ marginBottom: 16 }}><ErrorState error={error} onRetry={reload} /></div>;
+  const setting = data?.find((s) => s.key === MASTER_KEY);
+  if (!setting) return loading ? <div className="card" style={{ marginBottom: 16 }}><LoadingState /></div> : null;
+  const on = setting.value === 'true';
+  return (
+    <section className="card" style={{ marginBottom: 16 }} aria-label="All ads switch">
+      <div className="card-head filters">
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <b>All ads</b> <BoolBadge value={on} yes="ON" no="OFF" />
+          <div className="small muted">{on
+            ? 'Live banners show on the app home and website home.'
+            : 'No ad shows on the app or website now. Banners below keep their own settings and come back when you turn this on.'}</div>
+        </div>
+        <ActionButton small={false} danger={on} label={on ? 'Turn off all ads' : 'Turn on all ads'}
+          description={on
+            ? 'Hides every ad at once: the top banner and the Offers row, on the app and website. Banners are not changed. Paid ads are hidden too and their end dates do not move. To stop new ad sales as well, turn off "Promote my business" in Ad plans.'
+            : 'Shows the ads again. Only banners that are Active and inside their dates will show.'}
+          run={(reason) => api.put(`/api/admin/settings/${MASTER_KEY}`, { value: String(!on), reason })} onDone={reload} />
+      </div>
+    </section>
+  );
+}
+
 export function BannersPage() {
   const { api } = useAuth();
   const { data, error, loading, reload } = useAsync(() => api.get<Banner[]>('/api/admin/banners'), []);
   const { data: cities } = useAsync(() => api.get<{ id: number; name: string }[]>('/api/admin/cities').catch(() => [] as { id: number; name: string }[]), []);
+  const settings: AdSettings = useAsync(() => api.get<{ key: string; value: string }[]>('/api/admin/settings?category=ADS'), []);
+  const allOff = settings.data?.find((s) => s.key === MASTER_KEY)?.value === 'false';
   const cityName = (id?: number | null) => (id == null ? 'All cities' : cities?.find((c) => c.id === id)?.name ?? `City #${id}`);
   const fields: FormField[] = [
     { name: 'imageUrl', label: 'Image address (photo)', type: 'image', required: true, pattern: BANNER_IMAGE, patternMessage: 'Upload a photo, or paste a link starting with https://',
@@ -85,6 +117,7 @@ export function BannersPage() {
       <PageHeader title="Banner Ads" subtitle="Ads on the customer app home and website home: the first one (Order 1) is the big top banner, all of them show in the Offers row. Every box in the form says in simple words what to type."
         actions={<FormButton label="Add banner" primary title="Add banner" fields={fields} reason initial={{ active: true, service: 'ALL', sortOrder: '1' }}
           onSubmit={(p, r) => api.post('/api/admin/banners', bannerPayload(p, r))} onDone={reload} />} />
+      <AllAdsSwitch settings={settings} />
       <div className="card">
         <DataTable<Banner> rows={data} loading={loading} error={error} onRetry={reload} rowKey={(b) => b.id} caption="Banner ads" emptyText="No banners yet"
           columns={[
@@ -97,7 +130,7 @@ export function BannersPage() {
               </div>) },
             { key: 'where', header: 'Shown to', render: (b) => `${cityName(b.cityId)} · ${BANNER_SERVICES.find((s) => s.value === b.service)?.label ?? b.service}` },
             { key: 'dates', header: 'Dates', render: (b) => `${dateTime(b.validFrom)} – ${dateTime(b.validTo)}` },
-            { key: 'state', header: 'Status', render: (b) => { const s = bannerState(b); return s === 'Live' ? <BoolBadge value /> : <span className="badge">{s}</span>; } },
+            { key: 'state', header: 'Status', render: (b) => { const s = bannerState(b); return s === 'Live' ? (allOff ? <span className="badge badge-warn">Hidden (all ads off)</span> : <BoolBadge value />) : <span className="badge">{s}</span>; } },
             { key: 'clicks', header: 'Views / taps', render: (b) => `${b.viewCount ?? 0} / ${b.clickCount}` },
             { key: 'act', header: '', render: (b) => <FormButton label="Edit" small title={'Edit ' + b.title} fields={fields} reason
               initial={toValues(b as unknown as Record<string, unknown>, fields)} onSubmit={(p, r) => api.put(`/api/admin/banners/${b.id}`, bannerPayload(p, r))} onDone={reload} /> },

@@ -32,6 +32,43 @@ class BannerIT extends IntegrationTestBase {
         return m;
     }
 
+    /** One switch hides every ad at once and brings them back; the banners themselves do not change. */
+    @Test
+    void masterSwitchHidesAllAdsAndBringsThemBack() throws Exception {
+        String sa = login(TestAccounts.SUPER_ADMIN);
+        Instant now = Instant.now();
+        long on = readLong(postJson("/api/admin/banners", sa, banner("IT Master on", null, now.minus(1, ChronoUnit.HOURS), now.plus(1, ChronoUnit.DAYS)))
+                .andExpect(status().isOk()), "$.id");
+        Map<String, Object> offBanner = banner("IT Master own off", null, now.minus(1, ChronoUnit.HOURS), now.plus(1, ChronoUnit.DAYS));
+        offBanner.put("active", false);
+        long off = readLong(postJson("/api/admin/banners", sa, offBanner).andExpect(status().isOk()), "$.id");
+        String key = "/api/admin/settings/ads.banners_enabled";
+
+        // Default ON
+        get("/api/admin/settings?category=ADS", sa).andExpect(jsonPath("$[?(@.key=='ads.banners_enabled')].value", Matchers.contains("true")));
+        get("/api/public/banners", null).andExpect(jsonPath("$[*].title", Matchers.hasItem("IT Master on")));
+        long views = banners.findById(on).orElseThrow().getViewCount();
+
+        // Only Super Admin
+        putJson(key, login(TestAccounts.CITY_ADMIN_HYD), Map.of("value", "false", "reason", "IT")).andExpect(status().isForbidden());
+
+        try {
+            putJson(key, sa, Map.of("value", "false", "reason", "IT ads off")).andExpect(status().isOk());
+            get("/api/public/banners", null).andExpect(status().isOk()).andExpect(jsonPath("$", Matchers.hasSize(0)));
+            get("/api/public/banners?lat=17.40&lng=78.47", null).andExpect(jsonPath("$", Matchers.hasSize(0)));
+            // Own flags unchanged, no views counted while off
+            get("/api/admin/banners", sa)
+                    .andExpect(jsonPath("$[?(@.id==" + on + ")].active", Matchers.contains(true)))
+                    .andExpect(jsonPath("$[?(@.id==" + off + ")].active", Matchers.contains(false)))
+                    .andExpect(jsonPath("$[?(@.id==" + on + ")].viewCount", Matchers.contains((int) views)));
+        } finally {
+            putJson(key, sa, Map.of("value", "true", "reason", "IT ads on")).andExpect(status().isOk());
+        }
+        get("/api/public/banners", null)
+                .andExpect(jsonPath("$[*].title", Matchers.hasItem("IT Master on")))
+                .andExpect(jsonPath("$[*].title", Matchers.not(Matchers.hasItem("IT Master own off"))));
+    }
+
     @Test
     void superAdminSchedulesBannersAndHomeShowsLiveOnes() throws Exception {
         String sa = login(TestAccounts.SUPER_ADMIN);

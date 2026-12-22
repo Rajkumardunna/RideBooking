@@ -84,7 +84,7 @@ describe('advertiser ads (admin)', () => {
   });
 
   it('Add banner form has a simple hint under the boxes and an Upload photo button', async () => {
-    const { api } = setup((u) => (u.includes('/api/admin/banners') || u.includes('/api/admin/cities') ? [] : {}));
+    const { api } = setup((u) => (u.includes('/api/admin/banners') || u.includes('/api/admin/cities') || u.includes('/api/admin/settings') ? [] : {}));
     render(<ToastProvider><AuthProvider api={api}><BannersPage /></AuthProvider></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Add banner' }));
     const dialog = await screen.findByRole('dialog');

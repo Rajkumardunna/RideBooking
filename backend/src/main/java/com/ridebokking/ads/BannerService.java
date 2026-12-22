@@ -3,6 +3,7 @@ package com.ridebokking.ads;
 import com.ridebokking.common.ApiException;
 import com.ridebokking.common.GeoUtils;
 import com.ridebokking.common.audit.AuditService;
+import com.ridebokking.common.settings.SettingsService;
 import com.ridebokking.geo.City;
 import com.ridebokking.geo.GeoRepositories.CityRepository;
 import java.time.Instant;
@@ -24,6 +25,8 @@ public class BannerService {
 
     public static final Set<String> SERVICES = Set.of("ALL", "BUS", "LOCAL_RIDE", "FRIENDLY_RIDE");
     static final double NEAR_KM = 50;
+    /** Master switch: false = no banner ad is shown anywhere (banners keep their own Active setting). */
+    public static final String ENABLED_KEY = "ads.banners_enabled";
     private static final Pattern WEB_URL = Pattern.compile("^https?://[^\\s]{3,490}$", Pattern.CASE_INSENSITIVE);
     /** In-app page (customer website path / app screen), for example /bus/search. */
     private static final Pattern APP_PATH = Pattern.compile("^/[A-Za-z0-9/_\\-?=&.%]{0,200}$");
@@ -36,12 +39,15 @@ public class BannerService {
     private final CityRepository cities;
     private final AuditService audit;
     private final AdVideos videos;
+    private final SettingsService settings;
 
-    public BannerService(HomeBannerRepository banners, CityRepository cities, AuditService audit, AdVideos videos) {
+    public BannerService(HomeBannerRepository banners, CityRepository cities, AuditService audit, AdVideos videos,
+                         SettingsService settings) {
         this.banners = banners;
         this.cities = cities;
         this.audit = audit;
         this.videos = videos;
+        this.settings = settings;
     }
 
     public record BannerRequest(String title, String subtitle, String buttonLabel, String imageUrl, String linkUrl, String advertiser, Long cityId, String service,
@@ -109,9 +115,11 @@ public class BannerService {
                 + " active=" + b.isActive() + " image=" + b.getImageUrl() + " video=" + b.getVideoUrl() + " link=" + b.getLinkUrl();
     }
 
-    /** Live banners for the home screen. lat/lng (phone position) or cityId (picked city) narrow city banners. Each one sent counts as a view. */
+    /** Live banners for the home screen. lat/lng (phone position) or cityId (picked city) narrow city banners. Each one sent counts as a view.
+     *  Empty (and no views counted) while the master switch is off. */
     @Transactional
     public List<Map<String, Object>> live(Double lat, Double lng, Long cityId, Instant now) {
+        if (!settings.getBool(ENABLED_KEY, true)) return List.of();
         List<HomeBanner> list = banners.live(now);
         Map<Long, City> cityCache = new java.util.HashMap<>();
         List<HomeBanner> shown = list.stream().filter(b -> {
