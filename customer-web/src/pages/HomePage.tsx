@@ -37,6 +37,8 @@ export function HomePage() {
   const hasRecent = recent.length > 0;
   const hasRoutes = (routes.data?.length ?? 0) > 0;
   const hasOffers = (offers.data?.length ?? 0) > 0;
+  // One to three routes fit beside the recent searches, so the row has no empty side; more routes get their own wide grid.
+  const quickCols = hasRecent && hasRoutes && hasOffers && routes.data!.length <= 3 ? ' three' : (hasRecent || hasRoutes) && hasOffers ? ' two' : '';
   const portal = user ? staffPortal(user.roles) : null;
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -92,7 +94,7 @@ export function HomePage() {
       {/*
         Order (21-Dec-2026): 1) search + services (hero), 2) quick picks: recent searches, popular routes and bus offers,
         3) ads: banner, "Offers near you", Promote my business, 4) trust: trust strip, Why RideBooking, refund promise,
-        live tracking, 5) app download, 6) help: FAQ, help cards, city links. Texts: Admin > Website content > Home page.
+        5) live tracking and app download side by side, 6) help: FAQ, help cards, city links. Texts: Admin > Website content > Home page.
       */}
       <div className="container page home-page">
         {portal && (
@@ -103,7 +105,7 @@ export function HomePage() {
         )}
 
         {(hasRecent || hasRoutes || hasOffers) && (
-          <div className={'home-zone quick-zone' + ((hasRecent || hasRoutes) && hasOffers ? ' two' : '')}>
+          <div className={'home-zone quick-zone' + quickCols}>
             {(hasRecent || hasRoutes) && (
               <div className="quick-col">
                 {hasRecent && (
@@ -153,10 +155,10 @@ export function HomePage() {
           <TrustStrip />
           <WhyUs operatorSignup={config.portals?.operator} />
           {services.bus && <RefundPromise />}
-          {services.bus && <LiveTracking />}
         </div>
 
-        <div className="home-zone">
+        <div className={'home-zone app-zone' + (services.bus ? ' two' : '')}>
+          {services.bus && <LiveTracking />}
           <DownloadBlock apkUrl={apkUrl} />
         </div>
 

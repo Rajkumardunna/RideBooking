@@ -762,3 +762,60 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
 .ad-video-badge { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; display: grid; place-items: center; pointer-events: none; }
 .banner-slide .ad-video-badge { top: auto; bottom: 10px; right: 10px; }
 .photo-preview.video { background: #000; }
+/* Home: less empty space (22-Dec-2026). Smaller gaps, and rows with few items fill the width. */
+.home-page { padding-bottom: 32px; }
+.site-main:has(.home-page) + .site-foot { margin-top: 0; }
+.home-zone { margin-top: 28px; }
+.home-page > .alert + .home-zone, .home-page > .home-zone:first-child { margin-top: 20px; }
+.home-zone > section, .home-zone > div { margin-top: 22px; }
+.home-zone > :first-child { margin-top: 0; }
+.home-zone .home-head { margin-bottom: 12px; }
+.home-zone .home-head .home-title { margin-bottom: 2px; }
+/* Only one service is on: a one-line title instead of a wide, empty tile. */
+.svc-tabs.n1 .svc-tab { padding: 0; border: none; background: none; box-shadow: none; cursor: default; }
+.svc-tabs.n1 .svc-tab-icon { width: 44px; height: 44px; border-radius: 13px; }
+/* Quick picks: one to three columns that share the full width. */
+.quick-zone.two { gap: 24px; }
+.quick-zone .offer-track .offer { flex: 1 0 min(300px, 88%); }
+.quick-zone .route-grid, .quick-zone.two .route-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.quick-zone .route-card { justify-content: center; }
+.app-zone > .track-band, .app-zone > .download-band { padding: 24px 28px; }
+.app-zone .track-map { max-height: 210px; }
+/* "Offers near you": cards grow to fill the row and still scroll when there are many. */
+.ads-zone { padding: 22px; }
+.ads-zone .ad-card { flex: 1 0 260px; }
+.ads-zone > .ad-offers, .ads-zone > .promote-card { margin-top: 18px; }
+@media (min-width: 901px) {
+  .quick-zone.three { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px; }
+  .quick-zone.three > * { margin-top: 0; }
+  .quick-zone.three > .quick-col:first-child { display: contents; }
+  .quick-zone.three .quick-col > section { margin-top: 0; }
+  .quick-zone.three .chips { flex-direction: column; gap: 10px; }
+  .quick-zone.three .chip { padding: 14px 16px; border-radius: 14px; }
+  .quick-zone.three .route-grid { grid-template-columns: 1fr; }
+  .quick-zone.three .route-card { justify-content: flex-start; }
+  /* One or two ads: "Promote my business" sits beside them instead of leaving the row half empty. */
+  .ads-zone:has(.ad-card:first-child:nth-last-child(-n+2)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 18px; }
+  .ads-zone:has(.ad-card:first-child:nth-last-child(-n+2)) > .top-banner { grid-column: 1 / -1; }
+  .ads-zone:has(.ad-card:first-child:nth-last-child(-n+2)) > .ad-offers { grid-column: span 2; }
+  .ads-zone:has(.ad-card:first-child:nth-last-child(-n+2)) .ad-arrows { display: none; }
+  .ads-zone:has(.ad-card:first-child:nth-last-child(-n+2)) > .promote-card { flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 14px; margin-bottom: 8px; }
+  .ads-zone:has(.ad-card:first-child:nth-last-child(-n+2)) > .promote-card > span:nth-child(2) { flex: none; min-width: 0; }
+  .ads-zone .ad-card:only-child .ad-card-img { aspect-ratio: 3 / 1; }
+}
+@media (min-width: 1100px) {
+  .app-zone.two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
+  .app-zone.two > * { margin-top: 0; }
+  .app-zone.two .track-band { gap: 20px; }
+}
+@media (max-width: 640px) {
+  .home-zone { margin-top: 24px; }
+  .home-zone > section, .home-zone > div { margin-top: 20px; }
+  .home-zone > :first-child { margin-top: 0; }
+  .ads-zone { padding: 14px; }
+  .app-zone > .track-band, .app-zone > .download-band { padding: 20px; }
+}
+/* No ads at all: "Promote my business" stands alone, without a box around the box. */
+.ads-zone:has(> .promote-card:only-child) { padding: 0; border: none; background: none; }
+/* The footer already leaves room for the phone tab bar. */
+@media (max-width: 640px) { .site-main:has(.home-page) { padding-bottom: 0; } }

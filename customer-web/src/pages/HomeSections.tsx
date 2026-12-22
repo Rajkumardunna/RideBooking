@@ -169,12 +169,12 @@ export function FaqList({ items, open, onOpen }: { items: { q: string; a: string
   );
 }
 
-/** Small "Bus tickets from <city>" links for search engines, from the popular routes. */
+/** Small "Bus tickets from <city>" links for search engines, from the popular routes. One city alone is already in Popular routes, so it shows from two. */
 export function CityLinks({ routes }: { routes: { fromCityId: number; fromCity: string }[] }) {
   const title = useSiteContent().text('home.cities.title');
   const seen = new Map<string, number>();
   (Array.isArray(routes) ? routes : []).forEach((r) => { if (!seen.has(r.fromCity)) seen.set(r.fromCity, r.fromCityId); });
-  if (seen.size === 0) return null;
+  if (seen.size < 2) return null;
   return (
     <section className="city-links" aria-labelledby="city-title">
       <h2 id="city-title">{title}</h2>
