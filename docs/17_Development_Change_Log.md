@@ -192,3 +192,9 @@ Simple English. Newest entries at the bottom of each day.
 - **While 2-step is on,** an admin account signs in only on the admin/operator portals; the app and customer website have no code step for it.
 - **Files:** migration `V36__security_hardening.sql`, `ads/AdUploads.java`, `AuthService`, `OtpPolicy`, `AccountController`, `BusAdminController`, `SignInForm.tsx` (admin, operator).
 - **Tests:** backend `SecurityHardeningIT` (5), admin and operator `signin` tests.
+
+### Combined release of 22-Dec-2026 (V33 to V36)
+- **Combined:** full check fixes, ads master switch, ticket GST and points, search list, home spacing, splash Skip, video ad sound, birthday offer, security fixes. "Less empty space" ad row rules now follow the new video ad card wrapper.
+- **Fix:** website security header (`infrastructure/dev/security-headers.inc`) allows ad videos from the API and the YouTube player; before, the hosted site blocked them.
+- **Fix:** long route names no longer spill out of the "Popular bus routes" boxes.
+- **Test:** the money end-to-end test pauses the test operator's price rules, so the result does not depend on the weekday.

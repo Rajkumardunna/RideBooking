@@ -28,11 +28,8 @@ public class AccountController {
     private final UserSessionRepository sessions;
     private final PasswordEncoder encoder;
     private final AuditService audit;
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.ridebokking.common.settings.SettingsService settings;
-
-    private final com.ridebokking.auth.EmailVerificationService emailVerification;
     private final com.ridebokking.common.settings.SettingsService settings;
+    private final com.ridebokking.auth.EmailVerificationService emailVerification;
 
     public AccountController(UserRepository users, UserSessionRepository sessions, PasswordEncoder encoder, AuditService audit, com.ridebokking.auth.EmailVerificationService emailVerification,
                              com.ridebokking.common.settings.SettingsService settings) {

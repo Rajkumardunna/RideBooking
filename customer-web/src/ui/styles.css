@@ -777,7 +777,7 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
 /* Quick picks: one to three columns that share the full width. */
 .quick-zone.two { gap: 24px; }
 .quick-zone .offer-track .offer { flex: 1 0 min(300px, 88%); }
-.quick-zone .route-grid, .quick-zone.two .route-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.quick-zone .route-grid, .quick-zone.two .route-grid { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 .quick-zone .route-card { justify-content: center; }
 .app-zone > .track-band, .app-zone > .download-band { padding: 24px 28px; }
 .app-zone .track-map { max-height: 210px; }

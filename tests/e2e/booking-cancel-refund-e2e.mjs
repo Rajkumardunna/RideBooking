@@ -5,7 +5,7 @@
 //
 //   node tests/e2e/booking-cancel-refund-e2e.mjs [http://localhost:8080]
 //
-// It changes BUS_FEES and BIRTHDAY settings (and one test customer's date of birth) while it runs and puts them back at the end. It adds "E2E" buses, routes and trips.
+// It changes BUS_FEES and BIRTHDAY settings (and one test customer's date of birth), and pauses the test operator's price rules, while it runs and puts them back at the end. It adds "E2E" buses, routes and trips.
 
 const BASE = (process.argv[2] || 'http://localhost:8080').replace(/\/$/, '');
 const PASSWORD = process.env.RB_TEST_ACCOUNT_PASSWORD || 'Test@12345';
@@ -62,6 +62,13 @@ async function main() {
     ['bus.convenience_fee.refund_on_admin_cancel', true], ['bus.convenience_fee.refund_on_trip_cancel', true]]) {
     const r = await setS(k, v);
     if (r.status !== 200) check(`set ${k}`, false, j(r.data));
+  }
+
+  // The amounts below expect the plain base fare. Automatic price rules (e.g. weekend +10%) depend on the travel day, so they pause here.
+  const pausedRules = ((await get('/api/operator/pricing-rules', op)).data ?? []).filter((r) => r.active);
+  for (const r of pausedRules) {
+    const x = await put(`/api/operator/pricing-rules/${r.id}`, op, { ...r, active: false });
+    if (x.status !== 200) check(`pause price rule ${r.name}`, false, j(x.data));
   }
 
   try {
@@ -298,6 +305,9 @@ async function main() {
     check('fee report opens for Super Admin', fr.status === 200, j(fr.data));
     check('fee report closed to City Admin', (await get('/api/admin/bus/fee-report', T.cityAdmin)).status === 403);
   } finally {
+    for (const r of pausedRules) await put(`/api/operator/pricing-rules/${r.id}`, op, { ...r, active: true });
+    const active = ((await get('/api/operator/pricing-rules', op)).data ?? []).filter((r) => r.active).map((r) => r.id);
+    check('price rules are active again', pausedRules.every((r) => active.includes(r.id)));
     for (const k of feeKeys) if (before[k] !== undefined) await setS(k, before[k]);
     const after = Object.fromEntries(((await get('/api/admin/settings?category=BUS_FEES', sa)).data ?? []).map((s) => [s.key ?? s.settingKey, s.value ?? s.settingValue]));
     check('fee settings put back as they were', feeKeys.every((k) => String(after[k]) === String(before[k])), j(after));
