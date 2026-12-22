@@ -16,6 +16,11 @@ public interface UserSessionRepository extends JpaRepository<UserSession, UUID> 
     @Query("update UserSession s set s.revokedAt = :now where s.userId = :userId and s.revokedAt is null")
     int revokeAll(Long userId, Instant now);
 
+    /** Signs out every other device; the session that made the change stays. */
+    @Modifying
+    @Query("update UserSession s set s.revokedAt = :now where s.userId = :userId and s.id <> :keep and s.revokedAt is null")
+    int revokeOthers(Long userId, UUID keep, Instant now);
+
     @Query("select s.pushToken from UserSession s where s.userId = :userId and s.revokedAt is null and s.pushToken is not null")
     List<String> activePushTokens(Long userId);
 

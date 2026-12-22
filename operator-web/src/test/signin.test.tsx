@@ -30,6 +30,28 @@ function fakeApi(answers: Record<string, (b: Record<string, unknown>) => [number
 }
 const tokens = (roles: string[]) => ({ accessToken: 'a', refreshToken: 'r', expiresInSeconds: 900, user: { id: 7, phone: '9000000003', fullName: 'Staff', roles } });
 
+describe('admin 2-step sign-in', () => {
+  it('asks for the code after the password and signs in with both', async () => {
+    const { api, calls } = fakeApi({
+      '/api/auth/login': (b) => b.otp === '654321' ? [200, tokens(['SUPER_ADMIN'])]
+        : [403, { code: 'OTP_REQUIRED', message: 'Admin account: enter the code sent to your mobile, on the Admin portal.' }],
+    });
+    const done = vi.fn();
+    render(<AuthProvider api={api}><SignInForm heading="Sign in" onSignedIn={done} /></AuthProvider>);
+    await userEvent.type(screen.getByLabelText('Mobile number'), '9000000001');
+    await userEvent.type(screen.getByLabelText('Password'), 'Right@1234');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText(/enter the code sent to your mobile/)).toBeInTheDocument();
+    expect(done).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText('6-digit code'), '654321');
+    await userEvent.click(screen.getByRole('button', { name: 'Verify and sign in' }));
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+    const logins = calls.filter((c) => c.url === '/api/auth/login');
+    expect(logins.map((c) => c.body.otp)).toEqual([undefined, '654321']);
+    expect(logins[1].body.password).toBe('Right@1234');
+  });
+});
+
 describe('staff sign-in form', () => {
   it('validates mobile and password before calling the server, and the password can be shown', async () => {
     const { api, calls } = fakeApi({});

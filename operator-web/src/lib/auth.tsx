@@ -3,7 +3,7 @@ import { ApiClient, HEARTBEAT_MS, IDLE_LIMIT_MS, SessionEnd, UserView } from './
 
 interface AuthState {
   user: UserView | null;
-  login: (phone: string, password: string) => Promise<UserView>;
+  login: (phone: string, password: string, otp?: string) => Promise<UserView>;
   loginWithOtp: (phone: string, otp: string) => Promise<UserView>;
   register: (phone: string, otp: string, fullName: string, password: string, email?: string) => Promise<UserView>;
   logout: () => Promise<void>;
@@ -73,8 +73,8 @@ export function AuthProvider({ api, children, sessionGuard = false, idleLimitMs 
       localStorage.setItem('rb.lastUser', u.fullName);
     }).catch(() => { /* 401 handled by client */ });
   }, [api]);
-  const login = useCallback(async (phone: string, password: string) => {
-    const t = await api.login(phone, password);
+  const login = useCallback(async (phone: string, password: string, otp?: string) => {
+    const t = await api.login(phone, password, otp);
     setSessionEnded(null);
     setUser(t.user);
     return t.user;

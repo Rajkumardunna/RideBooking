@@ -218,6 +218,14 @@ public final class BusRepositories {
         /** Admin overview across all trips (newest first). */
         List<ResaleListing> findTop200ByOrderByCreatedAtDesc();
         List<ResaleListing> findTop200ByStatusOrderByCreatedAtDesc(String status);
+        /** Same list for a city-limited admin: trips whose route starts or ends in one of their cities. */
+        @Query("""
+            select l from ResaleListing l where (cast(:status as string) is null or l.status = :status)
+              and l.tripId in (select t.id from BusTrip t where t.routeId in
+                (select r.id from BusRoute r where r.fromCityId in :cities or r.toCityId in :cities))
+            order by l.createdAt desc
+            """)
+        List<ResaleListing> newestInCities(String status, Collection<Long> cities, org.springframework.data.domain.Pageable page);
     }
 
     public interface WaitlistRepository extends JpaRepository<WaitlistEntry, Long> {

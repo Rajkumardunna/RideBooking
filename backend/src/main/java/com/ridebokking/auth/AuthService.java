@@ -109,6 +109,33 @@ public class AuthService {
         return issueOtp(newPhone, PURPOSE_CHANGE_PHONE, p);
     }
 
+    /** OTP purpose of the second step of an admin password sign-in. Never sent through the public send endpoint. */
+    public static final String PURPOSE_ADMIN_LOGIN = "ADMIN_LOGIN";
+
+    /** True when an admin can really receive a code: a real SMS provider, or the key-protected look-up on testing/DEV. */
+    public boolean adminCodesDeliverable() {
+        return switch (otpPolicy.current().mode()) {
+            case SMS -> !notifications.smsIsTestOnly();
+            case TEST -> otpPolicy.devLookupEnabled();
+            default -> false;
+        };
+    }
+
+    /** Second step of an admin sign-in: without a code, sends one and answers OTP_REQUIRED; with a code, checks it. */
+    private void adminSecondStep(User u, String otp) {
+        if (otp != null && !otp.isBlank()) {
+            verifyOtp(u.getPhone(), PURPOSE_ADMIN_LOGIN, otp.trim());
+            return;
+        }
+        try {
+            issueOtp(u.getPhone(), PURPOSE_ADMIN_LOGIN, otpPolicy.current());
+        } catch (ApiException e) {
+            if (!"OTP_RESEND_WAIT".equals(e.getCode())) throw e; // the code sent a moment ago still works
+        }
+        throw new ApiException(HttpStatus.FORBIDDEN, "OTP_REQUIRED",
+                "Admin account: enter the code sent to your mobile, on the Admin portal.");
+    }
+
     /** Checks and consumes the code sent by {@link #sendPhoneChangeOtp}. */
     public void verifyPhoneChangeOtp(String newPhone, String code) {
         verifyOtp(newPhone, PURPOSE_CHANGE_PHONE, code);
@@ -134,7 +161,9 @@ public class AuthService {
                     "We cannot send SMS codes right now. Please sign in with your password or contact support.");
         }
 
-        String fixed = p.mode() == OtpPolicy.Mode.TEST ? otpPolicy.fixedTestCode() : null;
+        boolean admin = target.isAdmin();
+        // Admin accounts always get a random code: the shared tester code must not open them.
+        String fixed = p.mode() == OtpPolicy.Mode.TEST && !admin ? otpPolicy.fixedTestCode() : null;
         String code = fixed != null ? fixed : Refs.digits(p.length());
         Instant expires = Instant.now().plus(Duration.ofMinutes(p.validMinutes()));
         // A resend makes every older code for this number and purpose unusable.
@@ -170,7 +199,9 @@ public class AuthService {
         }
         // TEST mode sends no SMS, so on testing/DEV servers the code is returned for the sign-in screen to show, unless
         // Super Admin switched otp.show_code_on_screen off. Production never runs TEST mode and never returns the code.
-        String shown = props.isNonProduction() && p.mode() == OtpPolicy.Mode.TEST && otpPolicy.showCodeOnScreen() ? code : null;
+        // Admin accounts have their own setting (default off): their code is read on the admin page "Verification codes".
+        boolean onScreen = admin ? otpPolicy.showAdminCodeOnScreen() : otpPolicy.showCodeOnScreen();
+        String shown = props.isNonProduction() && p.mode() == OtpPolicy.Mode.TEST && onScreen ? code : null;
         return new SendOtpResponse(sent, p.mode().name(), p.validMinutes(), p.resendCooldownSeconds(), shown);
     }
 
@@ -276,6 +307,7 @@ public class AuthService {
         }
         checkCanLogin(u);
         clearLock(u);
+        if (u.isAdmin() && otpPolicy.adminTwoStep()) adminSecondStep(u, req.otp());
         return issueTokens(u, req.device(), ip);
     }
 
@@ -290,6 +322,9 @@ public class AuthService {
     @Transactional(noRollbackFor = ApiException.class)
     public TokenResponse loginWithOtp(OtpLoginRequest req, String ip) {
         User u = users.findByPhone(req.phone()).orElseThrow(() -> ApiException.unauthorized("Mobile number is not registered"));
+        if (u.isAdmin() && otpPolicy.adminTwoStep()) {
+            throw ApiException.forbidden("Admin accounts sign in with password and code. Please use your password first.");
+        }
         verifyOtp(req.phone(), "LOGIN", req.otp());
         checkCanLogin(u);
         return issueTokens(u, req.device(), ip);

@@ -72,6 +72,13 @@ public abstract class IntegrationTestBase {
     protected ResultActions putJson(String url, String token, Object body) throws Exception { return call(put(url), token, body); }
     protected ResultActions deleteJson(String url, String token, Object body) throws Exception { return call(delete(url), token, body); }
 
+    /** The newest code of a number, from the key-protected look-up (admin codes are never in the send answer). */
+    protected String devCode(String phone, String purpose) throws Exception {
+        return read(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/api/dev/otp?phone=" + phone + "&purpose=" + purpose).header("X-RB-Dev-Key", "testing-dev-key"))
+                .andExpect(status().isOk()), "$.otp");
+    }
+
     protected static <T> T read(ResultActions r, String path) throws Exception {
         return JsonPath.read(r.andReturn().getResponse().getContentAsString(), path);
     }

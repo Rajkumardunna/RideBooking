@@ -16,6 +16,7 @@ import com.ridebokking.security.CurrentUser;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -230,8 +231,12 @@ public class BusAdminController {
     @GetMapping("/resale")
     public List<ResaleListing> resale(@RequestParam(required = false) Long tripId, @RequestParam(required = false) String status) {
         if (tripId != null) {
+            checkTripCity(tripId);
             return resale.findByTripIdAndStatusIn(tripId, List.of(ResaleListing.ACTIVE, ResaleListing.LOCKED, ResaleListing.SOLD,
                     ResaleListing.CANCELLED, ResaleListing.EXPIRED));
+        }
+        if (scope.isCityLimited()) {
+            return resale.newestInCities(status == null || status.isBlank() ? null : status.trim().toUpperCase(), scope.queryCities(), PageRequest.of(0, 200));
         }
         return status == null || status.isBlank() ? resale.findTop200ByOrderByCreatedAtDesc()
                 : resale.findTop200ByStatusOrderByCreatedAtDesc(status.trim().toUpperCase());
@@ -254,11 +259,21 @@ public class BusAdminController {
                 .toList();
     }
 
+    /** Operators whose base city is one of the admin's cities (same rule as the operator list); null = all operators. */
+    private Set<Long> myOperatorIds() {
+        List<Long> cities = scope.cityFilter();
+        if (cities == null) return null;
+        return operatorRepo.findAllByOrderByCreatedAtDesc().stream()
+                .filter(o -> o.getBaseCityId() != null && cities.contains(o.getBaseCityId()))
+                .map(BusOperator::getId).collect(java.util.stream.Collectors.toSet());
+    }
+
     // ---- analytics and settlements ----
     @GetMapping("/analytics")
     public List<BusBusinessService.Analytics> analytics(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return business.allOperators(from, to);
+        Set<Long> mine = myOperatorIds();
+        return business.allOperators(from, to).stream().filter(a -> mine == null || mine.contains(a.operatorId())).toList();
     }
 
     /** Convenience fee + GST collected by RideBooking on bus tickets (Super Admin). Dates are IST, default this month. */
@@ -270,7 +285,10 @@ public class BusAdminController {
     }
 
     @GetMapping("/settlements")
-    public List<OperatorSettlement> settlements(@RequestParam(required = false) Long operatorId) { return business.settlements(operatorId); }
+    public List<OperatorSettlement> settlements(@RequestParam(required = false) Long operatorId) {
+        Set<Long> mine = myOperatorIds();
+        return business.settlements(operatorId).stream().filter(s -> mine == null || mine.contains(s.getOperatorId())).toList();
+    }
 
     public record SettlementRequest(Long operatorId, @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {}
@@ -309,6 +327,7 @@ public class BusAdminController {
     public CorporateMember addMember(@PathVariable Long id, @RequestBody MemberRequest r) { return business.addMember(id, r.phone(), r.role(), CurrentUser.id()); }
 
     @GetMapping("/corporate/{id}/invoice")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPPORT_ADMIN')")
     public BusBusinessService.Invoice invoice(@PathVariable Long id) { return business.invoice(id, CurrentUser.id(), true); }
 
     // ---- insurance partners (configuration only; insurance sale is BLOCKED until a real partner is integrated) ----

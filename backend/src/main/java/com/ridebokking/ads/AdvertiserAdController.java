@@ -21,8 +21,10 @@ public class AdvertiserAdController {
     private final AdvertiserAdService service;
     private final AdImageStorage storage;
     private final AdVideos videos;
+    private final AdUploads uploads;
 
-    public AdvertiserAdController(AdvertiserAdService service, AdImageStorage storage, AdVideos videos) {
+    public AdvertiserAdController(AdvertiserAdService service, AdImageStorage storage, AdVideos videos, AdUploads uploads) {
+        this.uploads = uploads;
         this.service = service;
         this.storage = storage;
         this.videos = videos;
@@ -55,15 +57,13 @@ public class AdvertiserAdController {
     /** Upload an ad video (MP4, size and seconds from Admin settings). Returns {"url": "/api/public/ad-videos/..."}. */
     @PostMapping(value = "/api/ads/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, String> uploadVideo(@RequestParam("file") MultipartFile file) {
-        CurrentUser.id();
-        return Map.of("url", videos.save(file));
+        return Map.of("url", uploads.save(CurrentUser.id(), AdVideos.FOLDER, file.getSize(), () -> videos.save(file)));
     }
 
     /** Upload an ad photo (advertisers and Admin). Returns {"url": "/api/public/ad-images/..."}. */
     @PostMapping(value = "/api/ads/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, String> uploadImage(@RequestParam("file") MultipartFile file) {
-        CurrentUser.id();
-        return Map.of("url", storage.saveImage(file));
+        return Map.of("url", uploads.save(CurrentUser.id(), AdImageStorage.IMAGES, file.getSize(), () -> storage.saveImage(file)));
     }
 
     @PostMapping("/api/ads")

@@ -191,9 +191,10 @@ export class ApiClient {
 
   private emitLogout() { this.listeners.forEach((f) => f()); }
 
-  async login(phone: string, password: string): Promise<TokenResponse> {
+  /** `otp`: second step of an admin sign-in, after the server answered OTP_REQUIRED and sent a code. */
+  async login(phone: string, password: string, otp?: string): Promise<TokenResponse> {
     const t = await this.request<TokenResponse>('POST', '/api/auth/login', {
-      phone, password, device: { deviceId: 'web-' + this.key, deviceName: 'Web dashboard', platform: 'WEB' },
+      phone, password, ...(otp ? { otp } : {}), device: { deviceId: 'web-' + this.key, deviceName: 'Web dashboard', platform: 'WEB' },
     }, { auth: false });
     this.saveTokens(t);
     this.startedNow();

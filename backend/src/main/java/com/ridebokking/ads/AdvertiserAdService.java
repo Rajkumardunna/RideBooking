@@ -48,9 +48,11 @@ public class AdvertiserAdService {
     private final AdImageStorage storage;
     private final AuditService audit;
     private final AdVideos videos;
+    private final AdUploads uploads;
 
     public AdvertiserAdService(AdvertiserAdRepository ads, AdPlanRepository plans, HomeBannerRepository banners, CityRepository cities,
-                               SettingsService settings, AdImageStorage storage, AuditService audit, AdVideos videos) {
+                               SettingsService settings, AdImageStorage storage, AuditService audit, AdVideos videos, AdUploads uploads) {
+        this.uploads = uploads;
         this.videos = videos;
         this.ads = ads;
         this.plans = plans;
@@ -255,7 +257,7 @@ public class AdvertiserAdService {
         if (AdvertiserAd.CONFIRMED.equals(a.getPaymentStatus()) || AdvertiserAd.REJECTED.equals(a.getReviewStatus())) {
             throw ApiException.conflict("ALREADY_CHECKED", "This payment is already checked");
         }
-        a.setPaymentProof(storage.saveProof(file));
+        a.setPaymentProof(uploads.save(userId, AdImageStorage.PROOFS, file.getSize(), () -> storage.saveProof(file)));
         a.setUpdatedAt(Instant.now());
         return view(a, false);
     }

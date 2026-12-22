@@ -31,6 +31,9 @@ public class OtpPolicy {
     public static final String KEY_MAX_SENDS_PER_HOUR = "otp.max_sends_per_hour";
     public static final String KEY_SHOW_CODE_ON_SCREEN = "otp.show_code_on_screen";
 
+    public static final String KEY_SHOW_ADMIN_CODE = "otp.show_admin_code_on_screen";
+    public static final String KEY_ADMIN_TWO_STEP = "auth.admin_two_step_enabled";
+
     /** Effective values for one request. */
     public record Effective(Mode mode, TestStrategy testStrategy, int length, int validMinutes, int maxAttempts,
                             int resendCooldownSeconds, int maxSendsPerHour) {}
@@ -39,6 +42,9 @@ public class OtpPolicy {
     private final SettingsService settings;
     private final Mode envMode;
     private final TestStrategy strategy;
+
+    @org.springframework.beans.factory.annotation.Value("${RB_ADMIN_TWO_STEP_OFF:false}")
+    private boolean twoStepOff;
 
     public OtpPolicy(AppProperties props, SettingsService settings) {
         this.props = props;
@@ -68,6 +74,19 @@ public class OtpPolicy {
      */
     public boolean showCodeOnScreen() {
         return props.isNonProduction() && settings.getBool(KEY_SHOW_CODE_ON_SCREEN, true);
+    }
+
+    /** The same for admin accounts: a separate setting, default off, because the code opens an admin account. */
+    public boolean showAdminCodeOnScreen() {
+        return showCodeOnScreen() && settings.getBool(KEY_SHOW_ADMIN_CODE, false);
+    }
+
+    /**
+     * Admin accounts need password + code. RB_ADMIN_TWO_STEP_OFF=true on the server is the way back in when SMS
+     * stops working and no admin is signed in.
+     */
+    public boolean adminTwoStep() {
+        return !twoStepOff && settings.getBool(KEY_ADMIN_TWO_STEP, false);
     }
 
     /** Modes the environment permits. Production: SMS and DISABLED only. */

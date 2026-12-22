@@ -202,6 +202,14 @@ public class SettingsService {
                 int n = Integer.parseInt(v);
                 if (n < 3 || n > 120) throw ApiException.badRequest("VALIDATION_FAILED", "Video length must be 3 to 120 seconds");
             }
+            case "ads.upload_daily_limit" -> {
+                int n = Integer.parseInt(v);
+                if (n < 1 || n > 1000) throw ApiException.badRequest("VALIDATION_FAILED", "Use 1 to 1000 uploads");
+            }
+            case "ads.unused_upload_days" -> {
+                int n = Integer.parseInt(v);
+                if (n < 0 || n > 365) throw ApiException.badRequest("VALIDATION_FAILED", "Use 0 (never) to 365 days");
+            }
             case "app.apk_url" -> {
                 if (!v.equals("-") && !v.matches("https?://[^\\s]+")) throw ApiException.badRequest("INVALID_URL", "Use a full link starting with https://");
             }

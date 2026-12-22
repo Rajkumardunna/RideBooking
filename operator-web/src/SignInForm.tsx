@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import type { UserView } from './lib/api';
-import { otpNotice } from './lib/api';
+import { ApiError, otpNotice } from './lib/api';
 import { EnvBadge } from './ui/EnvBadge';
 import { useAuth } from './lib/auth';
 import { Field, TextField, errorText } from './ui/components';
@@ -41,6 +41,8 @@ export function SignInForm({ heading, notice, onSignedIn, initialPhone = '', chi
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [codeSent, setCodeSent] = useState(false);
+  /** Admin 2-step sign-in: the password was right and the server sent a code. */
+  const [secondStep, setSecondStep] = useState(false);
   const [testCode, setTestCode] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -54,7 +56,7 @@ export function SignInForm({ heading, notice, onSignedIn, initialPhone = '', chi
   }, [wait]);
 
   const switchTo = (m: Mode) => {
-    setMode(m); setErrors({}); setInfo(''); setCode(''); setCodeSent(false); setTestCode(null); setWait(0);
+    setMode(m); setErrors({}); setInfo(''); setCode(''); setCodeSent(false); setSecondStep(false); setTestCode(null); setWait(0);
   };
   const run = async (fn: () => Promise<void>) => {
     if (busy) return; // one request at a time: no double submits
@@ -65,6 +67,21 @@ export function SignInForm({ heading, notice, onSignedIn, initialPhone = '', chi
     if (PHONE.test(phone)) return true;
     setErrors({ phone: 'Enter a valid 10-digit mobile number' });
     return false;
+  };
+  /** Password sign-in. An admin account may answer OTP_REQUIRED: then the form asks for the code. */
+  const passwordSignIn = async (otp?: string) => {
+    let u: UserView;
+    try {
+      u = await login(phone, password, otp);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== 'OTP_REQUIRED') throw err;
+      setSecondStep(true);
+      setCode('');
+      setWait(RESEND_SECONDS);
+      setInfo(err.message);
+      return;
+    }
+    await onSignedIn?.(u);
   };
   const sendCode = () => {
     if (!checkPhone() || wait > 0) return;
@@ -83,8 +100,9 @@ export function SignInForm({ heading, notice, onSignedIn, initialPhone = '', chi
     if (!checkPhone()) return;
     if (mode === 'password') {
       if (password.length < 8) { setErrors({ password: 'Password has at least 8 characters' }); return; }
+      if (secondStep && !/^[0-9]{6}$/.test(code)) { setErrors({ code: 'Enter the 6-digit code' }); return; }
       setErrors({});
-      return run(async () => { const u = await login(phone, password); await onSignedIn?.(u); });
+      return run(() => passwordSignIn(secondStep ? code : undefined));
     }
     if (!codeSent) return sendCode();
     if (!/^[0-9]{6}$/.test(code)) { setErrors({ code: 'Enter the 6-digit code' }); return; }
@@ -106,7 +124,7 @@ export function SignInForm({ heading, notice, onSignedIn, initialPhone = '', chi
   };
 
   const title = mode === 'password' ? heading : mode === 'otp' ? 'Sign in with a code' : 'Reset your password';
-  const action = mode === 'password' ? (busy ? 'Signing in…' : 'Sign in')
+  const action = mode === 'password' ? (busy ? 'Signing in…' : secondStep ? 'Verify and sign in' : 'Sign in')
     : !codeSent ? (busy ? 'Sending…' : 'Send code')
       : mode === 'otp' ? (busy ? 'Checking…' : 'Verify and sign in') : (busy ? 'Saving…' : 'Save new password');
 
@@ -118,10 +136,20 @@ export function SignInForm({ heading, notice, onSignedIn, initialPhone = '', chi
       {notice && !errors.form && !info && <div className="alert alert-bad" role="alert">{notice}</div>}
       {errors.form && <div className="alert alert-bad" role="alert">{errors.form}</div>}
       {info && !errors.form && <div className="alert alert-info" role="status">{info}</div>}
-      <TextField label="Mobile number" inputMode="numeric" autoComplete="tel-national" value={phone} disabled={codeSent}
+      <TextField label="Mobile number" inputMode="numeric" autoComplete="tel-national" value={phone} disabled={codeSent || secondStep}
         onChange={(v) => setPhone(v.replace(/\D/g, '').slice(0, 10))} error={errors.phone} placeholder="10-digit number" />
-      {mode === 'password' && (
+      {mode === 'password' && !secondStep && (
         <PasswordField label="Password" value={password} onChange={setPassword} error={errors.password} autoComplete="current-password" />
+      )}
+      {secondStep && (
+        <>
+          <TextField label="6-digit code" inputMode="numeric" autoComplete="one-time-code" value={code}
+            onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} error={errors.code} />
+          <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} disabled={wait > 0 || busy}
+            onClick={() => { setErrors({}); void run(() => passwordSignIn()); }}>
+            {wait > 0 ? `Send again in ${wait} s` : 'Send a new code'}
+          </button>
+        </>
       )}
       {mode !== 'password' && codeSent && (
         <>
@@ -141,7 +169,7 @@ export function SignInForm({ heading, notice, onSignedIn, initialPhone = '', chi
       )}
       <button className="btn btn-primary" type="submit" disabled={busy}>{action}</button>
       <div className="row small" style={{ justifyContent: 'space-between' }}>
-        {mode === 'password'
+        {mode === 'password' && !secondStep
           ? <><button type="button" className="btn btn-ghost btn-sm" onClick={() => switchTo('otp')}>Sign in with OTP</button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => switchTo('reset')}>Forgot password?</button></>
           : <button type="button" className="btn btn-ghost btn-sm" onClick={() => switchTo('password')}>Back to password sign-in</button>}

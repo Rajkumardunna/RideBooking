@@ -123,7 +123,8 @@ class RoleLoginAndAccessIT extends IntegrationTestBase {
 
         // No password exists that anyone knows: sign-in fails until the person sets one with OTP.
         passwordLogin(phone, TestAccounts.PASSWORD).andExpect(status().isUnauthorized());
-        String code = read(postJson("/api/auth/otp/send", null, Map.of("phone", phone, "purpose", "RESET_PASSWORD")), "$.testOtp");
+        postJson("/api/auth/otp/send", null, Map.of("phone", phone, "purpose", "RESET_PASSWORD")).andExpect(status().isOk());
+        String code = devCode(phone, "RESET_PASSWORD");
         postJson("/api/auth/password/reset", null, Map.of("phone", phone, "otp", code, "newPassword", "MyOwn@2026")).andExpect(status().isOk());
         var signedIn = passwordLogin(phone, "MyOwn@2026").andExpect(status().isOk());
         List<String> signedInRoles = read(signedIn, "$.user.roles");

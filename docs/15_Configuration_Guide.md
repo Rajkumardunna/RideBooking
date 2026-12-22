@@ -129,3 +129,15 @@ OFF by default. Bus tickets only.
 
 Before turning it on, set `min_days_after_dob` to 1 or more. With 0, a person can enter today as the birthday and use the offer at once.
 Refunds are a % of what was paid for the ticket, after the discount.
+
+### Security settings (Super Admin, categories AUTH and ADS)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `otp.show_admin_code_on_screen` | false | Show the code of Super/City/Support Admin accounts on the sign-in screen. Leave off; read codes in Admin > Verification codes |
+| `auth.admin_two_step_enabled` | false | Admins need password and a code. Refuses to turn on while codes cannot reach admins |
+| `auth.logout_others_on_password_change` | true | A password change signs out the person's other devices |
+| `ads.upload_daily_limit` | 20 | Ad files one person can upload in 24 hours (Super Admin has no limit) |
+| `ads.unused_upload_days` | 3 | Days before an ad file used by no ad is deleted; 0 = never |
+
+Server variable `RB_ADMIN_TWO_STEP_OFF=true` (restart needed) turns 2-step off when admins are locked out, for example because SMS stopped. Remove it after signing in.

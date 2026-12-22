@@ -25,7 +25,8 @@ class AdminUserManagementIT extends IntegrationTestBase {
 
     /** The new admin sets their own password through the existing OTP flow, then signs in. */
     private String setPasswordAndSignIn(String phone, String password) throws Exception {
-        String code = read(postJson("/api/auth/otp/send", null, Map.of("phone", phone, "purpose", "RESET_PASSWORD")), "$.testOtp");
+        postJson("/api/auth/otp/send", null, Map.of("phone", phone, "purpose", "RESET_PASSWORD")).andExpect(status().isOk());
+        String code = devCode(phone, "RESET_PASSWORD");
         postJson("/api/auth/password/reset", null, Map.of("phone", phone, "otp", code, "newPassword", password)).andExpect(status().isOk());
         return read(passwordLogin(phone, password).andExpect(status().isOk()), "$.accessToken");
     }

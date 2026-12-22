@@ -32,8 +32,11 @@ public class AccountController {
     private com.ridebokking.common.settings.SettingsService settings;
 
     private final com.ridebokking.auth.EmailVerificationService emailVerification;
+    private final com.ridebokking.common.settings.SettingsService settings;
 
-    public AccountController(UserRepository users, UserSessionRepository sessions, PasswordEncoder encoder, AuditService audit, com.ridebokking.auth.EmailVerificationService emailVerification) {
+    public AccountController(UserRepository users, UserSessionRepository sessions, PasswordEncoder encoder, AuditService audit, com.ridebokking.auth.EmailVerificationService emailVerification,
+                             com.ridebokking.common.settings.SettingsService settings) {
+        this.settings = settings;
         this.emailVerification = emailVerification;
         this.users = users;
         this.sessions = sessions;
@@ -109,7 +112,11 @@ public class AccountController {
         }
         u.setPasswordHash(encoder.encode(req.newPassword()));
         u.setUpdatedAt(Instant.now());
-        users.save(u);
+        users.saveAndFlush(u);
+        // A lost or shared phone must not stay signed in after the password is changed (Admin setting, default on).
+        if (settings.getBool("auth.logout_others_on_password_change", true)) {
+            sessions.revokeOthers(u.getId(), CurrentUser.require().sessionId(), Instant.now());
+        }
         audit.record(u.getId(), "PASSWORD_CHANGED", "USER", u.getId(), null, null, null);
         return Map.of("ok", true);
     }

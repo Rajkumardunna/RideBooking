@@ -34,10 +34,13 @@ public class AdminSystemController {
     private final NotificationRepository notifications;
     private final com.ridebokking.geo.AdminScope adminScope;
     private final com.ridebokking.auth.OtpPolicy otpPolicy;
+    private final com.ridebokking.auth.AuthService auth;
 
     public AdminSystemController(SettingsService settings, AuditLogRepository auditLogs, AuditService audit,
                                  NotificationTemplateRepository templates, NotificationRepository notifications,
-                                 com.ridebokking.geo.AdminScope adminScope, com.ridebokking.auth.OtpPolicy otpPolicy) {
+                                 com.ridebokking.geo.AdminScope adminScope, com.ridebokking.auth.OtpPolicy otpPolicy,
+                                 com.ridebokking.auth.AuthService auth) {
+        this.auth = auth;
         this.adminScope = adminScope;
         this.otpPolicy = otpPolicy;
         this.settings = settings;
@@ -69,6 +72,15 @@ public class AdminSystemController {
                 throw com.ridebokking.common.ApiException.badRequest("OTP_MODE_NOT_ALLOWED",
                         "Allowed OTP modes here: " + otpPolicy.allowedModes());
             }
+        }
+        if (com.ridebokking.auth.OtpPolicy.KEY_ADMIN_TWO_STEP.equals(key) && "true".equalsIgnoreCase(r.value().trim())
+                && !auth.adminCodesDeliverable()) {
+            throw ApiException.badRequest("ADMIN_CODES_NOT_DELIVERABLE",
+                    "Admins cannot receive codes on this server yet, so this would lock every admin out. Set up SMS first.");
+        }
+        if (com.ridebokking.auth.OtpPolicy.KEY_MODE.equals(key) && otpPolicy.adminTwoStep()) {
+            throw ApiException.badRequest("TURN_TWO_STEP_OFF_FIRST",
+                    "Turn off auth.admin_two_step_enabled before changing the OTP mode, so no admin is locked out.");
         }
         return settings.update(key, r.value(), CurrentUser.id(), r.reason());
     }

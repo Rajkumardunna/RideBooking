@@ -71,3 +71,10 @@ scripts are in a separate folder that production never loads.
 | Database backups | Use managed PostgreSQL (AWS RDS) automatic backups + point-in-time recovery; test a restore |
 | Monitoring | `/actuator/health` exists; add CloudWatch/alerts in production |
 | Penetration test | Needed before Live release |
+
+## 10. Admin account protection (22-Dec-2026)
+
+- One-time codes of admin accounts are not returned to the sign-in screen, and the shared tester code never works for them.
+- Optional 2-step sign-in for admins (password, then a code). Settings and the lock-out variable are in the Configuration Guide.
+- City Admins see bus analytics, settlements and resale lists of their own cities only.
+- A password change signs out other devices. Ad uploads have a daily limit per person.

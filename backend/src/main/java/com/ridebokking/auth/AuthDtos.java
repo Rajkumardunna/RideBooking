@@ -32,7 +32,8 @@ public final class AuthDtos {
             String referralCode,
             DeviceInfo device) {}
 
-    public record LoginRequest(@NotBlank String phone, @NotBlank String password, DeviceInfo device) {}
+    /** otp: only for admin accounts while auth.admin_two_step_enabled is on (second step, after OTP_REQUIRED). */
+    public record LoginRequest(@NotBlank String phone, @NotBlank String password, @Size(max = 8) String otp, DeviceInfo device) {}
 
     public record OtpLoginRequest(@NotBlank String phone, @NotBlank String otp, DeviceInfo device) {}
 
