@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ridebokking/core/models.dart';
 import 'package:ridebokking/features/bus/bus_search_screen.dart';
 import 'package:ridebokking/features/home/home_shell.dart';
+import 'package:ridebokking/features/local/local_ride_screen.dart';
+import 'package:ridebokking/features/local/place_search.dart';
 
 import 'helpers.dart';
 
@@ -80,6 +82,10 @@ void main() {
     expect(find.byKey(const Key('service_friendly')), findsOneWidget);
     expect(find.text('Bus tickets'), findsOneWidget);
     expect(find.text('Rides in your city'), findsOneWidget);
+    // The server did not name the vehicles: all three show.
+    for (final v in ['BIKE', 'AUTO', 'CAB']) {
+      expect(find.byKey(Key('home_vehicle_$v')), findsOneWidget);
+    }
 
     // Location line and From filled with the nearest bus city.
     expect(find.text('Eluru, Andhra Pradesh'), findsOneWidget);
@@ -117,6 +123,63 @@ void main() {
     // The route is remembered for next time.
     expect(s.prefs.lastBusFrom, '1|Eluru');
     expect(s.prefs.lastBusTo, '2|Hyderabad');
+  });
+
+  testWidgets('LocalRide card: only vehicles with a fare; a vehicle opens the drop search and stays selected', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2424);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    final s = await makeState(prefs: {'language': 'en'}, client: fakeServer((r) async {
+      final p = r.url.path;
+      if (p == '/api/public/cities') {
+        return _ok([
+          {..._city(2, 'Hyderabad', 'Telangana', 17.385, 78.4867, friendly: false), 'localRideVehicles': ['BIKE', 'CAB']},
+        ]);
+      }
+      if (p == '/api/public/places/search') return _ok([{'name': 'Charminar', 'address': 'Hyderabad', 'lat': 17.3616, 'lng': 78.4747}]);
+      if (p == '/api/public/localride/estimate') {
+        Map<String, Object> opt(String v, int total) =>
+            {'vehicleType': v, 'open': true, 'availableDrivers': 1, 'pickupEtaMinutes': 3, 'fare': {'total': total}};
+        return _ok({'cityId': 2, 'cityName': 'Hyderabad', 'distanceKm': 4, 'tripMinutes': 12, 'options': [opt('BIKE', 50), opt('CAB', 150)]});
+      }
+      return null;
+    }));
+    await s.loadServiceCities();
+    s.setServiceLocation(17.39, 78.48);
+    await tester.pumpWidget(wrap(s, const Scaffold(body: CustomerHome())));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byKey(const Key('home_vehicle_BIKE')), findsOneWidget);
+    expect(find.byKey(const Key('home_vehicle_CAB')), findsOneWidget);
+    expect(find.byKey(const Key('home_vehicle_AUTO')), findsNothing);
+    expect(find.byKey(const Key('service_friendly')), findsNothing);
+
+    // Fixed steps: the "finding your location" spinner on the ride screen never settles in a test.
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    }
+
+    await tester.tap(find.byKey(const Key('home_vehicle_CAB')));
+    await settle();
+    // "Where to?" is open: choose a drop, then a pickup (no GPS in the test).
+    Future<void> choose() async {
+      await tester.enterText(find.byType(TextField), 'char');
+      await tester.pump(const Duration(milliseconds: 500));
+      await settle();
+      await tester.tap(find.widgetWithText(ListTile, 'Charminar'));
+      await settle();
+    }
+
+    expect(find.byType(PlaceSearchScreen), findsOneWidget);
+    await choose();
+    expect(find.descendant(of: find.byKey(const Key('drop_field')), matching: find.text('Charminar')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('pickup_field')));
+    await settle();
+    await choose();
+    final cab = tester.widget<RadioListTileLike>(find.widgetWithText(RadioListTileLike, 'Cab'));
+    expect(cab.selected, isTrue);
   });
 
   testWidgets('swap exchanges From and To', (tester) async {

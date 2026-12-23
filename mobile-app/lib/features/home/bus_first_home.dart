@@ -11,8 +11,8 @@ import '../bus/bus_search_screen.dart';
 import '../friendly/friendly_home_screen.dart';
 import '../local/local_ride_screen.dart';
 
-// Bus-first customer home (Dec 2026): the bus search card comes first, then recent searches, then a small
-// "Rides in your city" card for LocalRide and FriendlyRide. Every text is a translation key, so Admin >
+// Bus-first customer home (Dec 2026): the bus search card comes first, then recent searches, then the LocalRide
+// card and a small FriendlyRide tile. Every text is a translation key, so Admin >
 // Languages > Translations can change it. Shown only while BookTheBus is on for some city (Admin > Cities).
 
 /// A home section heading with an optional action on the right ("Clear", "Open map", "View all").
@@ -479,30 +479,26 @@ class _HomeRecentSearchesState extends State<HomeRecentSearches> {
   }
 }
 
-/// "Rides in your city": a "Where are you going?" row (LocalRide) and two small LocalRide / FriendlyRide tiles.
+/// Bike · Auto · Cab, only the types that have a fare near the user (Admin > Pricing).
+String localKinds(BuildContext context, List<String> vehicles) =>
+    vehicles.isEmpty ? context.tr('home_rides_title') : vehicles.map((v) => context.tr('vehicle_$v')).join(' · ');
+
+/// LocalRide as a full card like the bus card (where to, vehicles, "Find a ride"), then a FriendlyRide tile.
 /// Each part follows its Admin > Cities switch; with both off nothing is shown.
 class HomeRidesCard extends StatelessWidget {
   const HomeRidesCard({super.key});
-
-  void _open(BuildContext context, Widget screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
   @override
   Widget build(BuildContext context) {
     final sv = context.watch<AppState>().services;
     if (!sv.localRide && !sv.friendlyRide) return const SizedBox.shrink();
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final tiles = <Widget>[
-      if (sv.localRide)
-        _RideTile(
-          key: const Key('service_local'),
-          color: RbService.local,
-          icon: Icons.two_wheeler_rounded,
-          title: 'LocalRide',
-          subtitle: context.tr('local_kinds'),
-          onTap: () => _open(context, const LocalRideScreen()),
-        ),
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (sv.localRide) ...[
+        const SizedBox(height: RbSpace.md),
+        HomeLocalRideCard(vehicles: sv.localVehicles),
+        const SizedBox(height: 12),
+      ] else
+        HomeSectionHead(context.tr('home_rides_title')),
       if (sv.friendlyRide)
         _RideTile(
           key: const Key('service_friendly'),
@@ -510,59 +506,137 @@ class HomeRidesCard extends StatelessWidget {
           icon: Icons.groups_2_rounded,
           title: 'FriendlyRide',
           subtitle: context.tr('friendly_short'),
-          onTap: () => _open(context, const FriendlyHomeScreen()),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FriendlyHomeScreen())),
         ),
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      HomeSectionHead(
-        context.tr('home_rides_title'),
-        action: sv.localRide ? context.tr('home_open_map') : null,
-        onAction: () => _open(context, const LocalRideScreen()),
+    ]);
+  }
+}
+
+/// The big LocalRide card. "Where are you going?", a vehicle or "Find a ride" open the drop search with the
+/// phone's location as pickup; "Open map" opens the booking map.
+class HomeLocalRideCard extends StatelessWidget {
+  const HomeLocalRideCard({super.key, required this.vehicles});
+  final List<String> vehicles;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final line = dark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE3E6EA);
+    void open(LocalRideScreen screen) => Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    void book([String? vehicle]) => open(LocalRideScreen(askDrop: true, vehicleType: vehicle));
+
+    return Container(
+      key: const Key('service_local'),
+      padding: const EdgeInsets.all(RbSpace.md),
+      decoration: BoxDecoration(
+        color: dark ? RbColors.cardDark : Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: line),
+        boxShadow: RbShadow.card(context),
       ),
-      Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: dark ? RbColors.cardDark : Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: dark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE3E6EA)),
-          boxShadow: RbShadow.card(context),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (sv.localRide) ...[
-            Material(
-              color: dark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF1F2F4),
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                key: const Key('where_to'),
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => _open(context, const LocalRideScreen()),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(children: [
-                    const Icon(Icons.search_rounded, color: RbService.local),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(context.tr('where_to'), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                        Text(context.tr('home_where_to_sub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
-                      ]),
-                    ),
-                    Icon(Icons.arrow_forward_rounded, color: cs.primary),
-                  ]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // ---- title
+        Row(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: RbService.local, borderRadius: BorderRadius.circular(13)),
+            child: const Icon(Icons.two_wheeler_rounded, color: Colors.white),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr('home_local_title'),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text(context.tr('home_rides_title'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+            ]),
+          ),
+          TextButton(key: const Key('home_local_map'), onPressed: () => open(const LocalRideScreen()), child: Text(context.tr('home_open_map'))),
+        ]),
+        const SizedBox(height: 12),
+
+        // ---- where to
+        Material(
+          color: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: line)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const Key('where_to'),
+            onTap: book,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              child: Row(children: [
+                const Icon(Icons.location_on_outlined, color: RbColors.danger),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(context.tr('where_to'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 18, color: cs.outline)),
                 ),
-              ),
+                const Icon(Icons.search_rounded),
+              ]),
             ),
-            const SizedBox(height: 10),
-          ],
+          ),
+        ),
+
+        // ---- vehicles with a fare in this city
+        if (vehicles.isNotEmpty) ...[
+          const SizedBox(height: 10),
           Row(children: [
-            for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              Expanded(child: tiles[i]),
+            for (final v in vehicles) ...[
+              if (v != vehicles.first) const SizedBox(width: 10),
+              Expanded(child: _VehicleTile(key: Key('home_vehicle_$v'), type: v, onTap: () => book(v))),
             ],
           ]),
-        ]),
+        ],
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 54,
+          child: FilledButton(
+            key: const Key('home_find_ride'),
+            style: FilledButton.styleFrom(
+                foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+            onPressed: book,
+            child: Text(context.tr('home_find_ride'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _VehicleTile extends StatelessWidget {
+  const _VehicleTile({super.key, required this.type, required this.onTap});
+  final String type;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: RbService.local.withValues(alpha: dark ? 0.22 : 0.12),
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            child: Column(children: [
+              Icon(vehicleIcon(type), size: 32, color: RbService.local),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(context.tr('vehicle_$type'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              ),
+            ]),
+          ),
+        ),
       ),
-    ]);
+    );
   }
 }
 

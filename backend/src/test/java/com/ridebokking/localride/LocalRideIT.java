@@ -392,4 +392,24 @@ class LocalRideIT extends RideITBase {
         ResultActions after = postJson("/api/localride/estimate", c, estimate).andExpect(status().isOk());
         assertEquals(List.of(true), read(after, "$.options[?(@.vehicleType=='CAB')].open"));
     }
+
+    /** The app's LocalRide card shows only vehicle types with an active fare (Admin > Pricing). */
+    @Test
+    void publicCitiesListTheVehicleTypesWithAnActiveFare() throws Exception {
+        String admin = login(TestAccounts.SUPER_ADMIN);
+        String at = "$[?(@.code=='HYD')].localRideVehicles[*]";
+        List<Map<String, Object>> rows = read(get("/api/admin/localride/fares", admin), "$[?(@.vehicleType=='AUTO')]");
+        List<Integer> hyd = read(get("/api/public/cities", null), "$[?(@.code=='HYD')].id");
+        Map<String, Object> auto = new java.util.HashMap<>(rows.stream().filter(r -> hyd.get(0).equals(r.get("cityId"))).findFirst().orElseThrow());
+        assertEquals(List.of("BIKE", "AUTO", "CAB"), read(get("/api/public/cities", null), at));
+        auto.put("reason", "vehicle list test");
+        auto.put("active", false);
+        try {
+            putJson("/api/admin/localride/fares", admin, auto).andExpect(status().isOk());
+            assertEquals(List.of("BIKE", "CAB"), read(get("/api/public/cities", null), at));
+        } finally {
+            auto.put("active", true);
+            putJson("/api/admin/localride/fares", admin, auto).andExpect(status().isOk());
+        }
+    }
 }

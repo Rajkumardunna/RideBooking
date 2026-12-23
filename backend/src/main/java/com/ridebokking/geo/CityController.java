@@ -4,12 +4,16 @@ import com.ridebokking.common.ApiException;
 import com.ridebokking.common.audit.AuditService;
 import com.ridebokking.geo.GeoRepositories.CityRepository;
 import com.ridebokking.geo.GeoRepositories.ServiceAreaRepository;
+import com.ridebokking.localride.FareConfig;
+import com.ridebokking.localride.LocalRideRepositories.FareConfigRepository;
 import com.ridebokking.security.CurrentUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -17,24 +21,33 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class CityController {
 
+    private static final List<String> VEHICLE_ORDER = List.of("BIKE", "AUTO", "CAB");
+
     private final CityRepository cities;
     private final ServiceAreaRepository areas;
     private final AdminScope scope;
     private final AuditService audit;
+    private final FareConfigRepository fares;
 
-    public CityController(CityRepository cities, ServiceAreaRepository areas, AdminScope scope, AuditService audit) {
+    public CityController(CityRepository cities, ServiceAreaRepository areas, AdminScope scope, AuditService audit, FareConfigRepository fares) {
         this.cities = cities;
         this.areas = areas;
         this.scope = scope;
         this.audit = audit;
+        this.fares = fares;
     }
 
     // ---------- Public ----------
 
     @GetMapping("/api/public/cities")
     public List<City> list(@RequestParam(required = false) String q) {
-        return q == null || q.isBlank() ? cities.findByActiveTrueOrderByNameAsc()
+        List<City> found = q == null || q.isBlank() ? cities.findByActiveTrueOrderByNameAsc()
                 : cities.findByActiveTrueAndNameContainingIgnoreCaseOrderByNameAsc(q.trim());
+        Map<Long, List<String>> vehicles = fares.findByActiveTrue().stream()
+                .sorted(Comparator.comparingInt(f -> VEHICLE_ORDER.indexOf(f.getVehicleType())))
+                .collect(Collectors.groupingBy(FareConfig::getCityId, Collectors.mapping(FareConfig::getVehicleType, Collectors.toList())));
+        found.forEach(c -> c.setLocalRideVehicles(vehicles.getOrDefault(c.getId(), List.of())));
+        return found;
     }
 
     @GetMapping("/api/public/cities/popular")

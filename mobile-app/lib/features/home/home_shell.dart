@@ -249,7 +249,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
           color: RbService.local,
           icon: Icons.two_wheeler_rounded,
           title: 'LocalRide',
-          subtitle: context.tr('local_kinds'),
+          subtitle: localKinds(context, sv.localVehicles),
           onTap: () => _open(const LocalRideScreen()),
         ),
       if (sv.bus)

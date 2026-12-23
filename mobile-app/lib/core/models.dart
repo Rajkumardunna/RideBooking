@@ -262,7 +262,7 @@ class AppNotification {
 
 class City {
   City(this.id, this.name, this.state, this.code, this.lat, this.lng,
-      {this.busEnabled = true, this.friendlyRideEnabled = true, this.localRideEnabled = true});
+      {this.busEnabled = true, this.friendlyRideEnabled = true, this.localRideEnabled = true, this.localRideVehicles});
   final int id;
   final String name;
   final String state;
@@ -275,9 +275,13 @@ class City {
   final bool friendlyRideEnabled;
   final bool localRideEnabled;
 
+  /// LocalRide vehicle types with a fare in Admin > Pricing (BIKE, AUTO, CAB). Null = the server did not say.
+  final List<String>? localRideVehicles;
+
   factory City.fromJson(Map<String, dynamic> j) =>
       City(toInt(j['id']), '${j['name']}', '${j['state'] ?? ''}', '${j['code'] ?? ''}', toDouble(j['latitude']), toDouble(j['longitude']),
           busEnabled: j['busEnabled'] != false,
           friendlyRideEnabled: j['friendlyRideEnabled'] != false,
-          localRideEnabled: j['localRideEnabled'] != false);
+          localRideEnabled: j['localRideEnabled'] != false,
+          localRideVehicles: (j['localRideVehicles'] as List?)?.map((v) => '$v').toList());
 }

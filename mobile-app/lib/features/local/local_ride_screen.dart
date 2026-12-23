@@ -43,7 +43,13 @@ IconData vehicleIcon(String t) => switch (t) {
 /// LocalRide booking: search or pick pickup and drop (address search, current location, saved places, or the map),
 /// see the route, distance and fares for BIKE/AUTO/CAB from the backend, then book.
 class LocalRideScreen extends StatefulWidget {
-  const LocalRideScreen({super.key});
+  const LocalRideScreen({super.key, this.vehicleType, this.askDrop = false});
+
+  /// Vehicle chosen on the home card (BIKE, AUTO, CAB): selected in the fare list when it is running now.
+  final String? vehicleType;
+
+  /// Open the "Where to?" search straight away (home card); pickup is the phone's location meanwhile.
+  final bool askDrop;
   @override
   State<LocalRideScreen> createState() => _LocalRideScreenState();
 }
@@ -65,7 +71,13 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
   @override
   void initState() {
     super.initState();
+    _type = widget.vehicleType;
     _locate();
+    if (widget.askDrop) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _search(false);
+      });
+    }
   }
 
   void _move(LatLng p, double zoom) {
@@ -99,19 +111,21 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
     setState(() {
       _locating = false;
       _pickup = PickedPlace(name: context.tr('current_location'), address: place.address, point: here);
-      _mapSets = null;
+      if (_mapSets == true) _mapSets = null; // keep "tap the map for the drop" when that was just chosen
     });
     _changed();
   }
 
   /// Opens the address search for pickup ([pickup] = true) or drop.
   Future<void> _search(bool pickup) async {
+    final s = context.read<AppState>();
+    final here = s.lat == null || s.lng == null ? null : LatLng(s.lat!, s.lng!);
     final picked = await Navigator.push<PickedPlace>(
       context,
       MaterialPageRoute(
         builder: (_) => PlaceSearchScreen(
           title: context.tr(pickup ? 'pickup_where' : 'drop_where'),
-          near: (_pickup ?? _drop)?.point,
+          near: (_pickup ?? _drop)?.point ?? here,
         ),
       ),
     );
@@ -186,9 +200,10 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
       setState(() {
         _estimate = r as Map<String, dynamic>;
         final opts = (_estimate!['options'] as List).cast<Map<String, dynamic>>();
-        // Pick the first vehicle type that is running now (outside service hours a type is shown but cannot be chosen).
-        final open = opts.where((o) => o['open'] != false).toList();
-        _type = open.isEmpty ? null : '${open.first['vehicleType']}';
+        // Keep the chosen vehicle type if it is running now, else the first one that is
+        // (outside service hours a type is shown but cannot be chosen).
+        final open = opts.where((o) => o['open'] != false).map((o) => '${o['vehicleType']}').toList();
+        if (!open.contains(_type)) _type = open.isEmpty ? null : open.first;
       });
     } catch (e) {
       if (mounted) setState(() => _estimateError = errorText(context, e));

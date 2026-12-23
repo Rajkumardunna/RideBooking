@@ -1,8 +1,10 @@
 package com.ridebokking.geo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -33,4 +35,11 @@ public class City {
     private boolean friendlyRideEnabled = true;
     private boolean localRideEnabled;
     private Instant createdAt = Instant.now();
+    /**
+     * LocalRide vehicle types with an active fare in this city (Admin > Pricing), in the order BIKE, AUTO, CAB.
+     * Not a column: filled only by the public city list, so the app shows only vehicles that can be booked.
+     */
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<String> localRideVehicles;
 }

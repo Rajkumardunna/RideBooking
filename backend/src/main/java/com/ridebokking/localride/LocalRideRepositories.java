@@ -17,6 +17,7 @@ public final class LocalRideRepositories {
     public interface FareConfigRepository extends JpaRepository<FareConfig, Long> {
         Optional<FareConfig> findByCityIdAndVehicleType(Long cityId, String vehicleType);
         List<FareConfig> findByCityIdAndActiveTrueOrderByVehicleTypeAsc(Long cityId);
+        List<FareConfig> findByActiveTrue();
         List<FareConfig> findAllByOrderByCityIdAscVehicleTypeAsc();
     }
 

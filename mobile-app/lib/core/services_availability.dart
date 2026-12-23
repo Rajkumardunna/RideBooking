@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 import 'models.dart';
 
 /// Which services the customer app shows (home tiles, "Where are you going?", My Trips tabs).
@@ -7,7 +9,7 @@ import 'models.dart';
 /// Comes from the Admin > Cities switches ("BookTheBus on", "FriendlyRide on", "LocalRide on") of the active cities
 /// in /api/public/cities. The backend still refuses a booking where a service is off; this only hides it.
 class ServiceAvailability {
-  const ServiceAvailability({this.bus = true, this.friendlyRide = true, this.localRide = true});
+  const ServiceAvailability({this.bus = true, this.friendlyRide = true, this.localRide = true, this.localVehicles = allVehicles});
 
   /// Before the city list has loaded, or when it could not be loaded: show everything (the old behaviour).
   static const all = ServiceAvailability();
@@ -19,6 +21,11 @@ class ServiceAvailability {
   final bool friendlyRide;
   final bool localRide;
 
+  static const allVehicles = ['BIKE', 'AUTO', 'CAB'];
+
+  /// LocalRide vehicle types offered near the user (Admin > Pricing: an active fare), in the order Bike, Auto, Cab.
+  final List<String> localVehicles;
+
   /// Rules:
   /// - BookTheBus is between cities (any From city), so it shows while at least one active city has it on.
   /// - LocalRide and FriendlyRide start where the user is. With a known location they show only when a city
@@ -28,19 +35,26 @@ class ServiceAvailability {
     if (cities.isEmpty) return all;
     final known = lat != null && lng != null && !(lat == 0 && lng == 0);
     final near = known ? cities.where((c) => distanceKm(lat, lng, c.lat, c.lng) <= nearbyKm).toList() : cities;
+    final local = near.where((c) => c.localRideEnabled).toList();
+    // A city whose vehicles are not known (older server) counts as having all of them.
+    final vehicles = local.isEmpty
+        ? allVehicles
+        : allVehicles.where((v) => local.any((c) => c.localRideVehicles?.contains(v) ?? true)).toList();
     return ServiceAvailability(
       bus: cities.any((c) => c.busEnabled),
       friendlyRide: near.any((c) => c.friendlyRideEnabled),
-      localRide: near.any((c) => c.localRideEnabled),
+      localRide: local.isNotEmpty,
+      localVehicles: vehicles,
     );
   }
 
   @override
   bool operator ==(Object other) =>
-      other is ServiceAvailability && other.bus == bus && other.friendlyRide == friendlyRide && other.localRide == localRide;
+      other is ServiceAvailability && other.bus == bus && other.friendlyRide == friendlyRide && other.localRide == localRide &&
+      listEquals(other.localVehicles, localVehicles);
 
   @override
-  int get hashCode => Object.hash(bus, friendlyRide, localRide);
+  int get hashCode => Object.hash(bus, friendlyRide, localRide, Object.hashAll(localVehicles));
 }
 
 /// Straight-line distance in km (haversine).
