@@ -108,7 +108,7 @@ public class FcmPushSender implements ChannelSender {
         Map<String, String> d = data == null ? Map.of() : data;
         boolean offer = "RIDE_OFFER".equals(d.get("type"));
         Map<String, Object> androidNotification = new java.util.LinkedHashMap<>();
-        androidNotification.put("channel_id", offer ? RIDE_OFFER_CHANNEL : GENERAL_CHANNEL);
+        androidNotification.put("channel_id", offer ? offerChannel(d.get("channel")) : GENERAL_CHANNEL);
         androidNotification.put("sound", "default");
         if (offer) {
             androidNotification.put("notification_priority", "PRIORITY_MAX");
@@ -125,6 +125,11 @@ public class FcmPushSender implements ChannelSender {
         if (!d.isEmpty()) m.put("data", d);
         m.put("android", android);
         return m;
+    }
+
+    /** The ringing channel for the ringtone chosen in Admin (see RideRingtones.channel), or the first app version's channel. */
+    private static String offerChannel(String c) {
+        return c != null && c.matches(RIDE_OFFER_CHANNEL + "[a-z_]{0,60}") ? c : RIDE_OFFER_CHANNEL;
     }
 
     private synchronized String accessToken() {

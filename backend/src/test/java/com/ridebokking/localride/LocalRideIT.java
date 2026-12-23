@@ -121,6 +121,23 @@ class LocalRideIT extends RideITBase {
             assertEquals(a.id(), offersOf(rideId).get(0).getDriverUserId());
 
             String aToken = login(a.phone());
+            // The request tells the app how to ring (Admin settings) and how many seconds are left
+            get("/api/driver/localride/offer", aToken).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ring.tone").value("OLD_PHONE_BELL")).andExpect(jsonPath("$.ring.volume").value("ALARM"))
+                    .andExpect(jsonPath("$.ring.vibrate").value(true)).andExpect(jsonPath("$.ring.fullScreen").value(true))
+                    .andExpect(jsonPath("$.timeoutSeconds").value(30))
+                    .andExpect(jsonPath("$.secondsLeft").value(org.hamcrest.Matchers.allOf(
+                            org.hamcrest.Matchers.greaterThan(15), org.hamcrest.Matchers.lessThanOrEqualTo(30))));
+            String su = login(TestAccounts.SUPER_ADMIN);
+            putJson("/api/admin/settings/localride.ring.tone", su, Map.of("value", "LOUD", "reason", "IT"))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_VALUE"));
+            try {
+                putJson("/api/admin/settings/localride.ring.tone", su, Map.of("value", "DIGITAL_RING", "reason", "IT")).andExpect(status().isOk());
+                get("/api/driver/localride/offer", aToken).andExpect(jsonPath("$.ring.tone").value("DIGITAL_RING"));
+                get("/api/driver/online/check", aToken).andExpect(status().isOk()).andExpect(jsonPath("$.ring.tone").value("DIGITAL_RING"));
+            } finally {
+                settings.update("localride.ring.tone", "OLD_PHONE_BELL", admin, "IT: restore");
+            }
             long offerId = readLong(get("/api/driver/localride/offer", aToken).andExpect(status().isOk()), "$.offerId");
             postJson("/api/driver/localride/offers/" + offerId + "/reject", aToken, null).andExpect(status().isOk());
             assertEquals(b.id(), offersOf(rideId).get(1).getDriverUserId());

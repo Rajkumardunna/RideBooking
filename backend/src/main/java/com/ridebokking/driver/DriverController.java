@@ -24,13 +24,15 @@ public class DriverController {
     private final SubscriptionService subscriptions;
     private final EarningsService earnings;
     private final DriverRepositories.VehicleRepository vehicles;
+    private final com.ridebokking.localride.RideRingtones ringtones;
 
     public DriverController(DriverService drivers, SubscriptionService subscriptions, EarningsService earnings,
-                            DriverRepositories.VehicleRepository vehicles) {
+                            DriverRepositories.VehicleRepository vehicles, com.ridebokking.localride.RideRingtones ringtones) {
         this.drivers = drivers;
         this.subscriptions = subscriptions;
         this.earnings = earnings;
         this.vehicles = vehicles;
+        this.ringtones = ringtones;
     }
 
     public record StartRequest(@NotNull Long cityId) {}
@@ -93,7 +95,8 @@ public class DriverController {
     @GetMapping("/online/check")
     public Map<String, Object> onlineCheck() {
         List<String> problems = drivers.onlineProblems(drivers.profileOrThrow(CurrentUser.id()));
-        return Map.of("canGoOnline", problems.isEmpty(), "problems", problems);
+        return Map.of("canGoOnline", problems.isEmpty(), "problems", problems,
+                "ring", ringtones.current());
     }
 
     @PostMapping("/location")

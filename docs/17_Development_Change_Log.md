@@ -198,3 +198,11 @@ Simple English. Newest entries at the bottom of each day.
 - **Fix:** website security header (`infrastructure/dev/security-headers.inc`) allows ad videos from the API and the YouTube player; before, the hosted site blocked them.
 - **Fix:** long route names no longer spill out of the "Popular bus routes" boxes.
 - **Test:** the money end-to-end test pauses the test operator's price rules, so the result does not depend on the weekday.
+
+### Driver ride request rings like a phone call (23-Dec-2026)
+- A new LocalRide request rings in a loop, vibrates and opens over the lock screen until the driver accepts or rejects, or the request ends.
+- Admin > Operations > Driver ringtone (Super Admin): listen, choose Old Phone Bell, Digital Ring or the phone's own ringtone, or upload an own ringtone (MP3, M4A, OGG, WAV). Drivers get the choice with the next request.
+- Admin > System Configuration > LOCALRIDE: `localride.ring.upload_max_mb`, `localride.ring.volume` (ALARM also rings on silent), `localride.ring.vibrate`, `localride.ring.full_screen`.
+- Driver screen: "Hear the ring", and a card when notifications, full screen alerts or battery settings can silence requests.
+- The countdown uses the seconds given by the server, so a wrong phone clock does not stop the ring.
+- **Files:** migration `V37__driver_ride_ring.sql`, `localride/RideRingtones.java`, `RingtonePage.tsx`, `RideRing.kt`, `ride_ring.dart`, `driver_home_screen.dart`, `SystemPages.tsx`. Package `flutter_ringtone_player` removed.

@@ -59,6 +59,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
     private final PaymentService payments;
     private final EarningsService earnings;
     private final SettingsService settings;
+    private final RideRingtones ringtones;
     private final NotificationService notifications;
     private final AuditService audit;
     private final com.ridebokking.realtime.RealtimePublisher realtime;
@@ -66,7 +67,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
     public LocalRideService(LocalRideRepository rides, RideOfferRepository offers, RideLocationPointRepository points,
                             FareConfigRepository fares, ServiceAreaRepository areas, CityRepository cities,
                             DriverProfileRepository profiles, VehicleRepository vehicles, DriverService drivers, UserRepository users,
-                            MatchingService matching, PaymentService payments, EarningsService earnings, SettingsService settings,
+                            MatchingService matching, PaymentService payments, EarningsService earnings, SettingsService settings, RideRingtones ringtones,
                             NotificationService notifications, AuditService audit, com.ridebokking.realtime.RealtimePublisher realtime) {
         this.realtime = realtime;
         this.rides = rides;
@@ -83,6 +84,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         this.payments = payments;
         this.earnings = earnings;
         this.settings = settings;
+        this.ringtones = ringtones;
         this.notifications = notifications;
         this.audit = audit;
     }
@@ -288,6 +290,10 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("offerId", o.getId());
             m.put("expiresAt", o.getExpiresAt());
+            // Seconds, not only a time: a driver phone with a wrong clock must still ring and count down correctly.
+            m.put("secondsLeft", Math.max(0, java.time.Duration.between(Instant.now(), o.getExpiresAt()).toSeconds()));
+            m.put("timeoutSeconds", java.time.Duration.between(o.getOfferedAt(), o.getExpiresAt()).toSeconds());
+            m.put("ring", ringtones.current());
             m.put("distanceToPickupKm", o.getDistanceKm());
             m.put("rideId", r.getId());
             m.put("vehicleType", r.getVehicleType());

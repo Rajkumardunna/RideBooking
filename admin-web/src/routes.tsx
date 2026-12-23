@@ -11,6 +11,7 @@ import { PaymentsPage } from './pages/PaymentPages';
 import { BookingsPage, PricingPage } from './pages/RidePages';
 import { ChatbotPage, LanguagesPage, SosPage, SupportPage } from './pages/SupportPages';
 import { AuditPage, SettingsPage } from './pages/SystemPages';
+import { RingtonePage } from './pages/RingtonePage';
 import { SiteContentPage } from './pages/SiteContentPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { AuthPolicyPage, DevCodesPage } from './pages/AuthPages';
@@ -30,6 +31,7 @@ export const ROUTES: Record<string, React.ComponentType> = {
   '/routes': RoutesPage,
   '/pricing': PricingPage,
   '/bookings': BookingsPage,
+  '/driver-ringtone': RingtonePage,
   '/sos': SosPage,
   '/support': SupportPage,
   '/chatbot': ChatbotPage,

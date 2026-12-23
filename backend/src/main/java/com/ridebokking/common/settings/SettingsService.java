@@ -140,6 +140,14 @@ public class SettingsService {
                 BigDecimal p = new BigDecimal(v);
                 if (p.signum() < 0 || p.compareTo(BigDecimal.valueOf(10000)) > 0) throw ApiException.badRequest("INVALID_AMOUNT", "Use an amount from 0 to 10000");
             }
+            case "localride.ring.tone" -> {
+                if (!v.matches(com.ridebokking.localride.RideRingtones.TONE_PATTERN)) throw ApiException.badRequest("INVALID_VALUE", "Choose a ringtone in Operations > Driver ringtone");
+            }
+            case "localride.ring.volume" -> oneOf(v, "ALARM", "RING");
+            case "localride.ring.upload_max_mb" -> {
+                int n = Integer.parseInt(v);
+                if (n < 1 || n > 10) throw ApiException.badRequest("VALIDATION_FAILED", "Use 1 to 10 MB");
+            }
             case "bus.fee_gst.split", "bus.ticket_gst.split" -> oneOf(v, "AUTO", "CGST_SGST", "IGST", "SINGLE");
             case "bus.ticket_gst.applies_to" -> oneOf(v, "ALL", "AC", "NON_AC");
             case "bus.ticket_gst.base" -> oneOf(v, "AFTER_DISCOUNT", "FULL_FARE");

@@ -20,7 +20,7 @@ function clientWithRoles(roles: string[], fetchFn: typeof fetch = async () => ne
 
 describe('role-based navigation and guard', () => {
   it('has all 32 admin sections (27 + Admin User Management + Banner Ads + Ad requests + Ad plans + Website content)', () => {
-    expect(ALL_NAV_ITEMS.length).toBe(32);
+    expect(ALL_NAV_ITEMS.length).toBe(33);
   });
   it('City Admin does not see money/platform admin pages', () => {
     const labels = visibleNav(['CUSTOMER', 'CITY_ADMIN']).flatMap((g) => g.items.map((i) => i.label));
@@ -32,7 +32,7 @@ describe('role-based navigation and guard', () => {
     expect(labels).not.toContain('Audit Logs');
   });
   it('Super Admin sees everything', () => {
-    expect(visibleNav(['SUPER_ADMIN']).flatMap((g) => g.items).length).toBe(32);
+    expect(visibleNav(['SUPER_ADMIN']).flatMap((g) => g.items).length).toBe(33);
   });
   it('RequireRole hides content from other roles', () => {
     render(<AuthProvider api={clientWithRoles(['SUPPORT_ADMIN'])}><RequireRole roles={['SUPER_ADMIN']}><p>secret</p></RequireRole></AuthProvider>);

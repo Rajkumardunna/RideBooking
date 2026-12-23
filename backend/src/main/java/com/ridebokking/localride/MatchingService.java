@@ -44,6 +44,7 @@ public class MatchingService {
     private final LocalRideRepository rides;
     private final RideOfferRepository offers;
     private final SettingsService settings;
+    private final RideRingtones ringtones;
     private final NotificationService notifications;
     private final RideSafety safety;
     private final com.ridebokking.realtime.RealtimePublisher realtime;
@@ -52,13 +53,14 @@ public class MatchingService {
     private jakarta.persistence.EntityManager em;
 
     public MatchingService(NamedParameterJdbcTemplate jdbc, LocalRideRepository rides, RideOfferRepository offers,
-                           SettingsService settings, NotificationService notifications, RideSafety safety,
+                           SettingsService settings, RideRingtones ringtones, NotificationService notifications, RideSafety safety,
                            PlatformTransactionManager txManager, com.ridebokking.realtime.RealtimePublisher realtime) {
         this.realtime = realtime;
         this.jdbc = jdbc;
         this.rides = rides;
         this.offers = offers;
         this.settings = settings;
+        this.ringtones = ringtones;
         this.notifications = notifications;
         this.safety = safety;
         this.tx = new TransactionTemplate(txManager);
@@ -147,7 +149,7 @@ public class MatchingService {
                         + ride.getEstFare() + "."), "New ride request", "{message}",
                 // Push data: the driver app rings and opens the request even when the phone is locked (Firebase set up)
                 java.util.Map.of("type", "RIDE_OFFER", "offerId", String.valueOf(o.getId()), "rideId", String.valueOf(ride.getId()),
-                        "vehicleType", String.valueOf(ride.getVehicleType()), "expiresAt", o.getExpiresAt().toString()));
+                        "channel", ringtones.channel(), "vehicleType", String.valueOf(ride.getVehicleType()), "expiresAt", o.getExpiresAt().toString()));
         return o;
     }
 

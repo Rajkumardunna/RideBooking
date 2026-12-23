@@ -32,6 +32,7 @@ export const NAV: NavGroup[] = [
   ] },
   { title: 'Operations', items: [
     { path: '/bookings', label: 'Bookings & Rides', icon: 'ticket', roles: ALL_ADMINS },
+    { path: '/driver-ringtone', label: 'Driver ringtone', icon: 'bell', roles: [SUPER] },
     { path: '/sos', label: 'SOS & Safety', icon: 'alert', roles: [SUPER, SUPPORT] },
     { path: '/support', label: 'Support Tickets', icon: 'mail', roles: [SUPER, SUPPORT] },
     { path: '/chatbot', label: 'Chatbot', icon: 'chat', roles: [SUPER, SUPPORT] },

@@ -4,8 +4,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.location.LocationManager
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -13,17 +11,26 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        createNotificationChannels()
-    }
+    private var rideRing: RideRing? = null
 
-    /** Location state for currentPosition() in sos_screen.dart: the phone's Location switch, and network (Wi-Fi) location. */
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        rideRing = RideRing(this, flutterEngine.dartExecutor.binaryMessenger)
+        // Location state for currentPosition() in sos_screen.dart: the phone's Location switch, and network (Wi-Fi) location.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ridebokking/location").setMethodCallHandler { call, result ->
             if (call.method == "state") result.success(locationState()) else result.notImplemented()
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        rideRing?.dispose()
+        rideRing = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        createNotificationChannels()
     }
 
     private fun locationState(): Map<String, Boolean> {
@@ -35,30 +42,16 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Push channels (Android 8+). "ride_offers": a new LocalRide request for a driver, with the phone's ringtone,
-     * vibration and lock-screen visibility, so it is heard on a locked phone. "general": every other notification.
-     * The server picks the channel (FcmPushSender). Creating a channel again does nothing.
+     * Push channel (Android 8+) for every notification except ride requests; those ring on their own channel,
+     * made by [RideRing] from the ringtone chosen in Admin. Creating a channel again does nothing.
      */
     private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = getSystemService(NotificationManager::class.java) ?: return
-        val offers = NotificationChannel("ride_offers", "Ride requests", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "New ride requests for drivers (rings)"
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 800, 400, 800, 400, 800)
-            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
-            setSound(
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
-        }
-        val general = NotificationChannel("general", "Trips and updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Booking, ride and payment updates"
-        }
-        nm.createNotificationChannel(offers)
-        nm.createNotificationChannel(general)
+        nm.createNotificationChannel(
+            NotificationChannel("general", "Trips and updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Booking, ride and payment updates"
+            }
+        )
     }
 }

@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -24,6 +22,7 @@ import 'driver_friendly.dart';
 import 'driver_keep_alive.dart';
 import 'driver_money.dart';
 import 'driver_onboarding.dart';
+import 'ride_ring.dart';
 
 /// Driver mode home. Loads /api/driver/profile and shows: start registration, onboarding, or the dashboard.
 class DriverHomeScreen extends StatefulWidget {
@@ -93,7 +92,7 @@ class DriverDashboard extends StatefulWidget {
   State<DriverDashboard> createState() => _DriverDashboardState();
 }
 
-class _DriverDashboardState extends State<DriverDashboard> {
+class _DriverDashboardState extends State<DriverDashboard> with WidgetsBindingObserver {
   Timer? _offerTimer;
   Timer? _locTimer;
   Timer? _tick;
@@ -104,6 +103,14 @@ class _DriverDashboardState extends State<DriverDashboard> {
   int _todayKey = 0;
   // The offer we are ringing for (null = silent). Ringing stops on accept / reject / expiry / leaving the screen.
   Object? _ringingFor;
+  // The offer the driver already answered (or whose time is over): never ring for it again.
+  Object? _silenced;
+  late final _ring = RideRing(server: context.read<AppState>().api.baseUrl);
+  Object? _ringSettings;
+  // What the phone still blocks: notifications, full_screen, battery (see RideRing.prepare).
+  List<String> _ringMissing = const [];
+  Timer? _testRing;
+  final _scroll = ScrollController();
   Map<String, dynamic>? _myPos;
   final _keepAlive = DriverKeepAlive();
   StreamSubscription<Map<String, dynamic>>? _pushSub;
@@ -115,12 +122,19 @@ class _DriverDashboardState extends State<DriverDashboard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // A ride request push while the app is open: check for the offer at once instead of waiting for the next poll.
     _pushSub = pushMessages.stream.listen((d) {
       if (d['type'] == 'RIDE_OFFER' && mounted) _pollRide();
     });
     _startLoops();
     _checkProblems();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from the phone's settings: the "allow" card must be right. Also picks up a ringtone changed in Admin.
+    if (state == AppLifecycleState.resumed) unawaited(_checkProblems());
   }
 
   @override
@@ -133,25 +147,83 @@ class _DriverDashboardState extends State<DriverDashboard> {
   void dispose() {
     _pushSub?.cancel();
     _stopLoops();
-    _stopRing();
+    _testRing?.cancel();
+    unawaited(_ring.stop());
+    _scroll.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  /// New ride request: play the phone's ringtone (looping) and vibrate until the driver answers or it expires.
+  /// New ride request: ring like a phone call until the driver answers, the request is gone or its time is over.
   void _updateRing() {
-    final id = _offer?['offerId'];
+    final o = _offer;
+    final id = o?['offerId'];
     if (id == _ringingFor) return;
     _stopRing();
-    if (id == null) return;
+    if (o == null || id == _silenced) return;
+    final left = _secondsLeft(o);
+    if (left <= 0) return;
+    _testRing?.cancel();
+    _testRing = null;
     _ringingFor = id;
-    unawaited(FlutterRingtonePlayer().playRingtone(looping: true, volume: 1.0, asAlarm: false).catchError((_) {}));
-    HapticFeedback.vibrate();
+    unawaited(_ring.start(
+      ring: o['ring'],
+      title: context.tr('new_ride_request'),
+      text: '${Fmt.money(toDouble(o['estFare']))} · ${toDouble(o['distanceToPickupKm']).toStringAsFixed(1)} km · '
+          '${(o['pickup'] as Map?)?['address'] ?? ''}',
+      seconds: left,
+    ));
+    _bringToFront(left);
+  }
+
+  /// The request card must be on screen: scroll to it, or offer a way back when another page of the app is open.
+  void _bringToFront(int seconds) {
+    if (_scroll.hasClients) unawaited(_scroll.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut));
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) return;
+    final nav = Navigator.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: Duration(seconds: seconds),
+        content: Text(context.tr('new_ride_request')),
+        action: SnackBarAction(label: context.tr('view_request'), onPressed: () => nav.popUntil((r) => r == route)),
+      ));
   }
 
   void _stopRing() {
     if (_ringingFor == null) return;
     _ringingFor = null;
-    unawaited(FlutterRingtonePlayer().stop().catchError((_) {}));
+    unawaited(_ring.stop());
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+  }
+
+  int _secondsLeft(Map<String, dynamic> o) => toDate(o['expiresAt'])?.difference(DateTime.now()).inSeconds ?? 0;
+
+  Future<void> _prepareRing() async {
+    final missing = await _ring.prepare(_ringSettings);
+    if (mounted) setState(() => _ringMissing = missing);
+  }
+
+  /// Lets the driver hear the ring: 5 seconds to lock the phone, then 10 seconds of ringing. Tap again to stop.
+  void _toggleTestRing() {
+    if (_testRing != null) {
+      _testRing!.cancel();
+      setState(() => _testRing = null);
+      if (_ringingFor == null) unawaited(_ring.stop());
+      return;
+    }
+    final title = context.tr('test_ring');
+    final text = context.tr('test_ring_text');
+    showInfo(context, context.tr('test_ring_hint'));
+    setState(() {
+      _testRing = Timer(const Duration(seconds: 5), () {
+        unawaited(_ring.start(ring: _ringSettings, title: title, text: text, seconds: 10));
+        _testRing = Timer(const Duration(seconds: 10), () {
+          if (mounted) setState(() => _testRing = null);
+        });
+      });
+    });
   }
 
   void _stopLoops() {
@@ -174,11 +246,9 @@ class _DriverDashboardState extends State<DriverDashboard> {
     _offerTimer ??= Timer.periodic(const Duration(seconds: 3), (_) => _pollRide());
     _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
       if (_offer == null || !mounted) return;
-      final left = toDate(_offer!['expiresAt'])?.difference(DateTime.now()).inSeconds ?? 0;
-      if (left <= 0) {
+      if (_secondsLeft(_offer!) <= 0) {
+        _silenced = _offer!['offerId'];
         _stopRing();
-      } else if (left % 2 == 0) {
-        HapticFeedback.vibrate();
       }
       setState(() {});
     });
@@ -203,8 +273,11 @@ class _DriverDashboardState extends State<DriverDashboard> {
   Future<void> _checkProblems() async {
     try {
       final r = await context.read<AppState>().api.get('/api/driver/online/check') as Map<String, dynamic>;
-      if (mounted) setState(() => _problems = ((r['problems'] as List?) ?? const []).map((e) => '$e').toList());
+      if (!mounted) return;
+      _ringSettings = r['ring'];
+      setState(() => _problems = ((r['problems'] as List?) ?? const []).map((e) => '$e').toList());
     } catch (_) {}
+    if (mounted) await _prepareRing();
   }
 
   Future<void> _sendLocation() async {
@@ -234,6 +307,9 @@ class _DriverDashboardState extends State<DriverDashboard> {
       final cur = await api.get('/api/driver/localride/current') as Map<String, dynamic>;
       final off = _online ? await api.get('/api/driver/localride/offer') as Map<String, dynamic> : <String, dynamic>{};
       if (!mounted) return;
+      // Count down with this phone's clock from the seconds the server gives: the phone's time may be wrong.
+      final left = off['secondsLeft'];
+      if (left is num) off['expiresAt'] = DateTime.now().add(Duration(seconds: left.toInt())).toIso8601String();
       setState(() {
         _current = cur.isEmpty ? null : cur;
         _offer = off.isEmpty ? null : off;
@@ -252,6 +328,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
         return;
       }
       await context.read<AppState>().api.post('/api/driver/online', {'online': v, 'lat': ?pos?.latitude, 'lng': ?pos?.longitude});
+      if (v) await _ring.askNotifications();
       await widget.reload();
       await _checkProblems();
     } catch (e) {
@@ -262,12 +339,18 @@ class _DriverDashboardState extends State<DriverDashboard> {
   }
 
   Future<void> _act(String path, [Object? body]) async {
+    // Quiet at once, also when a poll that started before the tap still brings the same request.
+    final answered = _offer?['offerId'];
+    _silenced = answered;
     _stopRing();
     try {
       await context.read<AppState>().api.post(path, body);
       await _pollRide();
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (!mounted) return;
+      // Not sent (no network): the request is still open, so ring again.
+      if (answered != null && (e is! ApiException || e.status == 0) && _silenced == answered) _silenced = null;
+      showError(context, e);
     }
   }
 
@@ -282,7 +365,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
         await _checkProblems();
         if (mounted) setState(() => _todayKey++);
       },
-      child: ListView(padding: const EdgeInsets.fromLTRB(RbSpace.md, RbSpace.sm, RbSpace.md, RbSpace.md), children: [
+      child: ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(RbSpace.md, RbSpace.sm, RbSpace.md, RbSpace.md), children: [
         _statusHero(),
         if (!_online && _problems.isNotEmpty) ...[
           const SizedBox(height: RbSpace.sm),
@@ -308,6 +391,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
             child: Text(context.tr('subscription_until', {'kind': sub['kind'], 'date': Fmt.date(toDate(sub['endAt']))}), style: t.bodySmall),
           ),
         if (_offer != null) ...[const SizedBox(height: RbSpace.md), _offerCard(_offer!)],
+        if (_online && _offer == null && _current == null) ...[const SizedBox(height: RbSpace.md), _ringCard()],
         if (_current != null) ...[const SizedBox(height: RbSpace.md), _rideCard(_current!)],
         if (_offer == null && _current == null && _online)
           Padding(
@@ -394,6 +478,29 @@ class _DriverDashboardState extends State<DriverDashboard> {
       ]),
     );
   }
+
+  /// Ride request ring: what the phone still blocks (with a button to allow it) and a test.
+  Widget _ringCard() => InfoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final kind in _ringMissing)
+            Row(children: [
+              const Icon(Icons.notifications_off_outlined, color: RbColors.warning),
+              const SizedBox(width: 10),
+              Expanded(child: Text(context.tr('ring_missing_$kind'))),
+              TextButton(
+                key: Key('ring_allow_$kind'),
+                onPressed: () => _ring.openSettings(kind),
+                child: Text(context.tr('allow')),
+              ),
+            ]),
+          TextButton.icon(
+            key: const Key('test_ring'),
+            onPressed: _toggleTestRing,
+            icon: Icon(_testRing == null ? Icons.notifications_active_outlined : Icons.stop_circle_outlined),
+            label: Text(context.tr(_testRing == null ? 'test_ring' : 'stop_ring')),
+          ),
+        ]),
+      );
 
   Widget _menu(IconData i, String t, Widget Function() page) => InfoCard(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

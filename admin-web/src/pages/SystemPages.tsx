@@ -17,6 +17,14 @@ export function checkSettingValue(type: string, value: string): string | null {
   return null;
 }
 
+/** Settings with a fixed list of values: Admin chooses from the list instead of typing. The server checks the same list. */
+export const SETTING_CHOICES: Record<string, { value: string; label: string }[]> = {
+  'localride.ring.volume': [
+    { value: 'ALARM', label: 'Alarm volume (rings on silent too)' },
+    { value: 'RING', label: 'Ringtone volume' },
+  ],
+};
+
 export interface RazorpayStatus { switchOn: boolean; keysConfigured: boolean; testMode?: boolean | null; onlineForCustomers: boolean }
 
 /**
@@ -88,6 +96,9 @@ export function SettingDialog({ setting, onClose, onSaved }: { setting: Setting;
   const toast = useToast();
   const [value, setValue] = useState(setting.value);
   const [err, setErr] = useState<string | undefined>();
+  const choices = setting.valueType === 'BOOLEAN'
+    ? [{ value: 'true', label: 'true (on)' }, { value: 'false', label: 'false (off)' }]
+    : SETTING_CHOICES[setting.key];
   return (
     <ReasonDialog title={'Change ' + setting.key} description={setting.description}
       onCancel={onClose}
@@ -98,8 +109,8 @@ export function SettingDialog({ setting, onClose, onSaved }: { setting: Setting;
         toast('Setting updated');
         onSaved();
       }}>
-      {setting.valueType === 'BOOLEAN'
-        ? <SelectField label="New value" value={value} onChange={setValue} options={[{ value: 'true', label: 'true (on)' }, { value: 'false', label: 'false (off)' }]} />
+      {choices
+        ? <SelectField label="New value" value={value} onChange={setValue} options={choices} />
         : <TextField label={'New value (' + setting.valueType + ')'} value={value} onChange={(v) => { setValue(v); setErr(undefined); }} error={err} />}
       <div className="small muted">Old value: <span className="mono">{setting.value || '(empty)'}</span></div>
     </ReasonDialog>
