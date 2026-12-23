@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:ridebokking/core/models.dart';
@@ -20,6 +22,23 @@ Map<String, Object?> _city(int id, String name, String state, double lat, double
 
 http.Response _ok(Object body) =>
     http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+
+/// A Wi-Fi tablet: no place until Google "Location Accuracy" is on.
+class _TabletGeo extends GeolocatorPlatform {
+  bool accuracyOn = false;
+  @override
+  Future<bool> isLocationServiceEnabled() async => accuracyOn;
+  @override
+  Future<LocationPermission> checkPermission() async => LocationPermission.whileInUse;
+  @override
+  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) => accuracyOn
+      ? Future.value(Position(
+          latitude: 16.70, longitude: 81.09, timestamp: DateTime(2026), accuracy: 30, altitude: 0, altitudeAccuracy: 0,
+          heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0))
+      : Future.error(const LocationServiceDisabledException());
+  @override
+  Future<Position?> getLastKnownPosition({bool forceLocationManager = false}) async => null;
+}
 
 void main() {
   final cities = [
@@ -58,6 +77,29 @@ void main() {
   setUp(() {
     searched = null;
     recentCalls.clear();
+  });
+
+  testWidgets('no location: the reason is shown under the name; a tap fixes it and shows the city', (tester) async {
+    final geo = GeolocatorPlatform.instance = _TabletGeo();
+    const channel = MethodChannel('ridebokking/location');
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async => {'on': true, 'network': geo.accuracyOn});
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final s = await makeState(prefs: {'language': 'en'}, client: fakeServer(server));
+    await s.loadServiceCities();
+
+    await tester.pumpWidget(wrap(s, const Scaffold(body: CustomerHome())));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(); // draw the answer
+    final line = find.byKey(const Key('home_location_problem'));
+    expect(find.descendant(of: line, matching: find.text('Turn on Location Accuracy · Tap')), findsOneWidget);
+
+    geo.accuracyOn = true; // OK on Google's box
+    await tester.tap(line);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(line, findsNothing);
+    expect(find.text('Eluru, Andhra Pradesh'), findsOneWidget);
   });
 
   testWidgets('bus on: bus card comes first, From is the nearest city, rides card below; search sends date and filters',

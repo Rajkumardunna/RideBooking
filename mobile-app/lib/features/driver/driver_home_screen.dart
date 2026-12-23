@@ -214,7 +214,7 @@ class _DriverDashboardState extends State<DriverDashboard> {
       await _postLocation(streamed.latitude, streamed.longitude);
       return;
     }
-    final pos = await currentPosition();
+    final pos = await currentPosition(quiet: true); // every 20 s: never ask anything
     if (pos == null || !mounted) return;
     await _postLocation(pos.latitude, pos.longitude);
   }

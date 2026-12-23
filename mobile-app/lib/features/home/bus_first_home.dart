@@ -10,6 +10,7 @@ import '../../ui/theme.dart';
 import '../bus/bus_search_screen.dart';
 import '../friendly/friendly_home_screen.dart';
 import '../local/local_ride_screen.dart';
+import '../support/sos_screen.dart';
 
 // Bus-first customer home (Dec 2026): the bus search card comes first, then recent searches, then the LocalRide
 // card and a small FriendlyRide tile. Every text is a translation key, so Admin >
@@ -697,12 +698,33 @@ class _RideTile extends StatelessWidget {
 
 /// Small line under the greeting: the nearest active city ("Eluru, Andhra Pradesh"). Nothing until known.
 class HomeCityLine extends StatelessWidget {
-  const HomeCityLine({super.key});
+  const HomeCityLine({super.key, this.problem, this.onFixLocation});
+
+  /// Why there is no location (shown instead of the city; a tap fixes it), or null.
+  final LocationProblem? problem;
+  final VoidCallback? onFixLocation;
   @override
   Widget build(BuildContext context) {
     final c = context.watch<AppState>().nearestCity;
-    if (c == null) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
+    if (problem != null) {
+      return InkWell(
+        key: const Key('home_location_problem'),
+        onTap: onFixLocation,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Icon(Icons.location_off_rounded, size: 16, color: cs.primary),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(context.tr(locationProblemKey(problem)),
+                  maxLines: 2, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w600)),
+            ),
+          ]),
+        ),
+      );
+    }
+    if (c == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Row(children: [

@@ -154,6 +154,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   static const _fallback = LatLng(17.385, 78.4867); // Hyderabad
   LatLng? _here;
   bool _located = false;
+  bool _locating = false;
   LocationProblem? _problem;
   int _refresh = 0;
   // Ads are loaded once per refresh for both the top banner and the Offers row (each load counts views).
@@ -184,11 +185,14 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   /// Back from the phone's Location or app settings: try again if there is still no location.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _located && _here == null) _locate();
+    if (state == AppLifecycleState.resumed && _located && _here == null) _locate(quiet: true);
   }
 
-  Future<void> _locate() async {
-    final p = await currentPosition();
+  Future<void> _locate({bool quiet = false}) async {
+    if (_locating) return;
+    _locating = true;
+    final p = await currentPosition(quiet: quiet);
+    _locating = false;
     if (!mounted) return;
     context.read<AppState>().setServiceLocation(p?.latitude, p?.longitude);
     setState(() {
@@ -286,7 +290,8 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
                 Text(context.tr(_greetingKey()), style: t.bodyMedium),
                 Text(first == null || first.isEmpty ? context.tr('hello_guest') : context.tr('hello_name', {'name': first}),
                     style: t.titleLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (sv.bus) const HomeCityLine(),
+                if (sv.bus)
+                  HomeCityLine(problem: _located && _here == null ? _problem : null, onFixLocation: _fixLocation),
               ]),
             ),
             IconButton.filledTonal(
@@ -447,13 +452,6 @@ void _showGuestSafety(BuildContext context) {
   );
 }
 
-/// Chip text for why no location was found.
-String _problemKey(LocationProblem? problem) => switch (problem) {
-      LocationProblem.denied || LocationProblem.deniedForever => 'location_not_allowed',
-      LocationProblem.noFix => 'location_not_found',
-      _ => 'location_off',
-    };
-
 class _MapHero extends StatelessWidget {
   const _MapHero({required this.here, required this.located, this.problem, required this.fallback, required this.onWhereTo, required this.onRetryLocation});
   final LatLng? here;
@@ -518,7 +516,7 @@ class _MapHero extends StatelessWidget {
                   Icon(here != null ? Icons.my_location_rounded : Icons.location_searching_rounded, size: 16, color: cs.primary),
                   const SizedBox(width: 6),
                   Text(
-                    context.tr(here != null ? 'pickup_current' : (located ? _problemKey(problem) : 'locating')),
+                    context.tr(here != null ? 'pickup_current' : (located ? locationProblemKey(problem) : 'locating')),
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
                   ),
                   if (located && here == null) ...[

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -10,42 +12,89 @@ import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 
 /// Why the last [currentPosition] call found no location, or null when it found one.
-enum LocationProblem { serviceOff, denied, deniedForever, noFix }
+/// [accuracyOff]: the Location switch is on, but Google "Location Accuracy" (Wi-Fi / network location) is off. A
+/// Wi-Fi tablet without GPS then has no way to find its place, although everything looks switched on.
+enum LocationProblem { serviceOff, accuracyOff, denied, deniedForever, noFix }
 
 LocationProblem? lastLocationProblem;
 
+/// The words for [problem] (Admin > Languages > Translations can change them).
+String locationProblemKey(LocationProblem? problem) => switch (problem) {
+      LocationProblem.accuracyOff => 'location_accuracy_off',
+      LocationProblem.denied || LocationProblem.deniedForever => 'location_not_allowed',
+      LocationProblem.noFix => 'location_not_found',
+      _ => 'location_off',
+    };
+
+/// The phone's own answer (MainActivity): is the Location switch on, and is network (Wi-Fi) location on.
+/// The location plugin only says "off" for both cases, so on its own it blames a switch that is on.
+const _locationChannel = MethodChannel('ridebokking/location');
+
+Future<({bool on, bool network})> _locationState() async {
+  try {
+    final m = await _locationChannel.invokeMapMethod<String, bool>('state');
+    if (m != null) return (on: m['on'] ?? false, network: m['network'] ?? false);
+  } catch (_) {/* not Android, or an old build: ask the plugin */}
+  final on = await Geolocator.isLocationServiceEnabled();
+  return (on: on, network: on);
+}
+
 /// Gets the phone location, asking permission if needed. Returns null if not allowed or not found; then
 /// [lastLocationProblem] says why. Indoors, or on a Wi-Fi tablet, an exact (GPS) fix may never come, so it falls back
-/// to an approximate (Wi-Fi / mobile network) fix and then to the phone's last known location.
-Future<Position?> currentPosition() async {
+/// to an approximate (Wi-Fi / mobile network) fix, then to the phone's last known location, then to Android's own
+/// location service. With "Location Accuracy" off, Google's "turn on" box is shown (one tap fixes it).
+/// [quiet]: never shows a permission question or that box (background and automatic retries).
+Future<Position?> currentPosition({bool quiet = false}) async {
   lastLocationProblem = null;
+  final bool network;
   try {
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      lastLocationProblem = LocationProblem.serviceOff;
-      return null;
-    }
     var p = await Geolocator.checkPermission();
-    if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
+    if (p == LocationPermission.denied && !quiet) p = await Geolocator.requestPermission();
     if (p == LocationPermission.denied || p == LocationPermission.deniedForever) {
       lastLocationProblem = p == LocationPermission.deniedForever ? LocationProblem.deniedForever : LocationProblem.denied;
       return null;
     }
+    final state = await _locationState();
+    if (!state.on) {
+      lastLocationProblem = LocationProblem.serviceOff;
+      return null;
+    }
+    network = state.network;
   } catch (_) {
     lastLocationProblem = LocationProblem.noFix;
     return null;
   }
-  for (final (accuracy, seconds) in const [(LocationAccuracy.high, 10), (LocationAccuracy.low, 10)]) {
-    try {
-      return await Geolocator.getCurrentPosition(locationSettings: LocationSettings(accuracy: accuracy))
-          .timeout(Duration(seconds: seconds));
-    } catch (_) {/* try the next, less exact way */}
+  final tries = [
+    if (network) ...const [(LocationAccuracy.high, 10), (LocationAccuracy.low, 10)],
+    // Shows Google's box: give the person time to read it and tap OK.
+    if (!network && !quiet) (LocationAccuracy.high, 45),
+  ];
+  for (final (accuracy, seconds) in tries) {
+    final p = await _tryPosition(LocationSettings(accuracy: accuracy), seconds);
+    if (p != null) return p;
   }
   try {
     final last = await Geolocator.getLastKnownPosition();
     if (last != null) return last;
   } catch (_) {/* none */}
-  lastLocationProblem = LocationProblem.noFix;
+  if (defaultTargetPlatform == TargetPlatform.android) {
+    final p = await _tryPosition(AndroidSettings(accuracy: LocationAccuracy.high, forceLocationManager: true), 8);
+    if (p != null) return p;
+  }
+  var accuracyOff = !network;
+  try {
+    if (accuracyOff) accuracyOff = !(await _locationState()).network; // the person may have just turned it on
+  } catch (_) {/* keep */}
+  lastLocationProblem = accuracyOff ? LocationProblem.accuracyOff : LocationProblem.noFix;
   return null;
+}
+
+Future<Position?> _tryPosition(LocationSettings settings, int seconds) async {
+  try {
+    return await Geolocator.getCurrentPosition(locationSettings: settings).timeout(Duration(seconds: seconds));
+  } catch (_) {
+    return null; // try the next way
+  }
 }
 
 /// Opens what fixes [problem]: the phone's Location switch, or this app's permission page.
