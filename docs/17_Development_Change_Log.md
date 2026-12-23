@@ -199,6 +199,8 @@ Simple English. Newest entries at the bottom of each day.
 - **Fix:** long route names no longer spill out of the "Popular bus routes" boxes.
 - **Test:** the money end-to-end test pauses the test operator's price rules, so the result does not depend on the weekday.
 
+## 23-Dec-2026
+
 ### Driver ride request rings like a phone call (23-Dec-2026)
 - A new LocalRide request rings in a loop, vibrates and opens over the lock screen until the driver accepts or rejects, or the request ends.
 - Admin > Operations > Driver ringtone (Super Admin): listen, choose Old Phone Bell, Digital Ring or the phone's own ringtone, or upload an own ringtone (MP3, M4A, OGG, WAV). Drivers get the choice with the next request.
@@ -206,3 +208,12 @@ Simple English. Newest entries at the bottom of each day.
 - Driver screen: "Hear the ring", and a card when notifications, full screen alerts or battery settings can silence requests.
 - The countdown uses the seconds given by the server, so a wrong phone clock does not stop the ring.
 - **Files:** migration `V37__driver_ride_ring.sql`, `localride/RideRingtones.java`, `RingtonePage.tsx`, `RideRing.kt`, `ride_ring.dart`, `driver_home_screen.dart`, `SystemPages.tsx`. Package `flutter_ringtone_player` removed.
+
+### Website tabs left open during a release load the new version
+- **Problem:** Date of birth did not show at sign-up in a tab opened before the 22-Dec release. The tab was still running the old website.
+- **Work:** `customer-web/src/lib/freshVersion.ts`: when the tab is used again it checks for a new release and loads it when the customer opens the next page (never in the middle of a form, one reload per release).
+- **Tests:** `freshVersion.test.tsx`, full customer website suite, and a browser check from an old tab to sign-up.
+
+### App home LocalRide card and tablet location
+- **LocalRide card:** the app home shows a full LocalRide card like the bus card; only vehicles with an active fare in the city are listed.
+- **Tablet location:** with the Location switch on and Google Location Accuracy off, the app now says "Turn on Location Accuracy" and shows Google's one-tap box, not "Location is off".

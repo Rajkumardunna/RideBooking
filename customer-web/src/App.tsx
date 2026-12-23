@@ -17,6 +17,7 @@ import { PromotePage, PromotePayPage } from './pages/PromotePages';
 import { AboutPage, ContactPage, DeliveryPolicyPage, FaqPage, PrivacyPage, RefundPolicyPage, TermsPage } from './pages/InfoPages';
 import { SplashIntro } from './ui/SplashIntro';
 import { SiteContentProvider } from './lib/siteContent';
+import { useFreshVersion } from './lib/freshVersion';
 
 /** Pages that need a signed-in customer. Guests are sent to sign in and come back here afterwards. */
 export function Protected({ children }: { children: JSX.Element }) {
@@ -27,6 +28,7 @@ export function Protected({ children }: { children: JSX.Element }) {
 }
 
 export function AppRoutes() {
+  useFreshVersion();
   return (
     <SiteContentProvider>
       <Routes>
