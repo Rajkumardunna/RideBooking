@@ -61,7 +61,7 @@ void main() {
     test('AppConfig reads the real /api/public/app-config shape', () {
       final c = AppConfig.fromJson({
         'appName': 'RideBooking',
-        'developerCredit': 'Developed by Rajkumardunna',
+        'developerCredit': 'Made by Nissy',
         'defaultLanguage': 'te',
         'languages': [
           {'code': 'en', 'name': 'English', 'nativeName': 'English'},
@@ -77,13 +77,14 @@ void main() {
       expect(c.languages, ['en', 'te']);
       expect(c.paymentMethods, ['CASH', 'UPI']);
       expect(c.sandboxPayments, isTrue);
-      // The app always shows the fixed signature, even when an older server sends the old credit line.
-      expect(c.developerCredit, '@rajkumardunna');
+      // The app shows the line exactly as Super Admin set it.
+      expect(c.developerCredit, 'Made by Nissy');
     });
     test('AppConfig keeps safe defaults on empty json', () {
       final c = AppConfig.fromJson({});
       expect(c.introEnabled, isTrue);
       expect(c.emergencyNumber, '112');
+      expect(c.developerCredit, isEmpty);
     });
     test('UserView roles', () {
       final u = UserView.fromJson({'id': 5, 'phone': '9000000030', 'fullName': 'Test Driver', 'roles': ['CUSTOMER', 'DRIVER']});

@@ -1,6 +1,7 @@
 import type { UserView } from './lib/api';
 import { sessionEndedText, useAuth } from './lib/auth';
 import { ALL_ADMINS } from './nav';
+import { DeveloperCredit } from './ui/EnvBadge';
 import { BrandMark } from './ui/Icon';
 import { SignInForm } from './SignInForm';
 
@@ -20,7 +21,7 @@ export function adminRole(roles: string[]): string | undefined {
  * Other accounts are signed out again with a clear message. The server checks every request, whatever the page.
  */
 export function Login() {
-  const { logout, sessionEnded } = useAuth();
+  const { api, logout, sessionEnded } = useAuth();
 
   const checkRole = async (u: UserView) => {
     if (!adminRole(u.roles)) {
@@ -43,7 +44,7 @@ export function Login() {
           <p>Buses, carpools and city rides: people, money, safety and settings, with a full audit trail.
             Super Admin, City Admin and Support Admin all sign in here; your role decides what you see.</p>
         </div>
-        <div className="small" style={{ color: '#7c8aa5' }}>@rajkumardunna</div>
+        <div className="small" style={{ color: '#7c8aa5' }}><DeveloperCredit api={api} /></div>
       </section>
       <section className="login-pane">
         <SignInForm heading="Admin sign in" notice={sessionEndedText(sessionEnded)} onSignedIn={checkRole}>

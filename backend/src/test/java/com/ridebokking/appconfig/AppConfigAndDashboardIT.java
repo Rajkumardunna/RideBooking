@@ -16,7 +16,7 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
         get("/api/public/app-config", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.appName").value("RideBooking"))
                 .andExpect(jsonPath("$.busBrand").value("BookTheBus"))
-                .andExpect(jsonPath("$.developerCredit").value("@rajkumardunna"))
+                .andExpect(jsonPath("$.developerCredit").value("Developed by Rajkumardhunna"))
                 .andExpect(jsonPath("$.environment").value("TESTING"))
                 .andExpect(jsonPath("$.defaultLanguage").value("en"))
                 .andExpect(jsonPath("$.languages.length()").value(greaterThanOrEqualTo(3)))
@@ -39,6 +39,25 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
         get("/api/public/app-config", null).andExpect(jsonPath("$.everlastingLoveIntro.enabled").value(false));
         putJson("/api/admin/settings/app.intro.everlasting_love.enabled", admin, Map.of("value", "true", "reason", "restore"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void developerCreditIsChangedAndHiddenBySuperAdminOnly() throws Exception {
+        String admin = login(TestAccounts.SUPER_ADMIN);
+        String text = "/api/admin/settings/branding.developer_credit", on = text + ".enabled";
+        try {
+            putJson(text, admin, Map.of("value", "Made by Nissy, Pothavaram", "reason", "New line")).andExpect(status().isOk());
+            get("/api/public/app-config", null).andExpect(jsonPath("$.developerCredit").value("Made by Nissy, Pothavaram"));
+            putJson(on, admin, Map.of("value", "false", "reason", "Hide it")).andExpect(status().isOk());
+            get("/api/public/app-config", null).andExpect(jsonPath("$.developerCredit").value(""));
+            for (String bad : new String[]{"", "-", "<b>x</b>", "x".repeat(121)}) {
+                putJson(text, admin, Map.of("value", bad, "reason", "Bad value")).andExpect(status().isBadRequest());
+            }
+            putJson(text, login(TestAccounts.SUPPORT_ADMIN), Map.of("value", "Other", "reason", "Not allowed")).andExpect(status().isForbidden());
+        } finally {
+            putJson(text, admin, Map.of("value", "Developed by Rajkumardhunna", "reason", "restore")).andExpect(status().isOk());
+            putJson(on, admin, Map.of("value", "true", "reason", "restore")).andExpect(status().isOk());
+        }
     }
 
     @Test

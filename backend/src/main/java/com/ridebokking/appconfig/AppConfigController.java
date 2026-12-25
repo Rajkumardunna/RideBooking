@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppConfigController {
 
     public static final List<String> APPROVED_ACCENTS = List.of("TEAL", "INDIGO", "CORAL", "AMBER", "EMERALD");
-    public static final String DEVELOPER_CREDIT = "@rajkumardunna";
 
     private final SettingsService settings;
     private final I18nService i18n;
@@ -55,7 +54,7 @@ public class AppConfigController {
         m.put("busBrand", BrandingConfig.SERVICES.get("BUS"));
         m.put("branding", brand);
         m.put("splash", branding.splash());
-        m.put("developerCredit", DEVELOPER_CREDIT);
+        m.put("developerCredit", branding.developerCredit());
         m.put("environment", props.environmentLabel());
         m.put("minSupportedVersion", settings.getString("app.min_supported_version", "0.1.0"));
         m.put("latestRelease", latestRelease());

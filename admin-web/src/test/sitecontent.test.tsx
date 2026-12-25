@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiClient, Storage } from '../lib/api';
 import { AuthProvider } from '../lib/auth';
 import { visibleNav } from '../nav';
@@ -20,6 +20,9 @@ function renderPage(roles: string[], items: Record<string, unknown> = {}) {
     calls.push({ method: init?.method ?? 'GET', url: u, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const body = u.includes('/api/admin/site-content') && (init?.method ?? 'GET') === 'GET'
       ? { lang: 'en', items, english: items, languages: [{ code: 'en', name: 'English', enabled: true }, { code: 'te', name: 'Telugu', enabled: true }] }
+      : u.includes('/api/admin/settings') && (init?.method ?? 'GET') === 'GET' ? [
+        { key: 'branding.developer_credit', value: 'Developed by Rajkumardhunna', valueType: 'STRING' },
+        { key: 'branding.developer_credit.enabled', value: 'true', valueType: 'BOOLEAN' }]
       : {};
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }) as unknown as typeof fetch;
@@ -59,6 +62,28 @@ describe('Admin > Website content', () => {
     const put = calls.find((c) => c.method === 'PUT')!;
     expect(put.url).toContain('/api/admin/site-content/home.why.title?lang=en');
     expect(put.body).toEqual({ body: 'Mana **RideBooking**', reason: 'Telugu touch' });
+  });
+
+  it('changes and turns off the Developed by line in the Footer section', async () => {
+    const calls = renderPage(['SUPER_ADMIN']);
+    fireEvent.change(await screen.findByLabelText('Section'), { target: { value: 'Footer' } });
+    const card = await screen.findByRole('region', { name: 'Developed by line' });
+    const box = within(card).getByLabelText('Developed by text');
+    expect(box).toHaveValue('Developed by Rajkumardhunna');
+    fireEvent.change(box, { target: { value: ' ' } });
+    expect(within(card).getByRole('button', { name: 'Save text' })).toBeDisabled();
+    fireEvent.change(box, { target: { value: 'Made by Nissy ' } });
+    fireEvent.click(within(card).getByRole('button', { name: 'Save text' }));
+    fireEvent.change(await screen.findByLabelText('Reason (required)'), { target: { value: 'New line' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save change' }));
+    await screen.findByText('Developed by line saved');
+    fireEvent.click(await within(card).findByRole('button', { name: 'Turn off' }));
+    fireEvent.change(await screen.findByLabelText('Reason (required)'), { target: { value: 'Hide it' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Turn off' }));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT').map((c) => ({ url: c.url, body: c.body }))).toEqual([
+      { url: 'http://x/api/admin/settings/branding.developer_credit', body: { value: 'Made by Nissy', reason: 'New line' } },
+      { url: 'http://x/api/admin/settings/branding.developer_credit.enabled', body: { value: 'false', reason: 'Hide it' } },
+    ]));
   });
 
   it('City Admin gets no editor', async () => {

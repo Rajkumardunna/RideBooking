@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:ridebokking/core/models.dart';
 import 'package:ridebokking/features/auth/login_screen.dart';
-import 'package:ridebokking/features/profile/profile_screen.dart' show staffPortalUrl;
+import 'package:ridebokking/features/profile/profile_screen.dart' show ProfileScreen, staffPortalUrl;
 import 'package:ridebokking/ui/auth_gate.dart';
 
 import 'helpers.dart';
@@ -34,6 +34,26 @@ void main() {
     expect(gradle, contains('com.ridebokking.test'));
     final plist = File('ios/Runner/Info.plist').readAsStringSync();
     expect(plist, contains('<string>RideBooking</string>'));
+  });
+
+  testWidgets('About shows the developer line set in Admin, and hides it when it is off', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'});
+    Future<void> open(String credit) async {
+      s.config = AppConfig.fromJson({'developerCredit': credit});
+      await tester.pumpWidget(wrap(s, Builder(builder: (c) => TextButton(onPressed: () => ProfileScreen.showAbout(c), child: const Text('open')))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    await open('Made by Nissy');
+    expect(find.text('Made by Nissy'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await open('');
+    expect(find.textContaining('Version'), findsOneWidget);
+    expect(find.text('Made by Nissy'), findsNothing);
+    expect(find.textContaining('Developed by'), findsNothing);
   });
 
   testWidgets('login offers password, OTP, forgot password, create account and Continue as Guest, with no env labels',

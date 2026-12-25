@@ -217,3 +217,12 @@ Simple English. Newest entries at the bottom of each day.
 ### App home LocalRide card and tablet location
 - **LocalRide card:** the app home shows a full LocalRide card like the bus card; only vehicles with an active fare in the city are listed.
 - **Tablet location:** with the Location switch on and Google Location Accuracy off, the app now says "Turn on Location Accuracy" and shows Google's one-tap box, not "Location is off".
+
+## 25-Dec-2026
+
+### "Developed by" line is set by Super Admin (V38)
+- Admin > Website content > Footer has a "Developed by" card: change the text, or turn the line off. Default: "Developed by Rajkumardhunna".
+- The website footer, the app's About box and the Admin and Operator portals (sign-in page and side menu) show the same text from `/api/public/app-config` (`developerCredit`; empty = off). Before, "@rajkumardunna" was fixed in the code.
+- Settings `branding.developer_credit` and `branding.developer_credit.enabled` (category BRANDING, reason needed, audited).
+- Older APKs keep the old fixed line until they are updated.
+- **Tests:** `AppConfigAndDashboardIT`, admin `sitecontent` and `envbadge`, operator `envbadge`, customer `info`, app `unit_test`.

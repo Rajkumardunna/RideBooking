@@ -59,6 +59,11 @@ public class BrandingConfig {
         return b;
     }
 
+    /** The "Developed by" line for the website, app and portals; empty = turned off (Admin > Website content > Footer). */
+    public String developerCredit() {
+        return settings.getBool("branding.developer_credit.enabled", true) ? text("branding.developer_credit", "") : "";
+    }
+
     public Map<String, Object> splash() {
         Map<String, Object> s = new LinkedHashMap<>();
         s.put("enabled", settings.getBool("splash.animation.enabled", true));
@@ -102,6 +107,7 @@ public class BrandingConfig {
             if (v.isEmpty() || v.length() > MAX_TEXT || v.chars().anyMatch(c -> c < 32 || c == '<' || c == '>')) {
                 throw ApiException.badRequest("INVALID_BRANDING_TEXT", "Use 1 to " + MAX_TEXT + " characters without < or > (\"-\" = built-in text)");
             }
+            if (key.equals("branding.developer_credit") && v.equals("-")) throw ApiException.badRequest("INVALID_BRANDING_TEXT", "Write the developer line, or turn it off with branding.developer_credit.enabled");
             if (key.equals("branding.app_name") && v.equals("-")) throw ApiException.badRequest("INVALID_BRANDING_TEXT", "The brand name cannot be empty");
         }
         switch (key) {

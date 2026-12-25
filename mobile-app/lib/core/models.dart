@@ -75,9 +75,6 @@ class UserView {
       };
 }
 
-/// The developer signature shown on About and app information screens (never on tickets or QR codes).
-const developerSignature = '@rajkumardunna';
-
 /// Date of birth rules (app-config "dateOfBirth"; Admin > System Configuration, category BIRTHDAY).
 class DateOfBirthRules {
   const DateOfBirthRules({this.signup = 'OPTIONAL', this.locked = true, this.lockedNote, this.note});
@@ -147,6 +144,7 @@ class AppConfig {
   final String? supportPhone;
   final List<String> paymentMethods;
   final bool sandboxPayments;
+  /// "Developed by" line in About (Admin > Website content > Footer); empty = hidden. Never on tickets or QR codes.
   final String developerCredit;
   final List<String> languages;
   final String minSupportedVersion;
@@ -162,7 +160,7 @@ class AppConfig {
         // Server not reached yet: never advertise online payment or the sandbox (gap: sandbox fallback).
         paymentMethods: const ['CASH'],
         sandboxPayments: false,
-        developerCredit: developerSignature,
+        developerCredit: '',
         languages: const ['en', 'te', 'hi'],
       );
 
@@ -204,8 +202,7 @@ class AppConfig {
       supportPhone: sp is String && sp.isNotEmpty ? sp : null,
       paymentMethods: pm is List ? pm.map((e) => '$e').toList() : fb.paymentMethods,
       sandboxPayments: sb is bool ? sb : fb.sandboxPayments,
-      // The signature is fixed in the app (older servers sent a longer credit line).
-      developerCredit: developerSignature,
+      developerCredit: pick(['developerCredit']) is String ? (pick(['developerCredit']) as String).trim() : fb.developerCredit,
       languages: langCodes(),
       minSupportedVersion: minV is String && minV.isNotEmpty ? minV : fb.minSupportedVersion,
       latestRelease: ReleaseInfo.fromJson(pick(['latestRelease'])),

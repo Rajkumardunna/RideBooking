@@ -16,6 +16,8 @@ export interface AppConfig {
   company?: { legalName?: string; address?: string; email?: string; phone?: string; hours?: string; refundDays?: string; grievanceOfficer?: string };
   /** Date of birth rules and the birthday offer text (Admin > Settings, BIRTHDAY). */
   dateOfBirth?: { signup?: 'OPTIONAL' | 'REQUIRED' | 'OFF'; locked?: boolean; lockedNote?: string; note?: string };
+  /** "Developed by" line for the footer; empty = hidden (Admin > Website content > Footer). */
+  developerCredit?: string;
   splash?: { text?: import('./splashWords').SplashText };
 }
 

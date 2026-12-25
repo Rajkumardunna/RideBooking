@@ -4,7 +4,9 @@ import {
 } from '../../../customer-web/src/content/siteContent';
 import { useAuth, useCan } from '../lib/auth';
 import { SUPER } from '../nav';
-import { ErrorState, LoadingState, PageHeader, ReasonDialog, SelectField, TextArea, TextField, dateTime, useAsync, useToast } from '../ui/components';
+import { ActionButton } from '../ui/resource';
+import type { Setting } from './SystemPages';
+import { BoolBadge, ErrorState, LoadingState, PageHeader, ReasonDialog, SelectField, TextArea, TextField, dateTime, useAsync, useToast } from '../ui/components';
 
 /**
  * Admin > Website content (Super Admin only): the texts of the customer website's home page, footer and the
@@ -49,6 +51,7 @@ export function SiteContentPage() {
       </div>
       {loading && !data ? <LoadingState /> : error ? <ErrorState error={error} onRetry={reload} /> : data && (
         <div className="stack mt">
+          {group === 'Footer' && <DeveloperCreditCard />}
           {fields.map((f) => (
             <ContentCard key={f.key + lang} field={f} lang={lang} stored={data.items[f.key]} english={data.english[f.key]}
               open={editing === f.key} onOpen={() => setEditing(editing === f.key ? null : f.key)} onSaved={() => { setEditing(null); reload(); }} />
@@ -56,6 +59,51 @@ export function SiteContentPage() {
         </div>
       )}
     </>
+  );
+}
+
+const CREDIT_KEY = 'branding.developer_credit';
+
+/**
+ * The "Developed by" line. One text for the website footer, the app's About box and the staff portals, so it is a
+ * setting (GET /api/public/app-config developerCredit) and not a website-only text.
+ */
+function DeveloperCreditCard() {
+  const { api } = useAuth();
+  const toast = useToast();
+  const { data, error, loading, reload } = useAsync(() => api.get<Setting[]>('/api/admin/settings?category=BRANDING'), []);
+  const [value, setValue] = useState<string | null>(null);
+  const [ask, setAsk] = useState(false);
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  const saved = data?.find((s) => s.key === CREDIT_KEY);
+  if (!saved) return loading ? <LoadingState /> : null;
+  const on = data?.find((s) => s.key === `${CREDIT_KEY}.enabled`)?.value !== 'false';
+  const text = value ?? saved.value;
+  const clean = text.trim();
+  const problem = !clean || clean === '-' ? 'Write the text. To hide the line, use the Turn off button.'
+    : clean.length > 120 ? 'Text is too long (max 120 letters)'
+    : /[<>]/.test(clean) ? 'Do not use < or >' : null;
+  return (
+    <section className="card" aria-label="Developed by line">
+      <div className="card-head">
+        <div><strong>"Developed by" line</strong> <BoolBadge value={on} yes="ON" no="OFF" />
+          <div className="small muted">{on
+            ? 'Shows in the website footer, the app (Profile > About) and the Admin and Operator portals. Same text in every language.'
+            : 'Hidden on the website, the app and the portals.'}</div></div>
+        <ActionButton danger={on} label={on ? 'Turn off' : 'Turn on'}
+          description={on ? 'Hides the line on the website, the app and the portals. The text is kept.' : 'Shows the line again on the website, the app and the portals.'}
+          run={(reason) => api.put(`/api/admin/settings/${CREDIT_KEY}.enabled`, { value: String(!on), reason })} onDone={reload} />
+      </div>
+      <div className="card-pad stack">
+        <TextField label="Developed by text" value={text} onChange={setValue} error={problem ?? undefined} />
+        <div><button className="btn btn-primary" disabled={!!problem || clean === saved.value} onClick={() => setAsk(true)}>Save text</button></div>
+      </div>
+      {ask && (
+        <ReasonDialog title="Save &quot;Developed by&quot; line" description="The website, app and portals show it the next time they are opened or refreshed."
+          onCancel={() => setAsk(false)}
+          onConfirm={async (reason) => { await api.put(`/api/admin/settings/${CREDIT_KEY}`, { value: clean, reason }); toast('Developed by line saved'); setAsk(false); setValue(null); reload(); }} />
+      )}
+    </section>
   );
 }
 

@@ -173,6 +173,8 @@ class ProfileScreen extends StatelessWidget {
   }
 
   static void showAbout(BuildContext context) {
+    // Text and on/off come from Admin (Website content > Footer).
+    final credit = context.read<AppState>().config.developerCredit;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -182,8 +184,10 @@ class ProfileScreen extends StatelessWidget {
           Text(ctx.tr('about_text')),
           const SizedBox(height: 12),
           Text('${ctx.tr('version')} $appVersion'),
-          const SizedBox(height: 12),
-          Text('${ctx.tr('developed_by')} $developerSignature', style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (credit.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(credit, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+          ],
         ]),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('ok')))],
       ),

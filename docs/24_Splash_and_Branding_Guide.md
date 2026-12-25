@@ -115,7 +115,7 @@ install uses the built-in text).
 - The admin page for one-time codes is **Verification Codes** (`/verification-codes`, Super Admin and Support Admin).
   It only returns codes on DEV/testing servers in TEST OTP mode (server rule unchanged).
 - Simulated payments say "Simulated payment: no money is charged" instead of "test payment".
-- Developer credit (@rajkumardunna) stays only in the app's About dialog, the staff portals' sidebars/sign-in pages and the
+- Developer line (default "Developed by Rajkumardhunna"; Super Admin changes it or turns it off in Admin > Website content > Footer) stays only in the app's About dialog, the staff portals' sidebars/sign-in pages and the
   customer website footer; it is not on the splash, login or profile screens.
 - Tests: `mobile-app/test/guest_and_branding_test.dart` (every en/te/hi text is checked for environment words),
   `admin-web/src/test/routing.test.tsx`, the `envbadge`, `api` and `signin` tests in each web app.

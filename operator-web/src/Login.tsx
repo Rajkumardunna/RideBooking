@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { sessionEndedText, useAuth } from './lib/auth';
 import { SignInForm } from './SignInForm';
 import { SignUpForm } from './SignUpForm';
+import { DeveloperCredit } from './ui/EnvBadge';
 import { BrandMark } from './ui/Icon';
 
 /**
@@ -10,7 +11,7 @@ import { BrandMark } from './ui/Icon';
  * `allowed` = roles that may use this dashboard (any signed-in person may register a travels).
  */
 export function Login({ title, subtitle, allowed }: { title: string; subtitle: string; allowed?: string[] }) {
-  const { logout, sessionEnded } = useAuth();
+  const { api, logout, sessionEnded } = useAuth();
   const [view, setView] = useState<{ mode: 'signin' | 'signup'; phone?: string }>({ mode: 'signin' });
   return (
     <div className="login-wrap">
@@ -23,7 +24,7 @@ export function Login({ title, subtitle, allowed }: { title: string; subtitle: s
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
-        <div className="small" style={{ color: '#7c8aa5' }}>@rajkumardunna</div>
+        <div className="small" style={{ color: '#7c8aa5' }}><DeveloperCredit api={api} /></div>
       </section>
       <section className="login-pane">
         {view.mode === 'signup' ? (

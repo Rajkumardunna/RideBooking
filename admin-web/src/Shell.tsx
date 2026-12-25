@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EnvBadge } from './ui/EnvBadge';
+import { DeveloperCredit, EnvBadge } from './ui/EnvBadge';
 import { NavLink, Outlet } from 'react-router-dom';
 import { ACCENTS, ThemeMode, useAuth, useTheme } from './lib/auth';
 import { BrandMark, Icon } from './ui/Icon';
@@ -44,7 +44,7 @@ export function Shell() {
             </div>
           ))}
         </nav>
-        <div className="sidebar-foot">BookTheBus · FriendlyRide · LocalRide<br />@rajkumardunna</div>
+        <div className="sidebar-foot">BookTheBus · FriendlyRide · LocalRide<DeveloperCredit api={api} /></div>
       </aside>
       <div className="main">
         <header className="topbar">

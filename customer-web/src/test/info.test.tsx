@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../App';
 import { ApiClient, Storage } from '../lib/api';
@@ -51,6 +51,16 @@ describe('company and policy pages', () => {
     expect((await screen.findAllByText('Test Travels Pvt Ltd')).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'help@example.com' })[0]).toHaveAttribute('href', 'mailto:help@example.com');
     expect(screen.getByText('Registered business address (to be added)').tagName).toBe('MARK');
+  });
+
+  it('footer shows the developer line from Admin, and nothing when it is off', async () => {
+    renderAt('/about', { developerCredit: 'Made by Nissy, Pothavaram' });
+    expect(within(await screen.findByRole('contentinfo')).getByText('Made by Nissy, Pothavaram')).toBeInTheDocument();
+    cleanup();
+    renderAt('/about', { developerCredit: '', company: { legalName: 'Test Travels Pvt Ltd' } });
+    const foot = await screen.findByRole('contentinfo');
+    await within(foot).findByText(/Test Travels Pvt Ltd/);
+    expect(foot.querySelectorAll('.foot-bottom span')).toHaveLength(1);
   });
 
   it('footer links every company and policy page', async () => {

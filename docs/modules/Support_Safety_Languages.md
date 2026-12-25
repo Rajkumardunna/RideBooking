@@ -129,7 +129,7 @@ fix or add texts without a new app version.
 ## 7. App configuration
 
 `GET /api/public/app-config` (no login). Returns: app name, BookTheBus brand, developer credit
-"Developed by Rajkumardunna", environment (TESTING/PRODUCTION), minimum app version, default language,
+"Developed by Rajkumardhunna" (editable in Admin > Website content > Footer; empty when off), environment (TESTING/PRODUCTION), minimum app version, default language,
 enabled languages, theme default + approved accents (TEAL, INDIGO, CORAL, AMBER, EMERALD),
 EverlastingLove intro (`enabled`, `ONCE_PER_DAY`), payment methods, payment provider + sandbox flag,
 wallet flag (off), emergency number, support phone (only if set).

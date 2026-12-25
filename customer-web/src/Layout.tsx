@@ -121,7 +121,7 @@ export function Layout() {
         </div>
         <div className="container foot-bottom">
           <span>© {new Date().getFullYear()} {companyFrom(config).legalName.missing ? 'RideBooking' : companyFrom(config).legalName.value}. All rights reserved.</span>
-          <span>@rajkumardunna</span>
+          {config.developerCredit && <span>{config.developerCredit}</span>}
         </div>
       </footer>
 

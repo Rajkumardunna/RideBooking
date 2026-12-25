@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiClient } from '../lib/api';
 
-export interface PublicAppConfig { environment?: string; customerWebsite?: string }
+export interface PublicAppConfig { environment?: string; customerWebsite?: string; developerCredit?: string }
 
 let cachedConfig: Promise<PublicAppConfig | null> | null = null;
 
@@ -31,4 +31,11 @@ export function EnvBadge({ api }: { api: ApiClient }) {
   useEffect(() => { let alive = true; fetchEnvironment(api).then((e) => alive && setEnv(e)); return () => { alive = false; }; }, [api]);
   if (env !== 'OFFLINE') return null;
   return <span className="env-badge env-offline" role="status" title="The RideBooking server cannot be reached">Server unreachable</span>;
+}
+
+/** The "Developed by" line Super Admin sets in Admin > Website content > Footer. Nothing while loading or when it is off. */
+export function DeveloperCredit({ api }: { api: ApiClient }) {
+  const [text, setText] = useState('');
+  useEffect(() => { let alive = true; fetchAppConfig(api).then((c) => alive && setText(c?.developerCredit ?? '')); return () => { alive = false; }; }, [api]);
+  return text ? <div>{text}</div> : null;
 }
