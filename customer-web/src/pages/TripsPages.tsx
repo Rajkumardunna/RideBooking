@@ -12,6 +12,8 @@ import { Row } from './BusPages';
 interface TripSummary { tripId: number; fromCity: string; toCity: string; departureAt: string; arrivalAt: string; operatorName: string; operatorPhone?: string; busName?: string; busNumber?: string; tripStatus: string; delayMinutes: number; boardingPoint?: string; droppingPoint?: string }
 interface PassengerView { id: number; seatNumber: string; name: string; age: number; gender: string; fare: number; status: string; ticketNo?: string; qrValid: boolean; refundAmount?: number; qrToken?: string | null; qrContent?: string | null }
 export interface BookingView {
+  /** Status to show: COMPLETED once the trip is over; `status` itself stays CONFIRMED. */
+  displayStatus?: string;
   id: number; bookingRef: string; status: string; trip: TripSummary; passengers: PassengerView[]; baseAmount: number; offerCode?: string;
   offerDiscount: number; birthdayDiscount?: number; birthdayLabel?: string; convenienceFee?: number; feeGstPercent?: number; feeGstAmount?: number; feeLabel?: string; gstLabel?: string; taxLines?: TaxLine[];
   totalAmount: number; refundedAmount?: number; createdAt: string; expiresAt?: string; paymentStatus?: string;
@@ -67,7 +69,7 @@ function BusList() {
                   <div className="trip-main">
                     <div><div className="trip-op">{b.trip?.fromCity} → {b.trip?.toCity}</div><div className="muted small">{dateTime(b.trip?.departureAt)} · {b.trip?.operatorName}</div></div>
                     <div className="muted small">{b.bookingRef} · {b.passengers.length} seat{b.passengers.length > 1 ? 's' : ''}</div>
-                    <div className="trip-price"><StatusBadge value={b.status} /><b>{money(b.totalAmount)}</b></div>
+                    <div className="trip-price"><StatusBadge value={b.displayStatus ?? b.status} /><b>{money(b.totalAmount)}</b></div>
                   </div>
                 </Link>
               ))}
@@ -190,7 +192,7 @@ export function BusBookingPage() {
                 <div className="ticket-top">
                   <div><div className="muted small">{b.bookingRef}</div><h1>{b.trip.fromCity} → {b.trip.toCity}</h1>
                     <div className="muted">{b.trip.operatorName}{b.trip.busName ? ' · ' + b.trip.busName : ''}{b.trip.busNumber ? ' · ' + b.trip.busNumber : ''}</div></div>
-                  <StatusBadge value={b.status} />
+                  <StatusBadge value={b.displayStatus ?? b.status} />
                 </div>
                 <div className="ticket-times">
                   <div><div className="muted small">Departs</div><b>{time(b.trip.departureAt)}</b><div className="small">{dateTime(b.trip.departureAt)}</div><div className="small muted">{b.trip.boardingPoint}</div></div>
@@ -204,7 +206,7 @@ export function BusBookingPage() {
                     <tbody>
                       {b.passengers.map((p) => (
                         <tr key={p.id}><td>{p.seatNumber}</td><td>{p.name}<div className="muted small">{p.age} · {label(p.gender)}</div></td>
-                          <td><span className="mono">{p.ticketNo ?? '—'}</span>{p.qrToken && p.status === 'CONFIRMED' && <TicketLinks p={p} b={b} />}</td><td><StatusBadge value={p.status} /></td><td className="num">{money(p.fare)}</td></tr>
+                          <td><span className="mono">{p.ticketNo ?? '—'}</span>{p.qrToken && p.status === 'CONFIRMED' && <TicketLinks p={p} b={b} />}</td><td><StatusBadge value={b.displayStatus === 'COMPLETED' && p.status === 'CONFIRMED' ? 'COMPLETED' : p.status} /></td><td className="num">{money(p.fare)}</td></tr>
                       ))}
                     </tbody>
                   </table>

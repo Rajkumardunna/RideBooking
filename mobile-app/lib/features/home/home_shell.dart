@@ -38,6 +38,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  bool? _driver;
 
   void _goTo(int i) => setState(() => _tab = i);
 
@@ -54,6 +55,9 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final driver = s.driverMode;
+    // Driver and customer have different tabs: a switch starts at the first one (Drive or Home).
+    if (_driver != null && _driver != driver) _tab = 0;
+    _driver = driver;
     final guest = !s.loggedIn;
     final pages = driver
         ? const [DriverHomeScreen(), NotificationsScreen(), ProfileScreen()]

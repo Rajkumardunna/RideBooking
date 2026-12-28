@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiClient } from '../lib/api';
 
-export interface PublicAppConfig { environment?: string; customerWebsite?: string; developerCredit?: string }
+export interface PublicAppConfig { environment?: string; customerWebsite?: string; developerCredit?: string; amenityLabels?: Record<string, string> }
 
 let cachedConfig: Promise<PublicAppConfig | null> | null = null;
 
@@ -17,6 +17,13 @@ export function fetchAppConfig(api: ApiClient): Promise<PublicAppConfig | null> 
 /** Environment name from the server (TESTING, DEV, PRODUCTION); cached for the page's lifetime. */
 export function fetchEnvironment(api: ApiClient): Promise<string> {
   return fetchAppConfig(api).then((c) => (c ? (c.environment ?? 'UNKNOWN').toUpperCase() : 'OFFLINE'));
+}
+
+/** Names of bus facilities set by Super Admin; the code in plain words until the server answers. */
+export function useAmenityName(api: ApiClient): (code: string) => string {
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => { let alive = true; fetchAppConfig(api).then((c) => alive && setNames(c?.amenityLabels ?? {})); return () => { alive = false; }; }, [api]);
+  return (code) => names[code] ?? code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, ' ');
 }
 
 /** For tests. */

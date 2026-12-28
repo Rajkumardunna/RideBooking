@@ -4,6 +4,7 @@ import { API_BASE, normalizePage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { dateTime, label, money, whatsappBookingUrl, whatsappTicketUrl } from '../lib/format';
 import { Async, Empty, errorText, Modal, StatusBadge, toast, useAsync } from '../ui/components';
+import { useRoadLine } from '../lib/roadLine';
 import { TaxLine, taxLinesOf } from '../lib/tax';
 import { Icon } from '../ui/Icon';
 import { LatLng, Marker, TileMap } from '../ui/TileMap';
@@ -240,6 +241,7 @@ export function SharedTripPage() {
   const { token = '' } = useParams();
   const { api } = useAuth();
   const s = useAsync(() => api.pub<ShareView>('GET', `/api/public/share/${encodeURIComponent(token)}`), [token]);
+  const line = useRoadLine(s.data?.pickup, s.data?.drop);
   const reload = s.reload;
   useEffect(() => { const t = setInterval(reload, 15000); return () => clearInterval(t); }, [reload]);
   return (
@@ -255,7 +257,7 @@ export function SharedTripPage() {
           return (
             <div className="stack">
               <div className="row between"><b>{v.rideRef ?? `${v.from ?? ''} → ${v.to ?? ''}`}</b><StatusBadge value={v.status} /></div>
-              {center && <div className="card"><TileMap center={{ lat: center.lat, lng: center.lng }} zoom={13} markers={markers} height={300} label="Trip map" /></div>}
+              {center && <div className="card"><TileMap center={{ lat: center.lat, lng: center.lng }} zoom={13} markers={markers} line={line} height={300} label="Trip map" /></div>}
               {v.driver && <p>Driver {v.driver.firstName} · {v.driver.vehicle}{v.driver.locationUpdatedAt ? <span className="muted small"> · location {dateTime(v.driver.locationUpdatedAt)}</span> : null}</p>}
               <p className="muted small">This link works until {dateTime(v.linkExpiresAt)}. In an emergency call 112.</p>
             </div>
@@ -302,6 +304,10 @@ export function ChatbotPanel({ onTicket }: { onTicket: (category?: string) => vo
   );
 }
 
+/** Status shown on a ticket page: Completed once the trip is over (the server sends ARRIVED). */
+const ticketStatus = (t: { valid: boolean; status: string; tripStatus: string }) =>
+  !t.valid ? t.status : t.tripStatus === 'ARRIVED' ? 'COMPLETED' : 'CONFIRMED';
+
 interface PublicTicket { bookingRef: string; ticketNo?: string; status: string; valid: boolean; boardedAt?: string; passengerName: string; age: number; gender: string;
   seatNumber: string; fare: number; fromCity: string; toCity: string; departureAt: string; arrivalAt: string; operatorName: string; busName?: string;
   busNumber?: string; ac: boolean; boardingPoint?: string; droppingPoint?: string; tripStatus: string; delayMinutes: number;
@@ -322,7 +328,7 @@ export function TicketPage() {
           const wa = whatsappTicketUrl({ from: t.fromCity, to: t.toCity, when: dateTime(t.departureAt), seat: t.seatNumber, ticketNo: t.ticketNo, link, pdf: base + '/ticket.pdf' });
           return (
             <div className="card card-pad stack">
-              <div className="row between"><b>{t.fromCity} → {t.toCity}</b><StatusBadge value={t.valid ? 'CONFIRMED' : t.status} /></div>
+              <div className="row between"><b>{t.fromCity} → {t.toCity}</b><StatusBadge value={ticketStatus(t)} /></div>
               {t.boardedAt && <div className="alert alert-info">Boarded {dateTime(t.boardedAt)}</div>}
               {!t.valid && !t.boardedAt && <div className="alert alert-warn">This ticket is not valid for boarding.</div>}
               <dl className="kv">
@@ -376,7 +382,7 @@ export function BookingTicketPage() {
             bookingRef: b.bookingRef, link: window.location.href, pdf: base + '/tickets.pdf' });
           return (
             <div className="card card-pad stack">
-              <div className="row between"><b>{b.fromCity} → {b.toCity}</b><StatusBadge value={b.valid ? 'CONFIRMED' : b.status} /></div>
+              <div className="row between"><b>{b.fromCity} → {b.toCity}</b><StatusBadge value={ticketStatus(b)} /></div>
               {b.boardedSeats > 0 && <div className="alert alert-info">{b.boardedSeats} of {b.tickets.length} seats boarded</div>}
               {!b.valid && <div className="alert alert-warn">These tickets are not valid for boarding.</div>}
               <dl className="kv">
@@ -395,7 +401,7 @@ export function BookingTicketPage() {
                   <tbody>
                     {b.tickets.map((t) => (
                       <tr key={t.ticketNo ?? t.seatNumber}><td><b>{t.seatNumber}</b></td><td>{t.passengerName}<div className="muted small">{t.age} · {label(t.gender)}</div></td>
-                        <td className="mono">{t.ticketNo ?? '—'}</td><td><StatusBadge value={t.boardedAt ? 'BOARDED' : t.valid ? 'CONFIRMED' : t.status} /></td><td className="num">{money(t.fare)}</td></tr>
+                        <td className="mono">{t.ticketNo ?? '—'}</td><td><StatusBadge value={t.boardedAt ? 'BOARDED' : ticketStatus(t)} /></td><td className="num">{money(t.fare)}</td></tr>
                     ))}
                   </tbody>
                 </table>

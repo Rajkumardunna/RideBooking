@@ -14,6 +14,7 @@ import '../../ui/auth_gate.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../payment/payment_screens.dart';
+import 'road_line.dart';
 import '../rides/ride_common.dart';
 import '../rides/ride_contact.dart';
 import '../support/sos_screen.dart';
@@ -61,6 +62,8 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
   PickedPlace? _drop;
   /// Which point a tap on the map sets: null = map taps do nothing (both chosen by search).
   bool? _mapSets;
+  /// Road line between pickup and drop, once the server gave it (kept to show all of it on the map).
+  List<LatLng> _road = const [];
   Map<String, dynamic>? _estimate;
   String? _estimateError;
   String? _type;
@@ -88,7 +91,7 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
     if (!_mapReady) return;
     if (_pickup != null && _drop != null) {
       _map.fitCamera(CameraFit.coordinates(
-          coordinates: [_pickup!.point, _drop!.point], padding: const EdgeInsets.fromLTRB(60, 245, 60, 70), maxZoom: 16));
+          coordinates: [_pickup!.point, _drop!.point, ..._road], padding: const EdgeInsets.fromLTRB(60, 245, 60, 70), maxZoom: 16));
     } else if ((_pickup ?? _drop) != null) {
       _move((_pickup ?? _drop)!.point, 15);
     }
@@ -180,6 +183,7 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
     setState(() {
       _estimate = null;
       _estimateError = null;
+      _road = const [];
     });
     if (fit) _fit();
     if (_pickup != null && _drop != null) _getEstimate();
@@ -260,19 +264,20 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
               children: [
                 osmTiles(),
                 if (_pickup != null && _drop != null)
-                  PolylineLayer(polylines: [
-                    Polyline(points: [_pickup!.point, _drop!.point], color: cs.primary, strokeWidth: 5, pattern: StrokePattern.dashed(segments: const [14, 8])),
-                  ]),
+                  RoadLineLayer(
+                    from: _pickup!.point,
+                    to: _drop!.point,
+                    onRoad: (road) {
+                      _road = road;
+                      _fit();
+                    },
+                  ),
                 MarkerLayer(markers: [
                   if (_pickup != null) pin(_pickup!.point, RbColors.success, Icons.trip_origin_rounded, context.tr('pickup')),
                   if (_drop != null) pin(_drop!.point, RbColors.danger, Icons.place_rounded, context.tr('drop')),
                 ]),
+                const MapCredit(),
               ],
-            ),
-            const Positioned(
-              left: 8,
-              bottom: 8,
-              child: Text('© OpenStreetMap contributors', style: TextStyle(fontSize: 10, color: Colors.black87, backgroundColor: Color(0xCCFFFFFF))),
             ),
             Positioned(
               left: 12,
@@ -636,11 +641,13 @@ class _LocalRideTrackScreenState extends State<LocalRideTrackScreen> {
             options: MapOptions(initialCenter: driver ?? pickup, initialZoom: 14),
             children: [
               osmTiles(),
+              RoadLineLayer(from: pickup, to: drop),
               MarkerLayer(markers: [
                 pin(pickup, RbColors.success, Icons.trip_origin_rounded, context.tr('pickup')),
                 pin(drop, RbColors.danger, Icons.place_rounded, context.tr('drop')),
                 if (driver != null) pin(driver, Theme.of(context).colorScheme.primary, vehicleIcon('${r['vehicleType']}'), context.tr('driver')),
               ]),
+              const MapCredit(),
             ],
           ),
         ),

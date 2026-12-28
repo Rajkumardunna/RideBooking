@@ -240,3 +240,10 @@ Simple English. Newest entries at the bottom of each day.
 - **Developer line:** the default is now "Developed by isA617". A text changed in Admin is kept.
 - **Live websites:** `dev-build.yml` adds the security headers to the three Render static sites (`scripts/render-security-headers.sh`).
 - **Tests:** `BusBookingIT`, `LocalRideIT`, `ChatbotIT`, `BusRouteTripAdminIT`, customer `customer.test.tsx`, app `unit_test.dart` and `unpaid_booking_test.dart`.
+
+### Fixes from the real phone test (V41)
+- **Driver mode:** switching it on or off opens the first page (Drive or Home), no longer Alerts. `mobile-app/lib/features/home/home_shell.dart`.
+- **Bus facilities:** names instead of codes (READING_LIGHT is "Reading light") in the app (English, Telugu, Hindi), the website and the operator portal. Super Admin changes them in Admin > Settings, `bus.amenity.labels`.
+- **Finished trips:** a booking shows "Completed" 60 minutes after the expected arrival (delay included) even when the operator did not press Arrived; setting `bus.trip.complete_after_minutes`. A bus that still sends its position is not finished. Only the shown status changes (`displayStatus`, `tripStatus`); the stored statuses stay, so refunds, settlements and reports are the same. Such a trip can also be rated.
+- **LocalRide map:** the line follows the roads (app: booking, tracking and driver map; website: booking, tracking and shared trip). `GET /api/public/places/route` asks an OSRM server (`maps.route.url`), remembers answers for a day and sends at most one request per second; points are rounded to about 11 m. When it is off (`maps.route.enabled`) or not reachable, the dashed straight line stays. Fares are not changed.
+- **Tests:** `FinishedTripIT`, `RouteLineIT` (with a stand-in route server), `phone_test_fixes_test.dart`, `phonefixes.test.tsx`, `amenities.test.tsx`. The real route server was not reachable from the build machine.

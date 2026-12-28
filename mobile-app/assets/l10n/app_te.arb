@@ -750,5 +750,21 @@
   "unpaid_booking_cancelled": "చెల్లించని బుకింగ్ రద్దు అయింది.",
   "rating_new": "కొత్తది",
   "unpaid_rides": "ఇంకా చెల్లించని రైడ్లు",
-  "not_paid_yet": "ఇంకా చెల్లించలేదు"
+  "not_paid_yet": "ఇంకా చెల్లించలేదు",
+  "amenity_WIFI": "వై-ఫై",
+  "amenity_CHARGING": "ఛార్జింగ్ పాయింట్",
+  "amenity_WATER": "వాటర్ బాటిల్",
+  "amenity_BLANKET": "దుప్పటి",
+  "amenity_READING_LIGHT": "రీడింగ్ లైట్",
+  "amenity_AC": "AC",
+  "amenity_TOILET": "టాయిలెట్",
+  "amenity_ENTERTAINMENT": "వినోదం",
+  "amenity_GPS": "GPS ట్రాకింగ్",
+  "trip_status_SCHEDULED": "షెడ్యూల్ అయింది",
+  "trip_status_BOARDING": "బోర్డింగ్ జరుగుతోంది",
+  "trip_status_DELAYED": "ఆలస్యం",
+  "trip_status_DEPARTED": "దారిలో ఉంది",
+  "trip_status_ARRIVED": "పూర్తైంది",
+  "trip_status_CANCELLED": "రద్దు చేయబడింది",
+  "fix_the_map": "మ్యాప్ సరిచేయండి"
 }

@@ -60,6 +60,7 @@ public class BookingService implements PaymentHandler {
     private final UserRepository users;
     private final CityRepository cities;
     private final ConvenienceFees fees;
+    private final TripProgress progress;
     @org.springframework.beans.factory.annotation.Autowired
     private com.ridebokking.payment.PaymentRepositories.PaymentRepository paymentRepo;
     @org.springframework.beans.factory.annotation.Autowired
@@ -96,6 +97,7 @@ public class BookingService implements PaymentHandler {
         this.users = users;
         this.cities = cities;
         this.fees = new ConvenienceFees(settings);
+        this.progress = new TripProgress(settings);
     }
 
     // ------------------------------------------------------------------ requests / views
@@ -133,7 +135,8 @@ public class BookingService implements PaymentHandler {
                               Instant expiresAt, Instant confirmedAt, Instant cancelledAt, String paymentStatus,
                               String ticketToken, String ticketQrContent, BigDecimal convenienceFee, BigDecimal feeGstPercent,
                               BigDecimal feeGstAmount, String feeLabel, String gstLabel, BigDecimal ticketGstPercent,
-                              BigDecimal ticketGstAmount, List<ConvenienceFees.TaxLine> taxLines, String birthdayLabel) {}
+                              BigDecimal ticketGstAmount, List<ConvenienceFees.TaxLine> taxLines, String birthdayLabel,
+                              /* status to show: COMPLETED once the trip is over; status itself does not change */ String displayStatus) {}
 
     // ------------------------------------------------------------------ quote
 
@@ -536,7 +539,7 @@ public class BookingService implements PaymentHandler {
         String bp = b.getBoardingStopId() == null ? null : stops.findById(b.getBoardingStopId()).map(RouteStop::getName).orElse(null);
         String dp = b.getDroppingStopId() == null ? null : stops.findById(b.getDroppingStopId()).map(RouteStop::getName).orElse(null);
         TripSummary ts = new TripSummary(t.getId(), cityName(t.getFromCityId()), cityName(t.getToCityId()), t.getDepartureAt(), t.getArrivalAt(),
-                op.getName(), op.getContactPhone(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), t.getStatus(), t.getDelayMinutes(), bp, dp);
+                op.getName(), op.getContactPhone(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), progress.tripStatus(t), t.getDelayMinutes(), bp, dp);
         List<PassengerView> pv = passengers.findByBookingIdOrderByIdAsc(b.getId()).stream().map(p -> passengerView(p, viewerUserId)).toList();
         String payStatus = b.getPaymentId() == null ? null : paymentRepo.findById(b.getPaymentId()).map(Payment::getStatus).orElse(null);
         String bookingToken = bookingTokenFor(b, pv, viewerUserId);
@@ -546,7 +549,7 @@ public class BookingService implements PaymentHandler {
                 b.getCancelledAt(), payStatus, bookingToken, TicketQr.bookingContent(bookingToken, customerWebUrl),
                 nz(b.getConvenienceFee()), nz(b.getFeeGstPercent()), nz(b.getFeeGstAmount()), fees.feeLabel(), fees.gstLabel(),
                 nz(b.getTicketGstPercent()), nz(b.getTicketGstAmount()), taxLines(b, b.getTicketGstAmount(), b.getFeeGstAmount()),
-                birthday.label());
+                birthday.label(), progress.bookingStatus(b, t));
     }
 
     /** The booking ticket (all seats, one QR) is shown only to the booking's owner, and only while at least one of its seats is a valid ticket they hold. */
@@ -600,7 +603,7 @@ public class BookingService implements PaymentHandler {
         return new PublicTicket(b.getBookingRef(), p.getTicketNo(), p.getStatus(), valid, p.getBoardedAt(), p.getName(), p.getAge(),
                 p.getGender(), p.getSeatNumber(), p.getPaidAmount() != null && p.getPaidAmount().signum() > 0 ? p.getPaidAmount() : p.getFare(),
                 cityName(t.getFromCityId()), cityName(t.getToCityId()), t.getDepartureAt(), t.getArrivalAt(), op.getName(),
-                bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, t.getStatus(), t.getDelayMinutes(),
+                bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, progress.tripStatus(t), t.getDelayMinutes(),
                 TicketQr.content(p.getQrToken(), customerWebUrl), nz(p.getFeeShare()), nz(p.getFeeGstShare()), fees.feeLabel(), fees.gstLabel(),
                 gstinIf(nz(p.getFeeGstShare()).add(nz(p.getTicketGstShare()))), nz(p.getTicketGstShare()),
                 taxLines(b, p.getTicketGstShare(), p.getFeeGstShare()));
@@ -635,7 +638,7 @@ public class BookingService implements PaymentHandler {
             return new PublicTicket(b.getBookingRef(), p.getTicketNo(), p.getStatus(), valid, p.getBoardedAt(), p.getName(), p.getAge(),
                     p.getGender(), p.getSeatNumber(), p.getPaidAmount() != null && p.getPaidAmount().signum() > 0 ? p.getPaidAmount() : p.getFare(),
                     from, to, t.getDepartureAt(), t.getArrivalAt(), op.getName(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp,
-                    t.getStatus(), t.getDelayMinutes(), null, nz(p.getFeeShare()), nz(p.getFeeGstShare()), fees.feeLabel(), fees.gstLabel(), null,
+                    progress.tripStatus(t), t.getDelayMinutes(), null, nz(p.getFeeShare()), nz(p.getFeeGstShare()), fees.feeLabel(), fees.gstLabel(), null,
                     nz(p.getTicketGstShare()), taxLines(b, p.getTicketGstShare(), p.getFeeGstShare()));
         }).toList();
         BigDecimal feeGst = tickets.stream().map(PublicTicket::feeGst).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
@@ -644,7 +647,7 @@ public class BookingService implements PaymentHandler {
         int boarded = (int) tickets.stream().filter(x -> x.boardedAt() != null).count();
         boolean valid = validSeats > 0 && !BusTrip.CANCELLED.equals(t.getStatus());
         return new PublicBookingTicket(b.getBookingRef(), b.getStatus(), valid, validSeats, boarded, from, to, t.getDepartureAt(), t.getArrivalAt(),
-                op.getName(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, t.getStatus(), t.getDelayMinutes(), tickets,
+                op.getName(), bus.getName(), bus.getRegistrationNumber(), bus.isAc(), bp, dp, progress.tripStatus(t), t.getDelayMinutes(), tickets,
                 TicketQr.bookingContent(b.getTicketToken(), customerWebUrl),
                 tickets.stream().map(PublicTicket::convenienceFee).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add),
                 feeGst, fees.feeLabel(), fees.gstLabel(), gstinIf(feeGst.add(ticketGst)), ticketGst, taxLines(b, ticketGst, feeGst));

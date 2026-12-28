@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type PointerEvent as RPE } from 'react';
 // Same free OSM tiles as the mobile app; attribution is shown as the OSM licence asks.
 
 export interface LatLng { lat: number; lng: number }
+/** The way to draw: along the roads (solid), or a straight dashed line when the road is not known. */
+export interface RoadLine { points: LatLng[]; road: boolean }
 export interface Marker extends LatLng { kind: 'pickup' | 'drop' | 'driver'; label: string }
 
 const TILE = 256;
@@ -21,8 +23,8 @@ export function unproject(x: number, y: number, z: number): LatLng {
   return { lat: (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))), lng };
 }
 
-export function TileMap({ center, zoom: z0 = 13, markers = [], onPick, height = 380, label }: {
-  center: LatLng; zoom?: number; markers?: Marker[]; onPick?: (p: LatLng) => void; height?: number; label: string;
+export function TileMap({ center, zoom: z0 = 13, markers = [], line, onPick, height = 380, label }: {
+  center: LatLng; zoom?: number; markers?: Marker[]; line?: RoadLine | null; onPick?: (p: LatLng) => void; height?: number; label: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
@@ -79,6 +81,12 @@ export function TileMap({ center, zoom: z0 = 13, markers = [], onPick, height = 
     <div className="map" ref={box} style={{ height }} role="application" aria-label={label}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; }}>
       {tiles.map((t) => <img key={t.key} src={t.src} alt="" draggable={false} className="map-tile" style={{ left: t.x, top: t.y }} />)}
+      {line && line.points.length > 1 && (
+        <svg className="map-line" aria-hidden="true">
+          <polyline className={line.road ? undefined : 'straight'}
+            points={line.points.map((q) => { const p = project(q, zoom); return `${(p.x - left).toFixed(1)},${(p.y - top).toFixed(1)}`; }).join(' ')} />
+        </svg>
+      )}
       {markers.map((m) => {
         const p = project(m, zoom);
         return <div key={m.kind} className={'map-pin pin-' + m.kind} style={{ left: p.x - left, top: p.y - top }} title={m.label}><span>{m.label}</span></div>;
@@ -87,7 +95,7 @@ export function TileMap({ center, zoom: z0 = 13, markers = [], onPick, height = 
         <button type="button" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(18, z + 1))}>+</button>
         <button type="button" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(4, z - 1))}>−</button>
       </div>
-      <div className="map-attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors</div>
+      <div className="map-attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a></div>
     </div>
   );
 }

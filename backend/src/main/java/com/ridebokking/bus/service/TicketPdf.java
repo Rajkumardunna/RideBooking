@@ -63,7 +63,7 @@ public final class TicketPdf {
         cell(grid, "Operator", nz(t.operatorName()), label, value);
         cell(grid, "Bus", nz(t.busName()) + (t.busNumber() == null ? "" : " - " + t.busNumber()) + (t.ac() ? " (AC)" : ""), label, value);
         cell(grid, "Fare", fareText(t.fare(), t.convenienceFee(), t.feeLabel(), t.taxLines()), label, value);
-        cell(grid, "Trip", nz(t.tripStatus()) + (t.delayMinutes() > 0 ? " - " + t.delayMinutes() + " min late" : ""), label, value);
+        cell(grid, "Trip", tripText(t.tripStatus()) + (t.delayMinutes() > 0 ? " - " + t.delayMinutes() + " min late" : ""), label, value);
         doc.add(grid);
 
         if (t.valid() && t.qrContent() != null) {
@@ -215,6 +215,13 @@ public final class TicketPdf {
 
     private static String gstinText(String gstin) { return gstin == null || gstin.isBlank() ? "" : " GSTIN: " + gstin.toUpperCase() + "."; }
     private static BigDecimal zero(BigDecimal b) { return b == null ? BigDecimal.ZERO : b; }
+    /** "Scheduled" instead of the code SCHEDULED. */
+    private static String tripText(String status) {
+        if (status == null || status.isBlank()) return "-";
+        if ("ARRIVED".equals(status)) return "Completed";
+        return status.charAt(0) + status.substring(1).toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+    }
+
     private static String nz(String s) { return s == null || s.isBlank() ? "-" : s; }
     private static String when(Instant i) { return i == null ? "-" : WHEN.format(i); }
     /** Whole rupees without paise ("Rs. 599"), otherwise always two decimals ("Rs. 2.70", never "Rs. 2.7"). */

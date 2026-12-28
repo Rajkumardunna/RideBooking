@@ -12,7 +12,7 @@ Simple English. Last updated: 11-Dec-2026. Each item says why and what is needed
 | B4 | Push notifications | No Firebase project | Firebase project + `google-services.json` + server key |
 | B5 | Travel insurance | No authorised insurance partner | Partner contract and API. Until then insurance is never sold or shown as covered. |
 | B6 | iOS app build | Needs a Mac with Xcode and an Apple Developer account | Mac + account |
-| B7 | Maps routing (road distance, real ETA) | No maps provider key | Google Maps / Mapbox / OSRM server. Until then: straight-line distance × road factor (setting `maps.road_factor`). Map tiles use OpenStreetMap. |
+| B7 | Maps routing (road distance, real ETA) | No maps provider key | Google Maps / Mapbox / OSRM server. Until then: straight-line distance × road factor (setting `maps.road_factor`). Map tiles use OpenStreetMap. The line drawn on the LocalRide map follows the roads since 28-Dec-2026 (`maps.route.enabled`, `maps.route.url`), using a free public OSRM server meant for light use (1 request per second). Before public launch: own OSRM server, its https link in `maps.route.url`. |
 | B8 | Production hosting | No AWS account set up | AWS account + steps in doc 14 |
 | B9 | Legal/operational checks | Business decisions | Transport rules for carpooling/local rides, operator agreements, privacy policy, terms, GST |
 | B10 | FriendlyRide monetisation | Spec: free during launch | Separate decision + legal review |

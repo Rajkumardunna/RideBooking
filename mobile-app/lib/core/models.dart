@@ -121,7 +121,11 @@ class AppConfig {
     this.operatorPortalUrl,
     this.customerWebsiteUrl,
     this.dateOfBirth = const DateOfBirthRules(),
+    this.amenityLabels = const {},
   });
+
+  /// Names of bus facilities by code (Admin > Settings, bus.amenity.labels).
+  final Map<String, String> amenityLabels;
 
   /// Date of birth at sign-up and in the profile, with the birthday offer line.
   final DateOfBirthRules dateOfBirth;
@@ -215,6 +219,10 @@ class AppConfig {
       operatorPortalUrl: pick(['portals', 'operator']) is String ? pick(['portals', 'operator']) as String : null,
       customerWebsiteUrl: pick(['customerWebsite']) is String ? pick(['customerWebsite']) as String : null,
       dateOfBirth: DateOfBirthRules.fromJson(pick(['dateOfBirth'])),
+      amenityLabels: {
+        if (pick(['amenityLabels']) case final Map m)
+          for (final e in m.entries) '${e.key}': '${e.value}',
+      },
     );
   }
 }

@@ -142,10 +142,15 @@ export function BusResultsPage() {
   );
 }
 
-const amenity = (a: string) => (a.length <= 3 ? a.toUpperCase() : label(a));
+/** Facility names set by Super Admin; the code in plain words when the server does not send one. */
+function useAmenityName() {
+  const names = useAuth().config.amenityLabels;
+  return (a: string) => names?.[a] ?? (a.length <= 3 ? a.toUpperCase() : label(a));
+}
 
 function TripCardView({ t, pax, compared, onCompare }: { t: TripCard; pax: number; compared: boolean; onCompare: (on: boolean) => void }) {
   const few = t.availableSeats < pax;
+  const amenity = useAmenityName();
   return (
     <article className="trip card">
       <div className="trip-main">
@@ -173,6 +178,7 @@ function TripCardView({ t, pax, compared, onCompare }: { t: TripCard; pax: numbe
 
 function CompareModal({ ids, pax, onClose }: { ids: number[]; pax: number; onClose: () => void }) {
   const { api } = useAuth();
+  const amenity = useAmenityName();
   const s = useAsync(() => api.pub<TripDetail[]>('GET', '/api/public/bus/compare?tripIds=' + ids.join(',')), [ids.join()]);
   const rows: [string, (d: TripDetail) => React.ReactNode][] = [
     ['Departs', (d) => time(d.card.departureAt)], ['Arrives', (d) => time(d.card.arrivalAt)], ['Duration', (d) => duration(d.card.durationMinutes)],

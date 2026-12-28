@@ -18,6 +18,8 @@ export interface AppConfig {
   dateOfBirth?: { signup?: 'OPTIONAL' | 'REQUIRED' | 'OFF'; locked?: boolean; lockedNote?: string; note?: string };
   /** "Developed by" line for the footer; empty = hidden (Admin > Website content > Footer). */
   developerCredit?: string;
+  /** Names of bus facilities by code (Admin > Settings, bus.amenity.labels). */
+  amenityLabels?: Record<string, string>;
   splash?: { text?: import('./splashWords').SplashText };
 }
 

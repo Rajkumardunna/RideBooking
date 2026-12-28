@@ -750,5 +750,21 @@
   "unpaid_booking_cancelled": "भुगतान बाकी वाली बुकिंग रद्द हो गई।",
   "rating_new": "नया",
   "unpaid_rides": "जिन सवारियों का भुगतान बाकी है",
-  "not_paid_yet": "भुगतान बाकी है"
+  "not_paid_yet": "भुगतान बाकी है",
+  "amenity_WIFI": "वाई-फ़ाई",
+  "amenity_CHARGING": "चार्जिंग पॉइंट",
+  "amenity_WATER": "पानी की बोतल",
+  "amenity_BLANKET": "कंबल",
+  "amenity_READING_LIGHT": "रीडिंग लाइट",
+  "amenity_AC": "AC",
+  "amenity_TOILET": "शौचालय",
+  "amenity_ENTERTAINMENT": "मनोरंजन",
+  "amenity_GPS": "GPS ट्रैकिंग",
+  "trip_status_SCHEDULED": "निर्धारित",
+  "trip_status_BOARDING": "बोर्डिंग चालू",
+  "trip_status_DELAYED": "देरी",
+  "trip_status_DEPARTED": "रास्ते में",
+  "trip_status_ARRIVED": "पूरा",
+  "trip_status_CANCELLED": "रद्द",
+  "fix_the_map": "नक्शा सुधारें"
 }

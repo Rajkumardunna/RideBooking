@@ -12,6 +12,7 @@ import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../local/road_line.dart';
 import '../local/local_ride_screen.dart' show osmTiles, pin, vehicleIcon;
 import '../rides/ride_common.dart';
 import '../rides/ride_contact.dart';
@@ -728,11 +729,13 @@ class _DriverDashboardState extends State<DriverDashboard> with WidgetsBindingOb
           ),
           children: [
             osmTiles(),
+            RoadLineLayer(from: pickup, to: drop),
             MarkerLayer(markers: [
               pin(pickup, RbColors.success, Icons.trip_origin_rounded, context.tr('pickup')),
               pin(drop, RbColors.danger, Icons.place_rounded, context.tr('drop')),
               if (me != null) pin(me, Theme.of(context).colorScheme.primary, vehicleIcon('${r['vehicleType']}'), context.tr('you')),
             ]),
+            const MapCredit(),
           ],
         ),
       ),

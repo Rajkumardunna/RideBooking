@@ -88,6 +88,8 @@ public class AppConfigController {
         m.put("company", company);
         // Date of birth at sign-up and in the profile, with the birthday offer text (Admin > Settings, category BIRTHDAY).
         m.put("dateOfBirth", birthday.publicConfig());
+        // Names of bus facilities (Admin > Settings, bus.amenity.labels).
+        m.put("amenityLabels", com.ridebokking.bus.service.AmenityLabels.of(settings.getString(com.ridebokking.bus.service.AmenityLabels.SETTING, null)));
         // Staff web portals, so the app can show admins and operators the right address. Only safe links are given.
         Map<String, String> portals = portalLinks(adminWebUrl, operatorWebUrl, props.isTesting());
         if (!portals.isEmpty()) m.put("portals", portals);

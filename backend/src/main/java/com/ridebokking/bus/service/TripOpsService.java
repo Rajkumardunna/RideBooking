@@ -29,6 +29,7 @@ public class TripOpsService {
     private final OperatorRepository operators;
     private final RatingRepository ratings;
     private final SettingsService settings;
+    private final TripProgress progress;
     private final NotificationService notifications;
     private final AuditService audit;
     private final com.ridebokking.realtime.RealtimePublisher realtime;
@@ -46,6 +47,7 @@ public class TripOpsService {
         this.operators = operators;
         this.ratings = ratings;
         this.settings = settings;
+        this.progress = new TripProgress(settings);
         this.notifications = notifications;
         this.audit = audit;
     }
@@ -301,7 +303,7 @@ public class TripOpsService {
         Bus bus = buses.findById(t.getBusId()).orElseThrow();
         boolean fresh = t.getLocationUpdatedAt() != null && t.getLocationUpdatedAt().isAfter(Instant.now().minus(Duration.ofMinutes(15)));
         boolean gps = bus.isGpsEnabled() && fresh && !BusTrip.ARRIVED.equals(t.getStatus());
-        return new Tracking(t.getId(), t.getStatus(), t.getDelayMinutes(), t.getStatusMessage(), t.getDepartureAt(),
+        return new Tracking(t.getId(), progress.tripStatus(t), t.getDelayMinutes(), t.getStatusMessage(), t.getDepartureAt(),
                 t.getArrivalAt().plus(Duration.ofMinutes(t.getDelayMinutes())), gps, gps ? t.getCurrentLat() : null, gps ? t.getCurrentLng() : null,
                 gps ? t.getLocationUpdatedAt() : null);
     }
@@ -335,7 +337,7 @@ public class TripOpsService {
         if (rating < 1 || rating > 5) throw ApiException.badRequest("INVALID_RATING", "Rating must be 1 to 5");
         BusBooking b = bookings.findById(bookingId).filter(x -> x.getUserId().equals(userId)).orElseThrow(() -> ApiException.notFound("Booking"));
         BusTrip t = trips.findById(b.getTripId()).orElseThrow();
-        boolean completed = BusTrip.ARRIVED.equals(t.getStatus()) || (BusTrip.DEPARTED.equals(t.getStatus()) && t.getArrivalAt().isBefore(Instant.now()));
+        boolean completed = progress.finished(t) || (BusTrip.DEPARTED.equals(t.getStatus()) && t.getArrivalAt().isBefore(Instant.now()));
         boolean travelled = passengers.findByBookingIdOrderByIdAsc(b.getId()).stream().anyMatch(p -> BookingPassenger.CONFIRMED.equals(p.getStatus()));
         if (!completed || !travelled) throw ApiException.conflict("NOT_RATEABLE", "You can rate only after a completed trip");
         if (ratings.existsByBookingId(bookingId)) throw ApiException.conflict("ALREADY_RATED", "You have already rated this trip");

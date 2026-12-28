@@ -174,6 +174,12 @@ class InfoCard extends StatelessWidget {
       );
 }
 
+/// "NO_DRIVER" as "No driver": a code without its own translation is never shown raw.
+String friendlyCode(String code) {
+  final s = code.replaceAll('_', ' ').toLowerCase().trim();
+  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
 /// Coloured pill for statuses (CONFIRMED, PENDING ...). Text is always shown, colour is extra.
 class StatusChip extends StatelessWidget {
   const StatusChip(this.status, {super.key});
@@ -187,7 +193,7 @@ class StatusChip extends StatelessWidget {
             ? RbColors.warning
             : RbColors.success;
     final key = 'status_$s';
-    final text = AppStrings.of(context).has(key) ? context.tr(key) : s.replaceAll('_', ' ');
+    final text = AppStrings.of(context).has(key) ? context.tr(key) : friendlyCode(s);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),

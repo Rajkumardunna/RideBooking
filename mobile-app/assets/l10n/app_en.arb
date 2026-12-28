@@ -750,5 +750,21 @@
   "unpaid_booking_cancelled": "The unpaid booking is cancelled.",
   "rating_new": "New",
   "unpaid_rides": "Rides not paid yet",
-  "not_paid_yet": "Not paid yet"
+  "not_paid_yet": "Not paid yet",
+  "amenity_WIFI": "Wi-Fi",
+  "amenity_CHARGING": "Charging point",
+  "amenity_WATER": "Water bottle",
+  "amenity_BLANKET": "Blanket",
+  "amenity_READING_LIGHT": "Reading light",
+  "amenity_AC": "AC",
+  "amenity_TOILET": "Toilet",
+  "amenity_ENTERTAINMENT": "Entertainment",
+  "amenity_GPS": "GPS tracking",
+  "trip_status_SCHEDULED": "Scheduled",
+  "trip_status_BOARDING": "Boarding",
+  "trip_status_DELAYED": "Delayed",
+  "trip_status_DEPARTED": "On the way",
+  "trip_status_ARRIVED": "Completed",
+  "trip_status_CANCELLED": "Cancelled",
+  "fix_the_map": "Fix the map"
 }

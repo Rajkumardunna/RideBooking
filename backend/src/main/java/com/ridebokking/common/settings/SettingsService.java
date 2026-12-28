@@ -144,6 +144,13 @@ public class SettingsService {
                 if (!v.matches(com.ridebokking.localride.RideRingtones.TONE_PATTERN)) throw ApiException.badRequest("INVALID_VALUE", "Choose a ringtone in Operations > Driver ringtone");
             }
             case "localride.ring.volume" -> oneOf(v, "ALARM", "RING");
+            case com.ridebokking.bus.service.AmenityLabels.SETTING -> com.ridebokking.bus.service.AmenityLabels.validate(v);
+            case "bus.trip.complete_after_minutes" -> range(v, 0, 2880, "minutes");
+            case "maps.route.url" -> {
+                if (!v.matches("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?")) {
+                    throw ApiException.badRequest("INVALID_URL", "Use an OSRM server link starting with https:// (switch the route off with maps.route.enabled)");
+                }
+            }
             case "bus.max_seats_per_booking" -> range(v, 1, 60, "seats");
             case "bus.seat_lock.minutes" -> range(v, 1, 120, "minutes");
             case "bus.resale.buyer_hold_minutes" -> range(v, 1, 120, "minutes");

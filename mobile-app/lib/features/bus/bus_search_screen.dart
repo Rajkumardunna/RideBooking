@@ -350,6 +350,15 @@ class NoBusesView extends StatelessWidget {
   }
 }
 
+/// Name of a bus facility. A name Super Admin changed wins; otherwise the app's own translation.
+String amenityName(BuildContext context, String code) {
+  final name = context.read<AppState>().config.amenityLabels[code];
+  final key = 'amenity_$code';
+  final strings = AppStrings.of(context);
+  if (!strings.has(key)) return name ?? friendlyCode(code);
+  return name == null || name == strings.english(key) ? context.tr(key) : name;
+}
+
 class BusTripCard extends StatelessWidget {
   const BusTripCard({super.key, required this.card, required this.passengers});
   final Map<String, dynamic> card;
@@ -359,7 +368,7 @@ class BusTripCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = card;
     final left = toInt(c['availableSeats']);
-    final amenities = ((c['amenities'] as List?) ?? const []).map((e) => '$e').toList();
+    final amenities = ((c['amenities'] as List?) ?? const []).map((e) => amenityName(context, '$e')).toList();
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: InfoCard(

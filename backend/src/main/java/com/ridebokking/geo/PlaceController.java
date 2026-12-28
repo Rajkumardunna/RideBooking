@@ -10,8 +10,12 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/public/places")
 public class PlaceController {
     private final PlaceService places;
+    private final RouteLineService routeLines;
 
-    public PlaceController(PlaceService places) { this.places = places; }
+    public PlaceController(PlaceService places, RouteLineService routeLines) {
+        this.places = places;
+        this.routeLines = routeLines;
+    }
 
     @GetMapping("/search")
     public List<PlaceService.Place> search(@RequestParam String q, @RequestParam(required = false) Double lat,
@@ -23,6 +27,13 @@ public class PlaceController {
     public PlaceService.Place reverse(@RequestParam double lat, @RequestParam double lng, @RequestParam(defaultValue = "en") String lang) {
         if (lat < -90 || lat > 90 || lng < -180 || lng > 180) throw ApiException.badRequest("INVALID_LOCATION", "Invalid location");
         return places.reverse(lat, lng, lang);
+    }
+
+    /** Road line for the map. No points = the app draws a straight line. */
+    @GetMapping("/route")
+    public RouteLineService.RouteLine route(@RequestParam double fromLat, @RequestParam double fromLng,
+                                            @RequestParam double toLat, @RequestParam double toLng) {
+        return routeLines.between(fromLat, fromLng, toLat, toLng);
     }
 
     /** Tells the apps whether typed addresses are searched online or only among known places. */

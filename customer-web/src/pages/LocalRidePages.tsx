@@ -7,6 +7,7 @@ import { dateTime, duration, label, money } from '../lib/format';
 import { Async, errorText, PaymentDialog, PaymentView, StatusBadge, toast, useAsync, useRequireLogin } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { LatLng, Marker, TileMap } from '../ui/TileMap';
+import { useRoadLine } from '../lib/roadLine';
 import { Row } from './BusPages';
 import { RateRideButton, SavedPlacePicker, ShareTripButton } from './MorePages';
 import { ReportBlockButton } from './SafetyPages';
@@ -100,6 +101,7 @@ export function LocalRidePage() {
   const markers: Marker[] = [];
   if (pickup) markers.push({ ...pickup, kind: 'pickup', label: 'Pickup' });
   if (drop) markers.push({ ...drop, kind: 'drop', label: 'Drop' });
+  const line = useRoadLine(pickup, drop);
 
   return (
     <div className="container page">
@@ -115,7 +117,7 @@ export function LocalRidePage() {
       </div>
       <div className="ride-layout">
         <div className="card map-card">
-          <TileMap center={center} zoom={pickup ? 14 : 12} markers={markers} onPick={pick} height={460} label="Map. Click to set pickup, then drop." />
+          <TileMap center={center} zoom={pickup ? 14 : 12} markers={markers} line={line} onPick={pick} height={460} label="Map. Click to set pickup, then drop." />
           <div className="map-hint">{!pickup ? 'Tap the map to set your pickup' : !drop ? 'Now tap your drop point' : 'Tap again to start over'}</div>
         </div>
         <aside className="card card-pad sticky-summary" aria-live="polite">
@@ -169,6 +171,8 @@ export function LocalRideTrackPage() {
   const s = useAsync(() => api.get<RideView>(`/api/localride/rides/${id}`), [id]);
   const [payment, setPayment] = useState<PaymentView | null>(null);
   const status = s.data?.ride.status;
+  const ride = s.data?.ride;
+  const line = useRoadLine(ride && { lat: ride.pickupLat, lng: ride.pickupLng }, ride && { lat: ride.dropLat, lng: ride.dropLng });
   useEffect(() => {
     if (!status || !ACTIVE.includes(status)) return;
     const t = window.setInterval(() => { api.get<RideView>(`/api/localride/rides/${id}`).then(s.setData).catch(() => {}); }, 5000);
@@ -198,7 +202,7 @@ export function LocalRideTrackPage() {
           return (
             <div className="stack">
               <div className="row between"><h1>{VEH[r.vehicleType]?.name ?? r.vehicleType} ride</h1><StatusBadge value={r.status} /></div>
-              <div className="card"><TileMap center={{ lat: r.pickupLat, lng: r.pickupLng }} zoom={13} markers={markers} height={300} label="Ride map" /></div>
+              <div className="card"><TileMap center={{ lat: r.pickupLat, lng: r.pickupLng }} zoom={13} markers={markers} line={line} height={300} label="Ride map" /></div>
               {r.status === 'SEARCHING' && <div className="alert alert-info"><span className="spinner sm" /> Looking for a driver near you… this page updates by itself.</div>}
               {v.rideOtp && ['ACCEPTED', 'ARRIVED'].includes(r.status) && <div className="otp-box">Share this code with your driver to start: <b>{v.rideOtp}</b></div>}
               <div className="card card-pad">

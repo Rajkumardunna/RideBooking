@@ -32,6 +32,9 @@ class AppStrings {
     return s;
   }
 
+  /// The built-in English text of [key].
+  String? english(String key) => _english[key];
+
   bool has(String key) => _values.containsKey(key) || _english.containsKey(key);
 
   static Future<Map<String, String>> loadArb(String lang) async {

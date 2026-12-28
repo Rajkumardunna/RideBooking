@@ -56,6 +56,15 @@ class MyBookingsList extends StatelessWidget {
   }
 }
 
+/// Status to show: the server says COMPLETED once the trip is over, while the booking itself stays CONFIRMED.
+String _shownStatus(Map<String, dynamic> b) => '${b['displayStatus'] ?? b['status']}';
+
+String tripStatusText(BuildContext context, Object? status) {
+  if (status == null || '$status'.isEmpty) return '-';
+  final key = 'trip_status_$status';
+  return AppStrings.of(context).has(key) ? context.tr(key) : friendlyCode('$status');
+}
+
 class _BookingHeader extends StatelessWidget {
   const _BookingHeader({required this.b});
   final Map<String, dynamic> b;
@@ -65,7 +74,7 @@ class _BookingHeader extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text('${t['fromCity']} → ${t['toCity']}', style: Theme.of(context).textTheme.titleMedium)),
-        StatusChip('${b['status']}'),
+        StatusChip(_shownStatus(b)),
       ]),
       Text('${Fmt.dateTime(toDate(t['departureAt']))} · ${t['operatorName'] ?? ''}'),
       Text('${b['bookingRef']} · ${Fmt.money(toDouble(b['totalAmount']))}', style: Theme.of(context).textTheme.bodySmall),
@@ -233,7 +242,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   KeyValueRow(context.tr('bus'), '${t['busName'] ?? ''} ${t['busNumber'] ?? ''}'),
                   KeyValueRow(context.tr('boarding_point'), '${t['boardingPoint'] ?? '-'}'),
                   KeyValueRow(context.tr('dropping_point'), '${t['droppingPoint'] ?? '-'}'),
-                  KeyValueRow(context.tr('trip_status'), '${t['tripStatus'] ?? ''}'),
+                  KeyValueRow(context.tr('trip_status'), tripStatusText(context, t['tripStatus'])),
                   if (toInt(t['delayMinutes']) > 0) KeyValueRow(context.tr('delay'), '${t['delayMinutes']} min'),
                   ...birthdayRow(context, b),
                   ...feeRows(b),
@@ -259,7 +268,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 ]),
               if (b['ticketToken'] != null && pax.where((p) => p['status'] == 'CONFIRMED').length > 1) _bookingTicket(context, b, pax, t),
               SectionTitle(context.tr('e_tickets')),
-              for (final p in pax) _ticket(context, p, !departed && st != 'PENDING_PAYMENT', t),
+              for (final p in pax) _ticket(context, p, !departed && st != 'PENDING_PAYMENT', t, b['displayStatus'] == 'COMPLETED'),
             ]),
           );
         },
@@ -350,7 +359,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
   }
 
-  Widget _ticket(BuildContext context, Map<String, dynamic> p, bool canResell, Map<String, dynamic> trip) {
+  Widget _ticket(BuildContext context, Map<String, dynamic> p, bool canResell, Map<String, dynamic> trip, bool tripOver) {
     final valid = p['status'] == 'CONFIRMED' && p['qrValid'] == true && p['qrToken'] != null;
     return Card(
       child: Padding(
@@ -365,7 +374,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 if (p['boardedAt'] != null) Text(context.tr('boarded_at', {'time': Fmt.dateTime(toDate(p['boardedAt']))})),
               ]),
             ),
-            StatusChip('${p['status']}'),
+            StatusChip(tripOver && p['status'] == 'CONFIRMED' ? 'COMPLETED' : '${p['status']}'),
           ]),
           if (valid) ...[
             const SizedBox(height: 12),
@@ -479,7 +488,7 @@ class _BusTrackingScreenState extends State<BusTrackingScreen> {
                   padding: const EdgeInsets.all(RbSpace.md),
                   child: InfoCard(
                     child: Column(children: [
-                      KeyValueRow(context.tr('trip_status'), '${t['status']}'),
+                      KeyValueRow(context.tr('trip_status'), tripStatusText(context, t['status'])),
                       if (toInt(t['delayMinutes']) > 0) KeyValueRow(context.tr('delay'), '${t['delayMinutes']} min'),
                       if (t['statusMessage'] != null) Text('${t['statusMessage']}'),
                       KeyValueRow(context.tr('departure'), Fmt.dateTime(toDate(t['departureAt']))),

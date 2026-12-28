@@ -3,6 +3,7 @@ import { useAuth } from '../lib/auth';
 import { MANAGE } from '../nav';
 import { useStaffCan } from '../op';
 import { BoolBadge, DataTable, EmptyState, Modal, PageHeader, SelectField, TextField, errorText, useAsync, useToast } from '../ui/components';
+import { useAmenityName } from '../ui/EnvBadge';
 import { ActionButton, FormButton, FormField, toValues } from '../ui/resource';
 import { AppSeatsDialog } from './SeatSalesPages';
 import { NEW_FROM, NEW_TO, NewPlace, PlaceField } from './PlacePicker';
@@ -30,6 +31,7 @@ export function routeLabel(r: RouteView['route'], cities?: City[]) { return city
 export function BusesPage() {
   const { api } = useAuth();
   const canManage = useStaffCan(MANAGE);
+  const amenityName = useAmenityName(api);
   const { data, error, loading, reload } = useAsync(() => api.get<Bus[]>('/api/operator/buses'), []);
   const { data: layouts } = useAsync(() => api.get<LayoutView[]>('/api/operator/layouts'), []);
   const fields: FormField[] = [
@@ -40,7 +42,7 @@ export function BusesPage() {
     { name: 'ac', label: 'AC bus', type: 'checkbox' },
     { name: 'gpsEnabled', label: 'GPS tracking device', type: 'checkbox' },
     { name: 'active', label: 'Active', type: 'checkbox' },
-    ...AMENITIES.map((a): FormField => ({ name: 'am_' + a, label: a.replace('_', ' ').toLowerCase(), type: 'checkbox' })),
+    ...AMENITIES.map((a): FormField => ({ name: 'am_' + a, label: amenityName(a), type: 'checkbox' })),
   ];
   const payload = (p: Record<string, unknown>) => {
     const out: Record<string, unknown> = { amenities: AMENITIES.filter((a) => p['am_' + a]) };
@@ -71,7 +73,7 @@ export function BusesPage() {
             { key: 'seatType', header: 'Seat type' },
             { key: 'ac', header: 'AC', render: (b) => <BoolBadge value={b.ac} /> },
             { key: 'gps', header: 'GPS', render: (b) => <BoolBadge value={b.gpsEnabled} /> },
-            { key: 'amenities', header: 'Amenities', render: (b) => <span className="small">{(b.amenities ?? '').split(',').filter(Boolean).join(', ') || '—'}</span> },
+            { key: 'amenities', header: 'Amenities', render: (b) => <span className="small">{(b.amenities ?? '').split(',').filter(Boolean).map((a) => amenityName(a.trim())).join(', ') || '—'}</span> },
             { key: 'active', header: 'Active', render: (b) => <BoolBadge value={b.active} /> },
             { key: 'app', header: 'Seats on RideBooking', render: (b) => <span className="small">{onAppCount(b)}</span> },
             { key: 'act', header: '', render: (b) => canManage && <div className="row" style={{ gap: 4 }}>
