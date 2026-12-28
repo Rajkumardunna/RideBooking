@@ -126,6 +126,56 @@ describe('customer website: rules', () => {
   });
 });
 
+describe('Indian time', () => {
+  it('shows bus times and today in India, whatever the device time zone is', async () => {
+    const { time, date, today, rating } = await import('../lib/format');
+    expect(time('2030-01-01T01:30:00Z')).toMatch(/^0?7:00/);
+    // 23:30 in India is still the same day there
+    expect(date('2030-01-01T20:00:00Z')).toContain('2 Jan');
+    expect(date('2030-01-01')).toContain('1 Jan');
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-28T18:29:00Z'));
+      expect(today()).toBe('2026-12-28');
+      vi.setSystemTime(new Date('2026-12-28T18:31:00Z'));
+      expect(today()).toBe('2026-12-29');
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(rating(4.2, 3)).toBe('4.2 (3)');
+    expect(rating(0, 0)).toBe('New');
+  });
+});
+
+describe('own unpaid booking', () => {
+  it('says so instead of "taken by someone else", and lets the customer cancel it', async () => {
+    const posts: string[] = [];
+    const seat7 = { seatNumber: 'A1', deck: 'LOWER', row: 0, col: 0, seatType: 'SEATER', position: 'WINDOW', ladiesOnly: false, status: 'LOCKED', lockedByMe: true, price: 650 };
+    const storage = new MemStorage();
+    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
+      if (init?.method === 'POST') posts.push(url.replace('http://test', ''));
+      if (url.includes('/api/auth/login')) return json({ accessToken: 'a', refreshToken: 'r', user: { id: 5, fullName: 'Nissy', phone: '9000000020', roles: ['CUSTOMER'] } });
+      if (url.endsWith('/api/public/cities')) return json(CITIES);
+      if (url.includes('/seats')) return json([seat7]);
+      if (url.endsWith('/lock')) return json({ code: 'UNPAID_BOOKING_EXISTS', message: 'You already have an unpaid booking for seat A1.', details: { bookingId: '41' } }, 409);
+      if (url.endsWith('/api/public/bus/trips/7')) return json({ card: { tripId: 7, operatorName: 'Test Travels', ac: true, seatType: 'SEATER', departureAt: '2030-01-01T01:30:00Z', arrivalAt: '2030-01-01T07:00:00Z', durationMinutes: 330 }, boardingPoints: [], droppingPoints: [], cancellationPolicy: [] });
+      if (url.includes('/api/me') || url.includes('/api/users/me')) return json({ id: 5, fullName: 'Nissy', phone: '9000000020', roles: ['CUSTOMER'] });
+      return json({});
+    }) as typeof fetch;
+    const api = new ApiClient({ base: 'http://test', storageKey: 't', storage, fetchFn });
+    await api.login('9000000020', 'x');
+    render(<AuthProvider api={api}><MemoryRouter initialEntries={['/bus/trip/7?pax=1']}><AppRoutes /></MemoryRouter></AuthProvider>);
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('dialog', { name: 'You have an unpaid booking' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pay now' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel that booking' }));
+    await waitFor(() => expect(posts).toContain('/api/bus/bookings/41/release'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'You have an unpaid booking' })).toBeNull());
+  });
+});
+
 describe('LocalRide vehicle notes', () => {
   it('shows closed vehicles with their hours, open ones with drivers nearby', async () => {
     const { optionNote, isOpen } = await import('../pages/LocalRidePages');

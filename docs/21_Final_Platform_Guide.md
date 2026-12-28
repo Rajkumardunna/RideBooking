@@ -305,7 +305,7 @@ The end-to-end script uses the testing accounts, adds clearly named "E2E" record
 * Checked on the Android 16 emulator: installed over 0.1.1 and 0.2.0 without uninstalling (first install time unchanged, still signed in,
   language, accent colour and trips kept); branded start screen; splash with today's Telugu quote; code boxes open the number keyboard on
   arrival and again after Back, and typing the code signs in; LocalRide address search, route line, prices and rate card; bus "Next buses";
-  driver documents "0 of 5 approved · 5 waiting for review"; About shows `@rajkumardunna`.
+  driver documents "0 of 5 approved · 5 waiting for review"; About shows "Developed by isA617".
 
 ## 23. User guides (PDF)
 

@@ -76,7 +76,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
   final _toText = TextEditingController();
   final _price = TextEditingController(text: '450');
   final _notes = TextEditingController();
-  DateTime _when = DateTime.now().add(const Duration(days: 1, hours: 1));
+  DateTime _when = Fmt.istNow().add(const Duration(days: 1, hours: 1));
   int _seats = 3;
   int? _vehicleId;
   bool _busy = false;
@@ -103,7 +103,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
         'toCityId': _to!.id,
         'fromText': _fromText.text.trim(),
         'toText': _toText.text.trim(),
-        'departureAt': _when.toUtc().toIso8601String(),
+        'departureAt': Fmt.istToUtc(_when).toIso8601String(),
         'seats': _seats,
         'seatPrice': price,
         'notes': _notes.text.trim(),
@@ -147,7 +147,7 @@ class _CreateTripScreenState extends State<CreateTripScreen> {
           InkWell(
             onTap: () async {
               final d = await showDatePicker(
-                  context: context, initialDate: _when, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 60)));
+                  context: context, initialDate: _when, firstDate: Fmt.istNow(), lastDate: Fmt.istNow().add(const Duration(days: 60)));
               if (d == null || !context.mounted) return;
               final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_when));
               if (t == null) return;

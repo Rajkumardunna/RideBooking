@@ -15,7 +15,7 @@ User guides: `docs/10_Admin_Dashboard_Guide.md`, `docs/09_Bus_Operator_Guide.md`
 - No UI library: own design system in `src/ui/styles.css` (CSS variables, light / dark / system theme, accents TEAL, INDIGO, CORAL, AMBER, EMERALD, responsive sidebar that becomes a drawer on small screens).
 - Tests: Vitest 2 + Testing Library + jsdom.
 - Server address: `VITE_API_BASE` (default `http://localhost:8080`, see `.env.example`). The backend allows CORS from `localhost:*`.
-- Both apps show an orange **TESTING** badge and the credit "Developed by Rajkumardunna".
+- Both apps show an orange **TESTING** badge and the credit "Developed by isA617".
 
 ## 2. Shared code (copied, kept identical in both apps)
 

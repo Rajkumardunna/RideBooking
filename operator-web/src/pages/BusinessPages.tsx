@@ -26,7 +26,7 @@ export function AnalyticsView({ a }: { a: Analytics }) {
         <StatTile label="Cancelled tickets" value={a.cancelledTickets} hint={'Refunds ' + money(a.refunds)} />
         <StatTile label="Occupancy" value={Number(a.occupancyPercent).toFixed(1) + '%'} />
         <StatTile label="On time" value={Number(a.onTimePercent).toFixed(1) + '%'} hint={a.departedTrips + ' departed trips'} />
-        <StatTile label="Rating" value={Number(a.ratingAvg ?? 0).toFixed(1)} hint={a.ratingCount + ' ratings'} />
+        <StatTile label="Rating" value={a.ratingCount ? Number(a.ratingAvg ?? 0).toFixed(1) : 'New'} hint={a.ratingCount ? a.ratingCount + ' ratings' : 'No ratings yet'} />
       </div>
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="card-head"><h2>Revenue by route</h2></div>

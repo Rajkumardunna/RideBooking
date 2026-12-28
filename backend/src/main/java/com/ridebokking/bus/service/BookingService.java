@@ -487,6 +487,18 @@ public class BookingService implements PaymentHandler {
         if (b.getLoyaltyPointsUsed() > 0) loyalty.earn(b.getUserId(), b.getLoyaltyPointsUsed(), "REVERSAL", "return:" + b.getId());
     }
 
+    /** The customer gives up an unpaid booking: seats, offer and points are free again. A payment that still arrives is refunded. */
+    @Transactional
+    public BookingView release(Long userId, Long bookingId) {
+        BusBooking b = bookings.lockById(bookingId).filter(x -> x.getUserId().equals(userId)).orElseThrow(() -> ApiException.notFound("Booking"));
+        if (!BusBooking.PENDING_PAYMENT.equals(b.getStatus())) {
+            throw ApiException.conflict("BOOKING_NOT_PENDING", "This booking is " + b.getStatus().toLowerCase().replace('_', ' '));
+        }
+        List<BookingPassenger> pax = passengers.lockByBooking(b.getId());
+        failBooking(b, pax, seats.lockByIds(pax.stream().map(BookingPassenger::getTripSeatId).toList()), BusBooking.EXPIRED);
+        return view(b, userId);
+    }
+
     /** Scheduler: unpaid bookings past their hold time expire (a late payment is refunded automatically). */
     @Transactional
     public int expirePending() {

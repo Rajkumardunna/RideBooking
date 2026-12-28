@@ -279,10 +279,17 @@ public final class BusRepositories {
 
     /** Native aggregate queries for analytics and settlements. */
     public interface BusStatsRepository extends org.springframework.data.repository.Repository<BusTrip, Long> {
+        /**
+         * Ticket money of the operator. A resold ticket exists twice (the seller's TRANSFERRED ticket and the buyer's new
+         * one), but the operator is paid once: only the first sale counts, the resale price goes to the seller.
+         * On a cancelled trip the last ticket counts, because its holder gets the refund, so nothing is left to settle.
+         */
         @Query(value = """
             select coalesce(sum(p.paid_amount),0) from booking_passengers p join bus_trips t on t.id = p.trip_id
+            join bus_bookings b on b.id = p.booking_id
             where t.operator_id = :op and t.departure_at >= :start and t.departure_at < :end
               and p.status in ('CONFIRMED','CANCELLED','TRANSFERRED')
+              and ((t.status <> 'CANCELLED' and b.source <> 'RESALE') or (t.status = 'CANCELLED' and p.status <> 'TRANSFERRED'))
             """, nativeQuery = true)
         BigDecimal grossPaid(Long op, Instant start, Instant end);
 
@@ -303,7 +310,7 @@ public final class BusRepositories {
         @Query(value = """
             select count(distinct b.id) from bus_bookings b join bus_trips t on t.id = b.trip_id
             where t.operator_id = :op and t.departure_at >= :start and t.departure_at < :end
-              and b.status in ('CONFIRMED','PARTIALLY_CANCELLED','CANCELLED') and b.confirmed_at is not null
+              and b.status in ('CONFIRMED','PARTIALLY_CANCELLED','CANCELLED') and b.confirmed_at is not null and b.source <> 'RESALE'
             """, nativeQuery = true)
         long bookings(Long op, Instant start, Instant end);
 
@@ -356,11 +363,13 @@ public final class BusRepositories {
 
         @Query(value = """
             select r.id, fc.name, tc.name, count(distinct t.id),
-                   count(p.id) filter (where p.status in ('CONFIRMED','TRANSFERRED')),
-                   coalesce(sum(p.paid_amount) filter (where p.status in ('CONFIRMED','TRANSFERRED','CANCELLED')),0)
+                   count(p.id) filter (where p.status = 'CONFIRMED'),
+                   coalesce(sum(p.paid_amount) filter (where p.status in ('CONFIRMED','TRANSFERRED','CANCELLED')
+                       and ((t.status <> 'CANCELLED' and b.source <> 'RESALE') or (t.status = 'CANCELLED' and p.status <> 'TRANSFERRED'))),0)
             from bus_routes r join cities fc on fc.id = r.from_city_id join cities tc on tc.id = r.to_city_id
             left join bus_trips t on t.route_id = r.id and t.departure_at >= :start and t.departure_at < :end
             left join booking_passengers p on p.trip_id = t.id
+            left join bus_bookings b on b.id = p.booking_id
             where r.operator_id = :op group by r.id, fc.name, tc.name order by 6 desc
             """, nativeQuery = true)
         List<Object[]> routePerformance(Long op, Instant start, Instant end);

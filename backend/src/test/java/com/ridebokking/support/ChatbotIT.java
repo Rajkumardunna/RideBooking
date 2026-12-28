@@ -27,6 +27,12 @@ class ChatbotIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.answer").value(containsString("రీఫండ్")));
         postJson("/api/chatbot/ask", c, Map.of("message", "How to cancel my ticket", "language", "hi"))
                 .andExpect(jsonPath("$.topic").value("CANCELLATION"));
+        // "ticket" alone is the ticket topic, but it does not win over what the question is about
+        Map<String, String> te = Map.of("టికెట్ రద్దు", "CANCELLATION", "నా టికెట్ రద్దు చేయాలి", "CANCELLATION", "టికెట్ రీఫండ్", "REFUND", "నా టికెట్", "TICKET");
+        for (var q : te.entrySet()) {
+            postJson("/api/chatbot/ask", c, Map.of("message", q.getKey(), "language", "te")).andExpect(jsonPath("$.topic").value(q.getValue()));
+        }
+        postJson("/api/chatbot/ask", c, Map.of("message", "टिकट रद्द करना है", "language", "hi")).andExpect(jsonPath("$.topic").value("CANCELLATION"));
     }
 
     @Test

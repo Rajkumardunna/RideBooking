@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { newIdempotencyKey } from '../lib/api';
+import { ApiError, newIdempotencyKey } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useCities } from '../lib/data';
 import {
   date as fmtDate, duration, label, ladiesViolations, MAX_SEATS, neighbourViolations, money, Seat, seatSelectable, seatTotal, time, toggleSeat, validPhone,
+  rating,
 } from '../lib/format';
 import { Async, Empty, errorText, Modal, PaymentDialog, PaymentView, toast, useAsync, useRequireLogin } from '../ui/components';
 import { RichText, useSiteContent } from '../lib/siteContent';
@@ -158,7 +159,7 @@ function TripCardView({ t, pax, compared, onCompare }: { t: TripCard; pax: numbe
         <div className="trip-price"><span className="muted small">from</span><b>{money(t.fromPrice)}</b></div>
       </div>
       <div className="trip-foot">
-        <span className="rating"><Icon name="star" size={14} />{Number(t.operatorRating ?? 0).toFixed(1)} <span className="muted">({t.ratingCount})</span></span>
+        <span className="rating"><Icon name="star" size={14} />{rating(t.operatorRating, t.ratingCount)}</span>
         <span className={few ? 'text-bad' : 'muted'}>{t.availableSeats} seats left</span>
         {t.delayMinutes > 0 && <span className="text-warn">Delayed {t.delayMinutes} min</span>}
         {(t.amenities?.length ?? 0) > 0 && <span className="muted small hide-sm">{t.amenities!.slice(0, 4).map(amenity).join(' · ')}</span>}
@@ -176,7 +177,7 @@ function CompareModal({ ids, pax, onClose }: { ids: number[]; pax: number; onClo
   const rows: [string, (d: TripDetail) => React.ReactNode][] = [
     ['Departs', (d) => time(d.card.departureAt)], ['Arrives', (d) => time(d.card.arrivalAt)], ['Duration', (d) => duration(d.card.durationMinutes)],
     ['Price from', (d) => money(d.card.fromPrice)], ['Bus', (d) => `${d.card.ac ? 'AC' : 'Non-AC'} ${label(d.card.seatType)}`],
-    ['Rating', (d) => `${Number(d.card.operatorRating ?? 0).toFixed(1)} (${d.card.ratingCount})`], ['Seats left', (d) => d.card.availableSeats],
+    ['Rating', (d) => rating(d.card.operatorRating, d.card.ratingCount)], ['Seats left', (d) => d.card.availableSeats],
     ['Boarding points', (d) => d.boardingPoints.length], ['Amenities', (d) => (d.card.amenities ?? []).map(amenity).join(', ') || '—'],
     ['Cancellation', (d) => d.cancellationPolicy.length ? d.cancellationPolicy.map((r) => `${r.hoursBeforeMin}h+: ${r.refundPercent}%`).join(', ') : '—'],
   ];
@@ -218,6 +219,8 @@ export function BusTripPage() {
   const [selected, setSelected] = useState<string[]>(() => { try { return JSON.parse(sessionStorage.getItem(pendingKey(tripId)) ?? '[]'); } catch { return []; } });
   const [lock, setLock] = useState<{ lockExpiresAt: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // The customer's own unpaid booking that still holds one of the chosen seats.
+  const [unpaid, setUnpaid] = useState<{ id: string; message: string } | null>(null);
 
   useEffect(() => {
     if (!seats.data) return;
@@ -242,10 +245,29 @@ export function BusTripPage() {
       setLock(l);
       sessionStorage.removeItem(pendingKey(tripId));
     } catch (e) {
-      toast(errorText(e), true);
-      seats.reload();
+      if (e instanceof ApiError && e.code === 'UNPAID_BOOKING_EXISTS' && e.details?.bookingId) {
+        setUnpaid({ id: e.details.bookingId, message: errorText(e) });
+      } else {
+        toast(errorText(e), true);
+        seats.reload();
+      }
     } finally {
       setBusy(false);
+    }
+  };
+
+  const cancelUnpaid = async () => {
+    if (!unpaid) return;
+    setBusy(true);
+    try {
+      await api.post(`/api/bus/bookings/${unpaid.id}/release`);
+      toast('The unpaid booking is cancelled. You can choose your seats again.');
+    } catch (e) {
+      toast(errorText(e), true);
+    } finally {
+      setUnpaid(null);
+      setBusy(false);
+      seats.reload();
     }
   };
 
@@ -306,6 +328,13 @@ export function BusTripPage() {
           <PassengersStep tripId={tripId} detail={detail.data} seats={seats.data.filter((s) => selected.includes(s.seatNumber))}
             lockUntil={lock.lockExpiresAt} onBack={release} />
         )
+      )}
+      {unpaid && (
+        <Modal title="You have an unpaid booking" onClose={() => setUnpaid(null)}
+          footer={<><button className="btn" disabled={busy} onClick={cancelUnpaid}>{busy ? 'Cancelling…' : 'Cancel that booking'}</button>
+            <button className="btn btn-primary" onClick={() => nav(`/trips/bus/${unpaid.id}`)}>Pay now</button></>}>
+          <p>{unpaid.message}</p>
+        </Modal>
       )}
     </div>
   );

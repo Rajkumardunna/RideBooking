@@ -52,6 +52,11 @@ public class LocalRide {
     private String status;
     @JsonIgnore
     private String rideOtp;
+    /** Wrong start OTPs typed by the driver since the last correct one or the last wait. */
+    @JsonIgnore
+    private int otpFailedCount;
+    @JsonIgnore
+    private Instant otpBlockedUntil;
     private int matchAttempts;
     private Instant requestedAt = Instant.now();
     private Instant acceptedAt;

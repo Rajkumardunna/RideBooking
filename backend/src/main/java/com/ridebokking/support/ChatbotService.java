@@ -52,6 +52,9 @@ public class ChatbotService {
         throw ApiException.forbidden("You cannot use the " + r + " assistant");
     }
 
+    /** "Ticket" is part of most questions ("cancel my ticket"), so on its own it counts least. */
+    private static final Set<String> GENERIC_WORDS = Set.of("ticket", "టికెట్", "टिकट");
+
     public ChatReply ask(AuthUser user, String requestedRole, String language, String message) {
         String role = resolveRole(user, requestedRole);
         String lang = language == null || language.isBlank() ? I18nService.FALLBACK : language;
@@ -67,7 +70,7 @@ public class ChatbotService {
             int score = 0;
             for (String kw : i.getKeywords().split(",")) {
                 String k = kw.trim().toLowerCase(Locale.ROOT);
-                if (!k.isEmpty() && text.contains(k)) score += k.length() >= 6 ? 2 : 1; // longer phrases count more
+                if (!k.isEmpty() && text.contains(k)) score += GENERIC_WORDS.contains(k) ? 1 : k.length() >= 6 ? 4 : 2; // longer phrases count more
             }
             if (score > bestScore) { bestScore = score; best = i; }
         }

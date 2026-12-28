@@ -98,6 +98,18 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     }
   }
 
+  /// Gives up a booking that is not paid yet, so its seats are free again.
+  Future<void> _releaseUnpaid(Map<String, dynamic> b) async {
+    final api = context.read<AppState>().api;
+    try {
+      await api.post('/api/bus/bookings/${b['id']}/release');
+      if (mounted) showInfo(context, context.tr('unpaid_booking_cancelled'));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
+    if (mounted) _refresh();
+  }
+
   Future<void> _cancel(Map<String, dynamic> b) async {
     final pax = ((b['passengers'] as List?) ?? const []).cast<Map<String, dynamic>>().where((p) => p['status'] == 'CONFIRMED').toList();
     final chosen = <int>{for (final p in pax) toInt(p['id'])};
@@ -230,8 +242,10 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   if (toDouble(b['refundedAmount']) > 0) KeyValueRow(context.tr('refunded'), Fmt.money(toDouble(b['refundedAmount']))),
                 ]),
               ),
-              if (st == 'PENDING_PAYMENT')
+              if (st == 'PENDING_PAYMENT') ...[
                 FilledButton(onPressed: () => _pay(b), child: Text(context.tr('pay_now'))),
+                TextButton(onPressed: () => _releaseUnpaid(b), child: Text(context.tr('cancel_unpaid_booking'))),
+              ],
               if (st == 'CONFIRMED' || st == 'PARTIALLY_CANCELLED')
                 Wrap(spacing: 8, children: [
                   OutlinedButton.icon(

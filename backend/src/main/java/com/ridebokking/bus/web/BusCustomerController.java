@@ -105,6 +105,10 @@ public class BusCustomerController {
         return bookings.pay(CurrentUser.id(), id, r.method(), key);
     }
 
+    /** Cancels an unpaid booking, so its seats can be chosen again. */
+    @PostMapping("/bookings/{id}/release")
+    public BookingService.BookingView release(@PathVariable Long id) { return bookings.release(CurrentUser.id(), id); }
+
     @GetMapping("/bookings")
     public List<BookingService.BookingView> mine(@RequestParam(defaultValue = "0") int page) {
         return bookings.mine(CurrentUser.id(), page);

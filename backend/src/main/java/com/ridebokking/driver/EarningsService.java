@@ -85,7 +85,8 @@ public class EarningsService {
         return e;
     }
 
-    public record Earnings(String period, Instant from, int completedRides, BigDecimal rideEarnings, BigDecimal cashCollected,
+    /** completedRides: rides that are paid (they are the money below). unpaidRides: finished, but no payment recorded yet. */
+    public record Earnings(String period, Instant from, int completedRides, int unpaidRides, BigDecimal rideEarnings, BigDecimal cashCollected,
                            BigDecimal onlineEarnings, BigDecimal bonuses, BigDecimal subscriptionPaid, BigDecimal refundsAndPenalties,
                            BigDecimal adjustments, BigDecimal unsettledBalance, List<LedgerEntry> entries, List<Settlement> settlements) {}
 
@@ -115,8 +116,14 @@ public class EarningsService {
                 default -> adj = adj.add(e.getAmount());
             }
         }
-        return new Earnings(period == null ? "DAILY" : period, from, rides.size(), ride, cash, online, bonus, sub, refunds, adj,
+        return new Earnings(period == null ? "DAILY" : period, from, rides.size(), unpaidRides(driverId, from), ride, cash, online, bonus, sub, refunds, adj,
                 ledger.unsettledBalance(driverId), list, settlements.findByDriverUserIdOrderByCreatedAtDesc(driverId));
+    }
+
+    private int unpaidRides(Long driverId, Instant from) {
+        Integer n = jdbc.queryForObject("select count(*) from local_rides where driver_user_id = ? and status = 'COMPLETED' and payment_status <> 'PAID' and completed_at >= ?",
+                Integer.class, driverId, java.sql.Timestamp.from(from));
+        return n == null ? 0 : n;
     }
 
     // ------------------------------------------------------------------ bonuses

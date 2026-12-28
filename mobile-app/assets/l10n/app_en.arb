@@ -743,5 +743,12 @@
   "date_of_birth_optional": "Date of birth (optional)",
   "validation_dob": "Choose your date of birth",
   "add_date_of_birth": "Add date of birth",
-  "dob_confirm": "Save this as your date of birth? You cannot change it later."
+  "dob_confirm": "Save this as your date of birth? You cannot change it later.",
+  "unpaid_booking_title": "You have an unpaid booking",
+  "unpaid_booking_text": "A seat you chose is held by your own booking that is not paid yet. Pay for it, or cancel it and choose seats again.",
+  "cancel_unpaid_booking": "Cancel that booking",
+  "unpaid_booking_cancelled": "The unpaid booking is cancelled.",
+  "rating_new": "New",
+  "unpaid_rides": "Rides not paid yet",
+  "not_paid_yet": "Not paid yet"
 }

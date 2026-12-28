@@ -237,6 +237,7 @@ public class InventoryService {
     /** Also used by the testing seeder. Creates the trip and one trip_seat row per layout seat. */
     @Transactional
     public BusTrip createTripInternal(Long operatorId, Long routeId, Long busId, Instant departureAt, BigDecimal baseFare, Long actorId) {
+        if (routeId == null || busId == null) throw ApiException.badRequest("VALIDATION_FAILED", "Choose a route and a bus");
         BusRoute route = routes.findById(routeId).filter(x -> x.getOperatorId().equals(operatorId)).orElseThrow(() -> ApiException.notFound("Route"));
         Bus bus = buses.findById(busId).filter(x -> x.getOperatorId().equals(operatorId)).orElseThrow(() -> ApiException.notFound("Bus"));
         if (!bus.isActive()) throw ApiException.badRequest("BUS_INACTIVE", "This bus is not active");

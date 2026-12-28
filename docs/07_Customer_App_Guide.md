@@ -71,4 +71,4 @@ Note: seeded test drivers count as "nearby" only if their location was updated i
 ## 8. Profile and settings
 
 Edit name/email/gender, language (English, తెలుగు, हिन्दी), theme (phone / light / dark), accent colour, server address,
-payment history, devices (log out other devices), change password, delete account, About (shows "Developed by Rajkumardunna").
+payment history, devices (log out other devices), change password, delete account, About (shows "Developed by isA617").

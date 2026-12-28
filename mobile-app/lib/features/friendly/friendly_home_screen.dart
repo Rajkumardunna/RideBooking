@@ -21,7 +21,7 @@ class FriendlyHomeScreen extends StatefulWidget {
 class _FriendlyHomeScreenState extends State<FriendlyHomeScreen> {
   City? _from;
   City? _to;
-  DateTime _date = DateTime.now().add(const Duration(days: 1));
+  DateTime _date = Fmt.istNow().add(const Duration(days: 1));
   int _seats = 1;
 
   void _search() {
@@ -52,7 +52,7 @@ class _FriendlyHomeScreenState extends State<FriendlyHomeScreen> {
             child: InkWell(
               onTap: () async {
                 final d = await showDatePicker(
-                    context: context, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 60)), initialDate: _date);
+                    context: context, firstDate: Fmt.istNow(), lastDate: Fmt.istNow().add(const Duration(days: 60)), initialDate: _date);
                 if (d != null) setState(() => _date = d);
               },
               child: InputDecorator(

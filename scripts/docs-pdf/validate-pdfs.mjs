@@ -60,7 +60,7 @@ function leaks(text, names) {
   const found = [];
   for (const m of text.matchAll(/(?<![\d.,:])(?:\+91[\s-]?)?([6-9]\d{9})(?![\d.,])/g)) if (!m[1].startsWith('900000')) found.push('mobile ' + m[1].slice(0, 2) + 'XXXXXXXX');
   for (const m of text.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) if (!/@example\.(com|org)$/i.test(m[0])) found.push('email ' + m[0].replace(/^[^@]+/, '***'));
-  // The developer handle @rajkumardunna is required on every document; it is not a leak.
+  // The GitHub handle @rajkumardunna appears in the architecture guide; it is not a leak.
   const plain = squash(text.replace(/@?rajkumardunna/gi, ""));
   for (const n of names ?? []) if (plain.includes(squash(n))) found.push('private name of a non-test account');
   return found;

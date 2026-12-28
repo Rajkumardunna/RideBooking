@@ -245,7 +245,9 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           SERVICE_ID: ${{ secrets.RENDER_CUSTOMER_WEB_SERVICE_ID }}
           SITE_URL: ${{ vars.RB_DEV_CUSTOMER_WEB_URL }}
+          API_URL: ${{ vars.RB_DEV_API_URL }}
         run: |
+          bash scripts/render-security-headers.sh "$SERVICE_ID" "Customer Web"
           "$RUNNER_TEMP/render-deploy.sh" \
             "$SERVICE_ID" \
             "$SITE_URL" \
@@ -269,7 +271,9 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           SERVICE_ID: ${{ secrets.RENDER_ADMIN_WEB_SERVICE_ID }}
           SITE_URL: ${{ vars.RB_DEV_ADMIN_WEB_URL }}
+          API_URL: ${{ vars.RB_DEV_API_URL }}
         run: |
+          bash scripts/render-security-headers.sh "$SERVICE_ID" "Admin Web"
           "$RUNNER_TEMP/render-deploy.sh" \
             "$SERVICE_ID" \
             "$SITE_URL" \
@@ -293,7 +297,9 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           SERVICE_ID: ${{ secrets.RENDER_OPERATOR_WEB_SERVICE_ID }}
           SITE_URL: ${{ vars.RB_DEV_OPERATOR_WEB_URL }}
+          API_URL: ${{ vars.RB_DEV_API_URL }}
         run: |
+          bash scripts/render-security-headers.sh "$SERVICE_ID" "Operator Web"
           "$RUNNER_TEMP/render-deploy.sh" \
             "$SERVICE_ID" \
             "$SITE_URL" \

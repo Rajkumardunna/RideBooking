@@ -545,6 +545,7 @@ class _DriverDashboardState extends State<DriverDashboard> with WidgetsBindingOb
           ),
         ]),
         const SizedBox(height: 4),
+        Text(context.tr('estimated_fare'), style: Theme.of(context).textTheme.bodySmall),
         Text(Fmt.money(toDouble(o['estFare'])), style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 8),
         _routeLine(Icons.radio_button_checked_rounded, RbColors.success, context.tr('pickup'),
@@ -806,6 +807,22 @@ class _DocsPage extends StatelessWidget {
 
 class DriverRideHistory extends StatelessWidget {
   const DriverRideHistory({super.key});
+
+  /// Finished, but no payment is recorded: such a ride is not in the earnings yet.
+  static bool _unpaid(Map<String, dynamic> r) => r['status'] == 'COMPLETED' && r['paymentStatus'] != 'PAID';
+
+  /// For a driver who closed the cash question at the end of the ride.
+  Future<void> _cashCollected(BuildContext context, Map<String, dynamic> r, Future<void> Function() reload) async {
+    final api = context.read<AppState>().api;
+    if (!await confirm(context, context.tr('cash_collected'), context.tr('cash_collected_question'))) return;
+    try {
+      await api.post('/api/driver/localride/rides/${r['id']}/cash-collected');
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+    await reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = context.read<AppState>().api;
@@ -818,11 +835,24 @@ class DriverRideHistory extends StatelessWidget {
         builder: (context, list, reload) => ListView(padding: const EdgeInsets.all(RbSpace.md), children: [
           for (final r in list)
             Card(
-              child: ListTile(
-                title: Text('${r['rideRef']} · ${Fmt.money(toDouble(r['finalFare'] ?? r['estFare']))}'),
-                subtitle: Text(Fmt.dateTime(toDate(r['requestedAt']))),
-                trailing: StatusChip('${r['status']}'),
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                ListTile(
+                  title: Text('${r['rideRef']} · ${Fmt.money(toDouble(r['finalFare'] ?? r['estFare']))}'),
+                  // The final fare uses the real distance and time, so it can differ from the one in the ride alert.
+                  subtitle: Text([
+                    Fmt.dateTime(toDate(r['requestedAt'])),
+                    if (r['finalFare'] != null && toDouble(r['finalFare']) != toDouble(r['estFare']))
+                      '${context.tr('estimated_fare')}: ${Fmt.money(toDouble(r['estFare']))}',
+                    if (_unpaid(r)) context.tr('not_paid_yet'),
+                  ].join('\n')),
+                  trailing: StatusChip('${r['status']}'),
+                ),
+                if (_unpaid(r))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: OutlinedButton(onPressed: () => _cashCollected(context, r, reload), child: Text(context.tr('cash_collected'))),
+                  ),
+              ]),
             ),
         ]),
       ),

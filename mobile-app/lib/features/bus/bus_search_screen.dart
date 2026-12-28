@@ -21,7 +21,7 @@ class BusSearchScreen extends StatefulWidget {
 class _BusSearchScreenState extends State<BusSearchScreen> {
   City? _from;
   City? _to;
-  DateTime _date = DateTime.now();
+  DateTime _date = Fmt.istNow();
   int _pax = 1;
 
   void _go({City? from, City? to}) {
@@ -65,15 +65,15 @@ class _BusSearchScreenState extends State<BusSearchScreen> {
           for (final d in [0, 1, 2])
             ChoiceChip(
               label: Text(context.tr(['today', 'tomorrow', 'day_after'][d])),
-              selected: DateUtils.isSameDay(_date, DateTime.now().add(Duration(days: d))),
-              onSelected: (_) => setState(() => _date = DateTime.now().add(Duration(days: d))),
+              selected: DateUtils.isSameDay(_date, Fmt.istNow().add(Duration(days: d))),
+              onSelected: (_) => setState(() => _date = Fmt.istNow().add(Duration(days: d))),
             ),
           ActionChip(
             avatar: const Icon(Icons.event, size: 18),
             label: Text(Fmt.date(_date)),
             onPressed: () async {
               final d = await showDatePicker(
-                  context: context, initialDate: _date, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 90)));
+                  context: context, initialDate: _date, firstDate: Fmt.istNow(), lastDate: Fmt.istNow().add(const Duration(days: 90)));
               if (d != null) setState(() => _date = d);
             },
           ),
@@ -338,7 +338,7 @@ class NoBusesView extends StatelessWidget {
         OutlinedButton.icon(onPressed: onClearFilters, icon: const Icon(Icons.filter_alt_off_outlined), label: Text(context.tr('clear_filters'))),
       OutlinedButton.icon(
         onPressed: () async {
-          final today = DateUtils.dateOnly(DateTime.now());
+          final today = DateUtils.dateOnly(Fmt.istNow());
           final d = await showDatePicker(
               context: context, initialDate: date.isBefore(today) ? today : date, firstDate: today, lastDate: today.add(const Duration(days: 90)));
           if (d != null) onDate(d);
@@ -385,7 +385,9 @@ class BusTripCard extends StatelessWidget {
           const SizedBox(height: 6),
           Row(children: [
             const Icon(Icons.star_rounded, size: 18, color: Colors.amber),
-            Text(' ${toDouble(c['operatorRating']).toStringAsFixed(1)} (${c['ratingCount'] ?? 0})'),
+            Text(toInt(c['ratingCount']) > 0
+                ? ' ${toDouble(c['operatorRating']).toStringAsFixed(1)} (${c['ratingCount']})'
+                : ' ${context.tr('rating_new')}'),
             const Spacer(),
             Text(context.tr('seats_left', {'count': left}),
                 style: TextStyle(color: left < passengers ? RbColors.danger : null, fontWeight: FontWeight.w600)),

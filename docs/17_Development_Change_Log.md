@@ -226,3 +226,17 @@ Simple English. Newest entries at the bottom of each day.
 - Settings `branding.developer_credit` and `branding.developer_credit.enabled` (category BRANDING, reason needed, audited).
 - Older APKs keep the old fixed line until they are updated.
 - **Tests:** `AppConfigAndDashboardIT`, admin `sitecontent` and `envbadge`, operator `envbadge`, customer `info`, app `unit_test`.
+
+## 28-Dec-2026
+
+### Fixes from the full check (V39, V40)
+- **Resale:** a resold ticket is counted once in operator revenue, analytics and settlements. The first sale counts; the resale price belongs to the seller. After the whole trip is cancelled nothing is left to settle.
+- **Own unpaid booking:** choosing a seat that the customer's own unpaid booking still holds says so (`UNPAID_BOOKING_EXISTS`) with Pay now and Cancel that booking (`POST /api/bus/bookings/{id}/release`). A payment that still arrives for a cancelled booking is refunded.
+- **LocalRide start OTP:** wrong tries are limited (settings `localride.start_otp.max_attempts` 5 and `localride.start_otp.wait_minutes` 2, category LOCALRIDE).
+- **Indian time:** the customer website and the app show bus and ride times, and "today", in Indian time on every device.
+- **Settings:** values that would stop bookings or matching are refused, for example 0 for `bus.max_seats_per_booking`.
+- **Drivers:** earnings show finished rides that are not paid yet; ride history shows the estimate next to the final fare and lets the driver confirm cash later.
+- **Small ones:** Telugu and Hindi chatbot "cancel ticket", clear error for a trip without route or bus, "New" instead of a 0.0 rating, logo in the app's About box.
+- **Developer line:** the default is now "Developed by isA617". A text changed in Admin is kept.
+- **Live websites:** `dev-build.yml` adds the security headers to the three Render static sites (`scripts/render-security-headers.sh`).
+- **Tests:** `BusBookingIT`, `LocalRideIT`, `ChatbotIT`, `BusRouteTripAdminIT`, customer `customer.test.tsx`, app `unit_test.dart` and `unpaid_booking_test.dart`.

@@ -99,7 +99,7 @@ const cover = (g, extra = '') => `<section class="cover">
   ${g.guide ? `<div><span class="no">Guide ${esc(g.guide)}</span></div>` : ''}
   <h1 class="title">${esc(g.title)}</h1>
   <p class="sub">${esc(g.subtitle || '')}</p>
-  <div class="meta">${extra}BookTheBus · FriendlyRide · LocalRide<br>${esc(VERSION)} · ${esc(DATE)}<br>Testing environment: sandbox payments, test accounts, nothing deployed<br>Developed by @rajkumardunna</div>
+  <div class="meta">${extra}BookTheBus · FriendlyRide · LocalRide<br>${esc(VERSION)} · ${esc(DATE)}<br>Testing environment: sandbox payments, test accounts, nothing deployed<br>Developed by isA617</div>
 </section>`;
 
 const tocHtml = (title, items) => `<section class="toc"><h1>${esc(title)}</h1><ol>${items.map((t) =>

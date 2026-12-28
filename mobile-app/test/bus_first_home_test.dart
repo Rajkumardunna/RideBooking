@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:ridebokking/core/format.dart';
 import 'package:ridebokking/core/models.dart';
 import 'package:ridebokking/features/bus/bus_search_screen.dart';
 import 'package:ridebokking/features/home/home_shell.dart';
@@ -156,7 +157,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BusResultsScreen), findsOneWidget);
-    final tomorrow = DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 1));
+    final tomorrow = DateUtils.dateOnly(Fmt.istNow()).add(const Duration(days: 1));
     expect(searched?['fromCityId'], 1);
     expect(searched?['toCityId'], 2);
     expect(searched?['date'], '${tomorrow.year}-${'${tomorrow.month}'.padLeft(2, '0')}-${'${tomorrow.day}'.padLeft(2, '0')}');

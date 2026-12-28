@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/l10n.dart';
@@ -60,6 +61,15 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
       await Navigator.push(
           context, MaterialPageRoute(builder: (_) => PassengersScreen(tripId: widget.tripId, card: widget.card, seats: chosen, lock: lock)));
       setState(() => _v++);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final unpaid = toInt(e.details?['bookingId']);
+      if (e.code == 'UNPAID_BOOKING_EXISTS' && unpaid > 0) {
+        await _unpaidBooking(unpaid);
+      } else {
+        showError(context, e);
+      }
+      if (mounted) setState(() => _v++);
     } catch (e) {
       if (mounted) {
         showError(context, e);
@@ -67,6 +77,36 @@ class _SeatMapScreenState extends State<SeatMapScreen> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// A chosen seat is still held by the customer's own unpaid booking: pay for it, or cancel it and choose again.
+  Future<void> _unpaidBooking(int bookingId) async {
+    final api = context.read<AppState>().api;
+    final pay = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('unpaid_booking_title')),
+        content: Text(ctx.tr('unpaid_booking_text')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('cancel_unpaid_booking'))),
+          FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.tr('pay_now'))),
+        ],
+      ),
+    );
+    if (pay == null || !mounted) return;
+    if (pay) {
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => BookingDetailScreen(bookingId: bookingId)));
+      return;
+    }
+    try {
+      await api.post('/api/bus/bookings/$bookingId/release');
+      if (mounted) showInfo(context, context.tr('unpaid_booking_cancelled'));
+    } catch (e) {
+      if (mounted) showError(context, e);
     }
   }
 

@@ -132,7 +132,7 @@ function DriverList() {
           { key: 'city', header: 'City', render: (d) => cityName(d.cityId) },
           { key: 'status', header: 'Status', render: (d) => <StatusBadge value={d.status} /> },
           { key: 'online', header: 'Online', render: (d) => <BoolBadge value={d.online} yes="Online" no="Offline" /> },
-          { key: 'rating', header: 'Rating', render: (d) => `${Number(d.ratingAvg ?? 0).toFixed(1)} (${d.ratingCount})` },
+          { key: 'rating', header: 'Rating', render: (d) => (d.ratingCount ? `${Number(d.ratingAvg ?? 0).toFixed(1)} (${d.ratingCount})` : 'New') },
           { key: 'blocks', header: 'Restrictions', render: (d) => [d.localrideBlocked && 'LocalRide blocked', d.friendlyrideBlocked && 'FriendlyRide blocked'].filter(Boolean).join(', ') || '—' },
           { key: 'sub', header: 'Submitted', render: (d) => dateTime(d.submittedAt) },
           { key: 'act', header: '', render: (d) => <button className="btn btn-sm" onClick={() => setOpen(d.userId)}>Open</button> },

@@ -9,8 +9,11 @@ export const toDate = (v: unknown): Date | null => {
   return isNaN(d.getTime()) ? null : d;
 };
 
-export const time = (v: unknown) => toDate(v)?.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) ?? '—';
-export const date = (v: unknown) => toDate(v)?.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) ?? '—';
+/** Buses and rides run on Indian time, so every time is shown in it, wherever the visitor's device is. */
+export const IST = 'Asia/Kolkata';
+
+export const time = (v: unknown) => toDate(v)?.toLocaleTimeString('en-IN', { timeZone: IST, hour: '2-digit', minute: '2-digit' }) ?? '—';
+export const date = (v: unknown) => toDate(v)?.toLocaleDateString('en-IN', { timeZone: IST, weekday: 'short', day: 'numeric', month: 'short' }) ?? '—';
 export const dateTime = (v: unknown) => (toDate(v) ? `${date(v)}, ${time(v)}` : '—');
 
 export function duration(min: number) {
@@ -19,13 +22,17 @@ export function duration(min: number) {
   return h ? `${h}h ${m.toString().padStart(2, '0')}m` : `${m}m`;
 }
 
-/** yyyy-mm-dd in the user's local time (what the API expects for journey dates). */
+/** yyyy-mm-dd of a calendar date (what the API expects for journey dates). */
 export function apiDate(d: Date) {
   const p = (n: number) => n.toString().padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export const today = () => apiDate(new Date());
+/** Today in India, also when the device is set to another time zone. */
+export const today = () => new Date().toLocaleDateString('en-CA', { timeZone: IST });
+
+/** Operator rating, or "New" while nobody has rated it. */
+export const rating = (avg: unknown, count: unknown) => (Number(count) > 0 ? `${Number(avg ?? 0).toFixed(1)} (${count})` : 'New');
 
 /** Date of birth check, same rule as the server: a past date, not more than 120 years ago. */
 export function validBirthDate(iso: string, now = today()): boolean {

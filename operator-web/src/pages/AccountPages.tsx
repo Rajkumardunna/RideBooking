@@ -72,7 +72,7 @@ export function AccountPage() {
       <div className="grid grid-4" style={{ marginBottom: 16 }}>
         <StatTile label="Registration" value={<StatusBadge value={operator.status} />} hint={operator.approvedAt ? 'Approved ' + dateTime(operator.approvedAt) : undefined} />
         <StatTile label="Your role" value={staffRole.replace('_', ' ')} />
-        <StatTile label="Rating" value={Number(operator.ratingAvg ?? 0).toFixed(1)} hint={operator.ratingCount + ' ratings'} />
+        <StatTile label="Rating" value={operator.ratingCount ? Number(operator.ratingAvg ?? 0).toFixed(1) : 'New'} hint={operator.ratingCount ? operator.ratingCount + ' ratings' : 'No ratings yet'} />
         <StatTile label="Ticket resale" value={operator.supportsTransfer ? 'Allowed' : 'Not allowed'} />
       </div>
       <div className="card card-pad">

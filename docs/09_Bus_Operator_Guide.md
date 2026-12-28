@@ -71,4 +71,4 @@ Owner / manager: **Staff → Add staff** with the person's mobile number (they m
 - Real SMS / push to passengers: BLOCKED (testing uses log-only senders).
 - Bank payout of settlements: BLOCKED (no payout provider).
 
-Developed by Rajkumardunna.
+Developed by isA617.

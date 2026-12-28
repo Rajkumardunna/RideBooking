@@ -59,7 +59,7 @@ Build command `npm ci && npm run build`, publish folder `dist`, build variable `
 
 **Render static site** (Settings):
 - Redirects/Rewrites: source `/*`, destination `/index.html`, action **Rewrite** (deep links such as `/trips/local/5` must work).
-- Headers, path `/*`: copy each line of `infrastructure/dev/security-headers.inc`, replacing `${RB_API_ORIGIN}` with the API origin.
+- Headers, path `/*`: copy each line of `infrastructure/dev/security-headers.inc`, replacing `${RB_API_ORIGIN}` with the API origin. `dev-build.yml` adds the missing ones by itself on every website deploy (`scripts/render-security-headers.sh`).
   Add `Cache-Control: no-cache` for `/index.html` and `Cache-Control: public, max-age=31536000, immutable` for `/assets/*`.
 
 **nginx image** (`infrastructure/dev/Dockerfile.web`): already does all of the above. Verified 14-Dec-2026 with nginx:

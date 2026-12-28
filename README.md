@@ -6,7 +6,7 @@ One app for travel:
 - **FriendlyRide** – intercity carpooling (free during launch)
 - **LocalRide** – bike, auto and cab rides inside a city
 
-Developed by Rajkumardunna.
+Developed by isA617.
 
 > Status: **Testing build in progress.** Not for public release. See `docs/03_Feature_Implementation_Report.md`
 > for what is done and `docs/16_Known_Issues.md` for what is not.

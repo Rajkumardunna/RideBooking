@@ -31,6 +31,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -325,6 +326,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setStatus(LocalRide.ACCEPTED);
         r.setAcceptedAt(Instant.now());
         r.setRideOtp(Refs.digits(4));
+        clearOtpTries(r);
         rides.save(r);
         live(r);
         notifications.notify(r.getCustomerUserId(), "RIDE_UPDATE", AuthService.params("message",
@@ -358,13 +360,46 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         return live(rides.save(r));
     }
 
-    @Transactional
+    private static void clearOtpTries(LocalRide r) {
+        r.setOtpFailedCount(0);
+        r.setOtpBlockedUntil(null);
+    }
+
+    /** Wrong start OTPs are limited (Admin settings), so a driver cannot guess the code. */
+    private void checkStartOtp(LocalRide r, String otp) {
+        Instant now = Instant.now();
+        if (r.getOtpBlockedUntil() != null) {
+            if (r.getOtpBlockedUntil().isAfter(now)) throw tooManyOtpTries(r, now);
+            clearOtpTries(r);
+        }
+        if (otp != null && otp.equals(r.getRideOtp())) {
+            clearOtpTries(r);
+            return;
+        }
+        if (otp != null && !otp.isBlank()) {
+            r.setOtpFailedCount(r.getOtpFailedCount() + 1);
+            if (r.getOtpFailedCount() >= settings.getInt("localride.start_otp.max_attempts", 5)) {
+                r.setOtpBlockedUntil(now.plus(Duration.ofMinutes(settings.getInt("localride.start_otp.wait_minutes", 2))));
+            }
+            rides.save(r);
+            if (r.getOtpBlockedUntil() != null) throw tooManyOtpTries(r, now);
+        }
+        throw ApiException.badRequest("WRONG_RIDE_OTP", "Ride OTP is wrong. Ask the customer for the OTP.");
+    }
+
+    private static ApiException tooManyOtpTries(LocalRide r, Instant now) {
+        long minutes = Math.max(1, (Duration.between(now, r.getOtpBlockedUntil()).getSeconds() + 59) / 60);
+        return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_OTP_TRIES",
+                "Too many wrong OTPs. Try again in " + minutes + (minutes == 1 ? " minute" : " minutes") + " with the OTP the customer sees.");
+    }
+
+    @Transactional(noRollbackFor = ApiException.class) // wrong OTP tries stay counted
     public LocalRide start(Long driverId, Long rideId, String otp) {
         LocalRide r = driverRide(driverId, rideId);
         if (!LocalRide.ARRIVED.equals(r.getStatus()) && !LocalRide.ACCEPTED.equals(r.getStatus())) {
             throw ApiException.conflict("INVALID_RIDE_STATE", "Ride is " + r.getStatus());
         }
-        if (otp == null || !otp.equals(r.getRideOtp())) throw ApiException.badRequest("WRONG_RIDE_OTP", "Ride OTP is wrong. Ask the customer for the OTP.");
+        checkStartOtp(r, otp);
         Instant now = Instant.now();
         if (r.getArrivedAt() == null) r.setArrivedAt(now);
         r.setStatus(LocalRide.STARTED);

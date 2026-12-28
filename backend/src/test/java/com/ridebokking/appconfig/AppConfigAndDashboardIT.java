@@ -16,7 +16,7 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
         get("/api/public/app-config", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.appName").value("RideBooking"))
                 .andExpect(jsonPath("$.busBrand").value("BookTheBus"))
-                .andExpect(jsonPath("$.developerCredit").value("Developed by Rajkumardhunna"))
+                .andExpect(jsonPath("$.developerCredit").value("Developed by isA617"))
                 .andExpect(jsonPath("$.environment").value("TESTING"))
                 .andExpect(jsonPath("$.defaultLanguage").value("en"))
                 .andExpect(jsonPath("$.languages.length()").value(greaterThanOrEqualTo(3)))
@@ -55,7 +55,7 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
             }
             putJson(text, login(TestAccounts.SUPPORT_ADMIN), Map.of("value", "Other", "reason", "Not allowed")).andExpect(status().isForbidden());
         } finally {
-            putJson(text, admin, Map.of("value", "Developed by Rajkumardhunna", "reason", "restore")).andExpect(status().isOk());
+            putJson(text, admin, Map.of("value", "Developed by isA617", "reason", "restore")).andExpect(status().isOk());
             putJson(on, admin, Map.of("value", "true", "reason", "restore")).andExpect(status().isOk());
         }
     }

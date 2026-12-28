@@ -21,7 +21,7 @@ function renderPage(roles: string[], items: Record<string, unknown> = {}) {
     const body = u.includes('/api/admin/site-content') && (init?.method ?? 'GET') === 'GET'
       ? { lang: 'en', items, english: items, languages: [{ code: 'en', name: 'English', enabled: true }, { code: 'te', name: 'Telugu', enabled: true }] }
       : u.includes('/api/admin/settings') && (init?.method ?? 'GET') === 'GET' ? [
-        { key: 'branding.developer_credit', value: 'Developed by Rajkumardhunna', valueType: 'STRING' },
+        { key: 'branding.developer_credit', value: 'Developed by isA617', valueType: 'STRING' },
         { key: 'branding.developer_credit.enabled', value: 'true', valueType: 'BOOLEAN' }]
       : {};
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -69,7 +69,7 @@ describe('Admin > Website content', () => {
     fireEvent.change(await screen.findByLabelText('Section'), { target: { value: 'Footer' } });
     const card = await screen.findByRole('region', { name: 'Developed by line' });
     const box = within(card).getByLabelText('Developed by text');
-    expect(box).toHaveValue('Developed by Rajkumardhunna');
+    expect(box).toHaveValue('Developed by isA617');
     fireEvent.change(box, { target: { value: ' ' } });
     expect(within(card).getByRole('button', { name: 'Save text' })).toBeDisabled();
     fireEvent.change(box, { target: { value: 'Made by Nissy ' } });

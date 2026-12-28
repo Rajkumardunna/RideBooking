@@ -153,6 +153,13 @@ export function BusBookingPage() {
       if (p.status === 'SUCCESS') s.reload(); else setPayment(p);
     } catch (e) { toast(errorText(e), true); }
   };
+  const releaseUnpaid = async (bookingId: number) => {
+    setBusy(true);
+    try {
+      await api.post(`/api/bus/bookings/${bookingId}/release`);
+      toast('The unpaid booking is cancelled.');
+    } catch (e) { toast(errorText(e), true); } finally { setBusy(false); s.reload(); }
+  };
   const previewCancel = async (ids: number[]) => {
     try {
       const preview = await api.post<CancelResult>(`/api/bus/bookings/${id}/cancel/preview`, { passengerIds: ids });
@@ -217,6 +224,7 @@ export function BusBookingPage() {
               {b.ticketToken && active.length > 1 && <BookingTicketLinks b={b} />}
               <div className="row">
                 {b.status === 'PENDING_PAYMENT' && <button className="btn btn-primary" onClick={() => pay(b)}>Pay {money(b.totalAmount)}</button>}
+                {b.status === 'PENDING_PAYMENT' && <button className="btn" disabled={busy} onClick={() => releaseUnpaid(b.id)}>Cancel booking</button>}
                 {future && active.length > 0 && <button className="btn btn-danger" onClick={() => previewCancel(active.map((p) => p.id))}>Cancel {active.length > 1 ? 'all seats' : 'ticket'}</button>}
                 {future && active.length > 1 && active.map((p) => <button key={p.id} className="btn btn-sm" onClick={() => previewCancel([p.id])}>Cancel seat {p.seatNumber}</button>)}
               </div>

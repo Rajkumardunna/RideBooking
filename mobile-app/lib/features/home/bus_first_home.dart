@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/format.dart';
 import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/bus_place_picker.dart';
@@ -55,7 +56,7 @@ class _HomeBusCardState extends State<HomeBusCard> {
   City? _from;
   City? _to;
   bool _fromTouched = false;
-  DateTime _date = DateUtils.dateOnly(DateTime.now());
+  DateTime _date = DateUtils.dateOnly(Fmt.istNow());
   int _pax = 1;
   bool? _ac;
   String? _seatType;
@@ -97,7 +98,7 @@ class _HomeBusCardState extends State<HomeBusCard> {
       });
 
   Future<void> _calendar() async {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(Fmt.istNow());
     final d = await showDatePicker(
         context: context, initialDate: _date.isBefore(today) ? today : _date, firstDate: today, lastDate: today.add(const Duration(days: 90)));
     if (d != null && mounted) setState(() => _date = DateUtils.dateOnly(d));
@@ -125,7 +126,7 @@ class _HomeBusCardState extends State<HomeBusCard> {
     final t = Theme.of(context).textTheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final line = dark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE3E6EA);
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(Fmt.istNow());
     final inStrip = !_date.isBefore(today) && _date.difference(today).inDays < days;
     final lang = Localizations.localeOf(context).toLanguageTag();
     String fmt(String pattern, DateTime d) {
@@ -428,7 +429,7 @@ class _HomeRecentSearchesState extends State<HomeRecentSearches> {
   }
 
   void _open(Map<String, dynamic> r) {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(Fmt.istNow());
     final d = toDate(r['journeyDate']);
     final from = City(toInt(r['fromCityId']), '${r['fromCity']}', '', '', 0, 0);
     final to = City(toInt(r['toCityId']), '${r['toCity']}', '', '', 0, 0);
@@ -466,7 +467,7 @@ class _HomeRecentSearchesState extends State<HomeRecentSearches> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                         Text('${r['fromCity']} → ${r['toCity']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                         const SizedBox(height: 2),
-                        Text(DateFormat('d MMM').format(toDate(r['journeyDate']) ?? DateTime.now()), style: t.bodySmall),
+                        Text(DateFormat('d MMM').format(toDate(r['journeyDate']) ?? Fmt.istNow()), style: t.bodySmall),
                       ]),
                     ),
                   ),

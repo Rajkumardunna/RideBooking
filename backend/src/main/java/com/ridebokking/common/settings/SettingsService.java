@@ -144,6 +144,14 @@ public class SettingsService {
                 if (!v.matches(com.ridebokking.localride.RideRingtones.TONE_PATTERN)) throw ApiException.badRequest("INVALID_VALUE", "Choose a ringtone in Operations > Driver ringtone");
             }
             case "localride.ring.volume" -> oneOf(v, "ALARM", "RING");
+            case "bus.max_seats_per_booking" -> range(v, 1, 60, "seats");
+            case "bus.seat_lock.minutes" -> range(v, 1, 120, "minutes");
+            case "bus.resale.buyer_hold_minutes" -> range(v, 1, 120, "minutes");
+            case "payment.timeout.minutes" -> range(v, 1, 1440, "minutes");
+            case "localride.offer_timeout_seconds" -> range(v, 5, 600, "seconds");
+            case "localride.max_match_attempts" -> range(v, 1, 100, "drivers");
+            case "localride.start_otp.max_attempts" -> range(v, 1, 20, "tries");
+            case "localride.start_otp.wait_minutes" -> range(v, 1, 60, "minutes");
             case "localride.ring.upload_max_mb" -> {
                 int n = Integer.parseInt(v);
                 if (n < 1 || n > 10) throw ApiException.badRequest("VALIDATION_FAILED", "Use 1 to 10 MB");
@@ -226,6 +234,11 @@ public class SettingsService {
             }
             default -> { }
         }
+    }
+
+    private static void range(String v, int min, int max, String unit) {
+        int n = Integer.parseInt(v);
+        if (n < min || n > max) throw ApiException.badRequest("VALIDATION_FAILED", "Use " + min + " to " + max + " " + unit);
     }
 
     private static void oneOf(String v, String... allowed) {

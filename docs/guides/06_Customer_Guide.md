@@ -166,7 +166,7 @@ Website: `/trips`.
 
 Profile: personal information, saved passengers, saved places, payment history, reward points, devices and sessions (sign out other devices), change password,
 language (English, తెలుగు, हिन्दी), theme, accent colour, faith-inspired quotes switch, server address (testing), version and **update check**, Safety, Help and support,
-About (shows `@rajkumardunna`), Log out, Delete account.
+About (shows "Developed by isA617"), Log out, Delete account.
 
 ![Profile help section](images/app-profile-help.jpg)
 

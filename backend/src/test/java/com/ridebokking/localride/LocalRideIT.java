@@ -191,6 +191,18 @@ class LocalRideIT extends RideITBase {
         postJson("/api/driver/localride/rides/" + rideId + "/arrived", dTok, null).andExpect(status().isOk());
         postJson("/api/driver/localride/rides/" + rideId + "/start", dTok, Map.of("otp", otp.equals("0000") ? "1111" : "0000"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("WRONG_RIDE_OTP"));
+        // Wrong tries are limited: the 5th one starts a wait, and then even the right OTP is refused until the wait is over
+        String wrong = otp.equals("0000") ? "1111" : "0000";
+        for (int i = 2; i <= 4; i++) {
+            postJson("/api/driver/localride/rides/" + rideId + "/start", dTok, Map.of("otp", wrong)).andExpect(status().isBadRequest());
+        }
+        for (String o : new String[] {wrong, otp}) {
+            postJson("/api/driver/localride/rides/" + rideId + "/start", dTok, Map.of("otp", o))
+                    .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("TOO_MANY_OTP_TRIES"));
+        }
+        LocalRide blocked = rides.findById(rideId).orElseThrow();
+        blocked.setOtpBlockedUntil(java.time.Instant.now().minusSeconds(1));
+        rides.save(blocked);
         postJson("/api/driver/localride/rides/" + rideId + "/start", dTok, Map.of("otp", otp))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("STARTED"));
         // the customer cannot cancel a started ride
@@ -206,6 +218,10 @@ class LocalRideIT extends RideITBase {
         double finalFare = ((Number) read(done, "$.finalFare")).doubleValue();
         assertTrue(finalFare >= 30, "minimum BIKE fare in HYD test data is 30");
         get("/api/localride/rides/" + rideId, cTok).andExpect(jsonPath("$.rideOtp").doesNotExist());
+
+        // Finished but not paid: shown apart from the paid rides
+        get("/api/driver/earnings?period=MONTHLY", dTok).andExpect(status().isOk())
+                .andExpect(jsonPath("$.completedRides").value(0)).andExpect(jsonPath("$.unpaidRides").value(1));
 
         // Cash
         postJson("/api/driver/localride/rides/" + rideId + "/cash-collected", dTok, null).andExpect(status().isOk())

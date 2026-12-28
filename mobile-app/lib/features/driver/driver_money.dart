@@ -55,6 +55,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   InfoCard(
                     child: Column(children: [
                       KeyValueRow(context.tr('completed_rides'), '${e['completedRides'] ?? 0}'),
+                      if (toInt(e['unpaidRides']) > 0) KeyValueRow(context.tr('unpaid_rides'), '${e['unpaidRides']}'),
                       KeyValueRow(context.tr('ride_earnings'), m('rideEarnings')),
                       KeyValueRow(context.tr('cash_collected'), m('cashCollected')),
                       KeyValueRow(context.tr('online_earnings'), m('onlineEarnings')),

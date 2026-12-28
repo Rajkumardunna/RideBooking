@@ -270,6 +270,67 @@ class BusBookingIT extends BusItSupport {
                 .andExpect(jsonPath("$.passengerName").value("Arjun"));
     }
 
+    /** Operator figures of the Admin/Operator analytics for all trips around today. */
+    private BigDecimal operatorFigure(String field) throws Exception {
+        return dec(read(get("/api/operator/analytics", login(TestAccounts.OPERATOR_OWNER)).andExpect(status().isOk()), "$." + field));
+    }
+
+    private long resell(String sellerPhone, String buyerPhone, Long tripId, long bookingId, String seat, String price) throws Exception {
+        String seller = login(sellerPhone), buyer = login(buyerPhone);
+        long pid = readLong(booking(seller, bookingId), "$.passengers[0].id");
+        long listing = readLong(postJson("/api/bus/resale", seller, Map.of("passengerId", pid, "askingPrice", new BigDecimal(price)))
+                .andExpect(status().isOk()), "$.id");
+        String ref = read(call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/bus/resale/" + listing + "/buy")
+                .header("Idempotency-Key", "it-chain-" + listing), buyer, Map.of("passengerName", "Arjun", "passengerAge", 30, "method", "UPI"))
+                .andExpect(status().isOk()), "$.paymentRef");
+        sandbox(buyer, ref, true).andExpect(status().isOk());
+        JSONArray ids = read(get("/api/bus/bookings", buyer).andExpect(status().isOk()),
+                "$[?(@.trip.tripId==" + tripId + " && @.passengers[0].seatNumber=='" + seat + "')].id");
+        return ((Number) ids.get(0)).longValue();
+    }
+
+    @Test
+    void resoldTicketIsCountedOnceInOperatorMoney() throws Exception {
+        BusTrip trip = newTrip(120);
+        BigDecimal revenue0 = operatorFigure("revenue"), net0 = operatorFigure("netRevenue"), bookings0 = operatorFigure("bookings");
+        String seller = login(TestAccounts.CUSTOMER_MALE);
+        long id = bookAndPay(seller, trip.getId(), pax("L11", "Ravi", 35, "MALE"));
+        BigDecimal paid = dec(read(booking(seller, id), "$.passengers[0].paidAmount"));
+        assertThat(operatorFigure("revenue").subtract(revenue0)).isEqualByComparingTo(paid);
+
+        // Sold on, below the first price: the money goes to the seller, the operator's figures stay the same.
+        resell(TestAccounts.CUSTOMER_MALE, TestAccounts.CUSTOMER_3, trip.getId(), id, "L11", "900");
+        assertThat(operatorFigure("revenue").subtract(revenue0)).isEqualByComparingTo(paid);
+        assertThat(operatorFigure("bookings").subtract(bookings0)).isEqualByComparingTo("1");
+
+        // Trip cancelled: the last holder is refunded and nothing is left for the operator.
+        postJson("/api/operator/trips/" + trip.getId() + "/cancel", login(TestAccounts.OPERATOR_OWNER), Map.of("reason", "Bus breakdown"))
+                .andExpect(status().isOk());
+        assertThat(operatorFigure("netRevenue")).isEqualByComparingTo(net0);
+    }
+
+    @Test
+    void ownUnpaidBookingIsExplainedAndCanBeCancelled() throws Exception {
+        BusTrip trip = newTrip(120);
+        String me = login(TestAccounts.CUSTOMER_MALE), other = login(TestAccounts.CUSTOMER_3);
+        long id = book(me, trip.getId(), pax("L11", "Ravi", 35, "MALE"));
+        String ref = pay(me, id);
+        lock(me, trip.getId(), "L11", "L12").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("UNPAID_BOOKING_EXISTS"))
+                .andExpect(jsonPath("$.details.bookingId").value(String.valueOf(id)));
+        lock(other, trip.getId(), "L11").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SEAT_NOT_AVAILABLE"));
+        // Only the owner can give it up
+        postJson("/api/bus/bookings/" + id + "/release", other, null).andExpect(status().isNotFound());
+        postJson("/api/bus/bookings/" + id + "/release", me, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("EXPIRED"));
+        postJson("/api/bus/bookings/" + id + "/release", me, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("BOOKING_NOT_PENDING"));
+        lock(me, trip.getId(), "L11").andExpect(status().isOk());
+        // Money that still arrives for the cancelled booking goes back to the customer
+        sandbox(me, ref, true).andExpect(status().isOk());
+        assertThat(paymentStatus(me, ref)).isEqualTo("REFUNDED");
+        booking(me, id).andExpect(jsonPath("$.status").value("EXPIRED"));
+    }
+
     // 9
     @Test
     void waitlistOfferFlow() throws Exception {

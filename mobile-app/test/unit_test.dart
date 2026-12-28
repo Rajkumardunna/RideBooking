@@ -46,6 +46,14 @@ void main() {
       expect(Fmt.validPhone('900000002'), isFalse);
       expect(Fmt.maskPhone('9000000020'), '90******20');
     });
+    test('server times are shown in Indian time on every phone, picked dates stay as they are', () {
+      expect(Fmt.time(toDate('2026-12-28T18:45:00Z')), '00:15');
+      expect(Fmt.dateTime(toDate('2026-12-28T18:45:00Z')), '29 Dec, 00:15');
+      expect(Fmt.date(toDate('2026-12-28')), '28 Dec 2026');
+      expect(Fmt.time(DateTime(2026, 12, 28, 9, 30)), '09:30');
+      expect(Fmt.istToUtc(DateTime(2026, 12, 29, 0, 15)), DateTime.utc(2026, 12, 28, 18, 45));
+      expect(Fmt.istNow().isUtc, isFalse);
+    });
     test('api date', () => expect(Fmt.apiDate(DateTime(2026, 1, 5)), '2026-01-05'));
   });
 

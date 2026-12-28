@@ -70,6 +70,23 @@ class BusRouteTripAdminIT extends BusItSupport {
     }
 
     @Test
+    void tripWithoutRouteOrBusIsAClearError() throws Exception {
+        String owner = login(TestAccounts.OPERATOR_OWNER);
+        postJson("/api/operator/trips", owner, Map.of("routeId", hydVja().getId(), "departureAt", "2035-01-01T05:00:00Z", "baseFare", 500))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        postJson("/api/operator/trips", owner, Map.of("busId", 1, "departureAt", "2035-01-01T05:00:00Z", "baseFare", 500))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void settingsThatWouldStopBookingsAreRefused() throws Exception {
+        String su = login(TestAccounts.SUPER_ADMIN);
+        for (String[] kv : new String[][] {{"bus.max_seats_per_booking", "0"}, {"bus.seat_lock.minutes", "0"}, {"localride.start_otp.max_attempts", "0"}}) {
+            putJson("/api/admin/settings/" + kv[0], su, Map.of("value", kv[1], "reason", "IT")).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void routeTurnedOffBlocksNewTripsButKeepsScheduledOnes() throws Exception {
         String owner = login(TestAccounts.OPERATOR_OWNER);
         BusTrip existing = newTrip(100);

@@ -12,7 +12,7 @@ RideBooking is one app for travel in India. It has three services:
 | **FriendlyRide** | Share a car between cities with other people going the same way. The driver and passengers share the cost. Free during launch. |
 | **LocalRide** | Book a bike, auto or cab for a trip inside one city. |
 
-Developed by Rajkumardunna.
+Developed by isA617.
 
 ## Who uses it?
 

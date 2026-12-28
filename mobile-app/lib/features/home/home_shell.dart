@@ -838,7 +838,7 @@ class _RecentSearches extends StatelessWidget {
 void openBusRoute(BuildContext context, Map<String, dynamic> r) {
   final from = City(toInt(r['fromCityId']), '${r['fromCity']}', '', '', 0, 0);
   final to = City(toInt(r['toCityId']), '${r['toCity']}', '', '', 0, 0);
-  Navigator.push(context, MaterialPageRoute(builder: (_) => BusResultsScreen(from: from, to: to, date: DateTime.now(), passengers: 1)));
+  Navigator.push(context, MaterialPageRoute(builder: (_) => BusResultsScreen(from: from, to: to, date: Fmt.istNow(), passengers: 1)));
 }
 
 class _PopularRoutes extends StatelessWidget {

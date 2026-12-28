@@ -178,7 +178,7 @@ class ProfileScreen extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const BrandMark(size: 48),
+        icon: const Center(child: BrandMark(size: 48)), // Center: a dialog stretches its icon to the full width
         title: const Text('RideBooking'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(ctx.tr('about_text')),

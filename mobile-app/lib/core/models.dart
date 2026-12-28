@@ -10,7 +10,9 @@ import 'app_update.dart';
 double toDouble(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 int toInt(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 String? str(Object? v) => v?.toString();
-DateTime? toDate(Object? v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+
+/// A moment from the server stays in UTC (Fmt shows it in Indian time); a plain date such as 2026-12-28 stays that date.
+DateTime? toDate(Object? v) => v == null ? null : DateTime.tryParse('$v');
 
 class UserView {
   UserView({

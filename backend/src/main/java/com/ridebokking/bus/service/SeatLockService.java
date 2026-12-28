@@ -13,7 +13,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +61,11 @@ public class SeatLockService {
         List<TripSeat> rows = seats.lockSeats(tripId, wanted);
         if (rows.size() != wanted.size()) throw ApiException.badRequest("SEAT_NOT_FOUND", "One or more seats do not exist on this bus");
         for (TripSeat s : rows) {
+            if (s.getBookingId() != null && s.lockActiveFor(userId)) {
+                throw new ApiException(HttpStatus.CONFLICT, "UNPAID_BOOKING_EXISTS",
+                        "You already have an unpaid booking for seat " + s.getSeatNumber() + ". Pay for it, or cancel it to choose seats again.",
+                        Map.of("bookingId", String.valueOf(s.getBookingId())));
+            }
             if (!s.isFreeFor(userId)) {
                 throw ApiException.conflict("SEAT_NOT_AVAILABLE", "Seat " + s.getSeatNumber() + " was just taken by someone else. Please choose another seat.");
             }

@@ -82,7 +82,7 @@ function OperatorList() {
           { key: 'status', header: 'Status', render: (o) => <><StatusBadge value={o.status} />{o.statusReason && <div className="small muted">{o.statusReason}</div>}</> },
           { key: 'commission', header: 'Commission', render: (o) => o.commissionPercent != null ? <b>{Number(o.commissionPercent)}% (own)</b> : <span className="small muted">System rate</span> },
           { key: 'resale', header: 'Resale', render: (o) => <BoolBadge value={o.supportsTransfer} yes="Allowed" no="No" /> },
-          { key: 'rating', header: 'Rating', render: (o) => `${Number(o.ratingAvg ?? 0).toFixed(1)} (${o.ratingCount})` },
+          { key: 'rating', header: 'Rating', render: (o) => (o.ratingCount ? `${Number(o.ratingAvg ?? 0).toFixed(1)} (${o.ratingCount})` : 'New') },
           { key: 'created', header: 'Registered', render: (o) => dateTime(o.createdAt) },
           { key: 'act', header: '', render: (o) => <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
             <button className="btn btn-sm" onClick={() => setStaffOf(o)}>Staff</button>
@@ -532,7 +532,7 @@ export function BusAnalytics() {
             columns={[
               { key: 'name', header: 'Operator', render: (a) => <b>{a.operatorName}</b> }, { key: 'bookings', header: 'Bookings' },
               { key: 'rev', header: 'Revenue', render: (a) => money(a.revenue) }, { key: 'occ', header: 'Occupancy', render: (a) => Number(a.occupancyPercent).toFixed(1) + '%' },
-              { key: 'ontime', header: 'On time', render: (a) => Number(a.onTimePercent).toFixed(1) + '%' }, { key: 'rating', header: 'Rating', render: (a) => Number(a.ratingAvg ?? 0).toFixed(1) },
+              { key: 'ontime', header: 'On time', render: (a) => Number(a.onTimePercent).toFixed(1) + '%' }, { key: 'rating', header: 'Rating', render: (a) => (a.ratingCount ? Number(a.ratingAvg ?? 0).toFixed(1) : 'New') },
             ]} />
         </div>
       </>}

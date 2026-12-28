@@ -62,7 +62,7 @@ for (const rel of all) {
 }
 
 const today = new Date().toISOString().slice(0, 10);
-const cover = `<div class="cover"><h1>RideBooking</h1><p>Complete Project Documentation</p><p>BookTheBus · FriendlyRide · LocalRide</p><p>Testing build · ${today}</p><p>Developed by Rajkumardunna</p></div>`;
+const cover = `<div class="cover"><h1>RideBooking</h1><p>Complete Project Documentation</p><p>BookTheBus · FriendlyRide · LocalRide</p><p>Testing build · ${today}</p><p>Developed by isA617</p></div>`;
 const toc = `<h1>Contents</h1><ol class="toc">${parts.map((p) => `<li>${p.name.replace(/_/g, ' ')}</li>`).join('')}</ol>`;
 const combined = path.join(tmp, 'combined.html');
 fs.writeFileSync(combined, page('RideBooking Documentation', cover + toc + parts.map((p) => p.html).join('\n')));

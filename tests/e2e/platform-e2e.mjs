@@ -262,7 +262,7 @@ async function main() {
 
   // ------------------------------------------------------------------ 7. final-audit additions
   log('\n7. Address search, next buses, driver document states, saved places, phone access');
-  check('developer line is the default text', cfg.data.developerCredit === 'Developed by Rajkumardhunna', cfg.data.developerCredit);
+  check('developer line is the default text', cfg.data.developerCredit === 'Developed by isA617', cfg.data.developerCredit);
   const places = await get('/api/public/places/search?q=benz&lat=16.50&lng=80.64');
   const names = (places.data || []).map((x) => x.name);
   check('address search finds Benz Circle first', places.status === 200 && /^benz/i.test(names[0] || ''), names.slice(0, 4).join(', '));
