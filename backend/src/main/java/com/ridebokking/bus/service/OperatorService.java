@@ -27,6 +27,8 @@ public class OperatorService {
     private final UserRepository users;
     private final AuditService audit;
     private final CityRepository cities;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ridebokking.launch.LaunchOffers launchOffers;
 
     public OperatorService(OperatorRepository operators, StaffRepository staff, UserRepository users, AuditService audit, CityRepository cities) {
         this.cities = cities;
@@ -114,6 +116,7 @@ public class OperatorService {
         for (OperatorStaff s : staff.findByOperatorIdOrderByIdAsc(operatorId)) {
             if (s.isActive()) syncOperatorRole(s.getUserId());
         }
+        if (BusOperator.APPROVED.equals(newStatus)) launchOffers.onOperatorApproved(op);
         audit.record(actorId, "OPERATOR_" + newStatus, "BUS_OPERATOR", operatorId, old, newStatus, reason);
         // Note: suspension stops NEW bookings (search hides the operator). Confirmed tickets stay valid.
         return op;

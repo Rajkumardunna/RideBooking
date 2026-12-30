@@ -306,6 +306,59 @@ class LocalRideIT extends RideITBase {
     }
 
     @Test
+    void firstRideIsFreeOnceAndTheDriverBearsIt() throws Exception {
+        double lat = 17.30, lng = 78.55;
+        var driver = eligible("BIKE", lat, lng);
+        String dTok = login(driver.phone());
+        String cTok = login(newUser("IT First Ride").phone());
+        Map<String, Object> trip = Map.of("pickupLat", lat, "pickupLng", lng, "dropLat", lat + 0.02, "dropLng", lng + 0.02);
+        settings.update("localride.first_ride_free.enabled", "true", null, "test");
+        try {
+            postJson("/api/localride/estimate", cTok, trip).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.firstRideText.en").value("Your first ride is free"))
+                    .andExpect(jsonPath("$.options[0].fare.total").value(0.0)).andExpect(jsonPath("$.options[0].fare.firstRideDiscount").value(org.hamcrest.Matchers.greaterThan(0.0)));
+            long rideId = book(cTok, "BIKE", lat, lng, lat + 0.02, lng + 0.02);
+            settings.update("localride.first_ride_free.enabled", "false", null, "test"); // switched off after booking: the promise stays
+            get("/api/driver/localride/offer", dTok).andExpect(jsonPath("$.estFare").value(0.0))
+                    .andExpect(jsonPath("$.firstRideText.en").value("First ride of this customer: free. You get ₹0 for it."));
+            finish(rideId, dTok, cTok).andExpect(jsonPath("$.finalFare").value(0.0)).andExpect(jsonPath("$.paymentStatus").value("PAID"))
+                    .andExpect(jsonPath("$.firstRideDiscount").value(org.hamcrest.Matchers.greaterThanOrEqualTo(30.0)));
+            List<LedgerEntry> entries = ledger.findByRideTypeAndRideId("LOCAL", rideId);
+            assertEquals(1, entries.size());
+            assertEquals(0, entries.get(0).getAmount().signum(), "no money for the driver, none from RideBooking");
+            postJson("/api/driver/localride/rides/" + rideId + "/cash-collected", dTok, null).andExpect(status().isOk()); // older app: nothing happens
+            assertEquals(1, ledger.findByRideTypeAndRideId("LOCAL", rideId).size());
+
+            settings.update("localride.first_ride_free.enabled", "true", null, "test");
+            postJson("/api/localride/estimate", cTok, trip).andExpect(jsonPath("$.firstRideText").doesNotExist())
+                    .andExpect(jsonPath("$.options[0].fare.total").value(org.hamcrest.Matchers.greaterThan(0.0)));
+
+            // With a limit: the customer pays the rest and the driver earns it
+            settings.update("localride.first_ride_free.max_amount", "10", null, "test");
+            String other = login(newUser("IT First Ride 2").phone());
+            long second = book(other, "BIKE", lat, lng, lat + 0.02, lng + 0.02);
+            ResultActions done = finish(second, dTok, other).andExpect(jsonPath("$.firstRideDiscount").value(10.0)).andExpect(jsonPath("$.paymentStatus").value("UNPAID"));
+            BigDecimal pay = BigDecimal.valueOf(((Number) read(done, "$.finalFare")).doubleValue());
+            assertTrue(pay.signum() > 0);
+            postJson("/api/driver/localride/rides/" + second + "/cash-collected", dTok, null).andExpect(status().isOk());
+            assertEquals(0, ledger.findByRideTypeAndRideId("LOCAL", second).stream().filter(e -> "RIDE_EARNING".equals(e.getEntryType()))
+                    .findFirst().orElseThrow().getAmount().compareTo(pay));
+        } finally {
+            settings.update("localride.first_ride_free.enabled", "false", null, "test");
+            settings.update("localride.first_ride_free.max_amount", "0", null, "test");
+        }
+    }
+
+    /** Driver accepts the open offer, starts with the customer's OTP and completes. */
+    private ResultActions finish(long rideId, String dTok, String cTok) throws Exception {
+        Object offer = read(get("/api/driver/localride/offer", dTok).andExpect(status().isOk()), "$.offerId");
+        postJson("/api/driver/localride/offers/" + offer + "/accept", dTok, null).andExpect(status().isOk());
+        String otp = read(get("/api/localride/rides/" + rideId, cTok), "$.rideOtp");
+        postJson("/api/driver/localride/rides/" + rideId + "/start", dTok, Map.of("otp", otp)).andExpect(status().isOk());
+        return postJson("/api/driver/localride/rides/" + rideId + "/complete", dTok, null).andExpect(status().isOk());
+    }
+
+    @Test
     void cancellationFeeRules() throws Exception {
         // Zone: east (17.40, 78.62)
         double lat = 17.40, lng = 78.62;

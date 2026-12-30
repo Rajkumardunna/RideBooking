@@ -766,5 +766,11 @@
   "trip_status_DEPARTED": "रास्ते में",
   "trip_status_ARRIVED": "पूरा",
   "trip_status_CANCELLED": "रद्द",
-  "fix_the_map": "नक्शा सुधारें"
+  "fix_the_map": "नक्शा सुधारें",
+  "first_ride_free": "पहली राइड मुफ़्त",
+  "launch_driver_signup": "ड्राइवर साइन-अप",
+  "launch_open_driver": "ड्राइवर डैशबोर्ड खोलें",
+  "launch_bus_signup": "बस ऑपरेटर साइन-अप",
+  "launch_bus_contact": "साइन-अप के लिए RideBooking से संपर्क करें।",
+  "launch_welcome_title": "ड्राइवर और बस ऑपरेटर"
 }

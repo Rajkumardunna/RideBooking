@@ -8,6 +8,7 @@ import 'core/intro_policy.dart';
 import 'core/l10n.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_shell.dart';
+import 'features/home/launch_home.dart';
 import 'features/intro/intro_screen.dart';
 import 'features/intro/journey_splash.dart';
 import 'ui/theme.dart';
@@ -90,6 +91,7 @@ class _RootGateState extends State<RootGate> {
         setState(() => _introDone = true);
       });
     }
+    if (!s.loggedIn && !s.config.customerBooking) return const LaunchHome();
     return s.loggedIn || s.guest ? const HomeShell() : const LoginScreen();
   }
 }

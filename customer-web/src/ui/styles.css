@@ -830,3 +830,17 @@ mark.ph { background: #fef08a; color: #713f12; border-radius: 4px; padding: 0 4p
 .ad-card-wrap { position: relative; flex: 0 0 260px; scroll-snap-align: start; display: flex; }
 .ad-card-wrap > .ad-card { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 760px) { .ad-card-wrap { flex-basis: 220px; } }
+
+/* Sign-up page while customer booking is off (Admin > Launch offer) */
+.launch-head { text-align: center; max-width: 720px; margin: 12px auto 24px; }
+.launch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; align-items: stretch; }
+.launch-card { display: flex; flex-direction: column; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 24px; }
+.launch-card h2 { margin: 0; }
+.launch-card p { margin: 0; }
+.launch-icon { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.launch-photo { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 14px; }
+.launch-offer { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; background: var(--accent-soft); border-radius: 14px; padding: 14px; font-size: 18px; }
+.launch-left { background: var(--accent); color: #fff; border-radius: 99px; padding: 4px 12px; font-size: 14px; font-weight: 700; }
+.launch-counts { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.launch-counts svg { flex: none; }
+.launch-actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }

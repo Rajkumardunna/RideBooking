@@ -90,6 +90,28 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         this.audit = audit;
     }
 
+    // ------------------------------------------------------------------ first ride free
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ridebokking.launch.LaunchOffers texts;
+
+    /** Admin > Launch offer: the first ride of each customer is free. The driver bears it; RideBooking pays nothing. */
+    private boolean firstRideFree(Long customerId) {
+        return customerId != null && settings.getBool("localride.first_ride_free.enabled", false)
+                && !rides.existsByCustomerUserIdAndStatus(customerId, LocalRide.COMPLETED);
+    }
+
+    private BigDecimal firstRideCap() { return settings.getDecimal("localride.first_ride_free.max_amount", BigDecimal.ZERO); }
+
+    /** What the customer or the driver reads about a free first ride, per language; null on every other ride. */
+    private Map<String, String> firstRideText(LocalRide r, boolean forCustomer) {
+        if (!r.isFirstRideFree()) return null;
+        if (forCustomer) return texts.texts("localride.first_ride_free.text", Map.of());
+        BigDecimal fare = r.getFinalFare() != null ? r.getFinalFare() : r.getEstFare();
+        return texts.texts("localride.first_ride_free.driver_text",
+                Map.of("earn", com.ridebokking.launch.LaunchOffers.rupees(fare.subtract(r.getPreviousDues()))));
+    }
+
     // ------------------------------------------------------------------ estimate
 
     public record Estimate(String vehicleType, FareBreakdown fare, Integer pickupEtaMinutes, int availableDrivers,
@@ -100,7 +122,8 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
                         java.math.BigDecimal minimumFare, java.math.BigDecimal bookingFee) {
         static Rates of(FareConfig f) { return new Rates(f.getBaseFare(), f.getPerKm(), f.getPerMinute(), f.getMinimumFare(), f.getBookingFee()); }
     }
-    public record EstimateResult(Long cityId, String cityName, double distanceKm, int tripMinutes, List<Estimate> options) {}
+    public record EstimateResult(Long cityId, String cityName, double distanceKm, int tripMinutes, List<Estimate> options,
+                                 Map<String, String> firstRideText) {}
 
     /** Both points must be inside an active service area of the same city, and LocalRide must be on for that city. */
     public City locate(double pLat, double pLng, double dLat, double dLng) {
@@ -123,16 +146,19 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         int minutes = matching.etaMinutes(km);
         BigDecimal dues = unpaidFees(customerId);
         LocalTime now = LocalTime.now(DriverService.IST);
+        boolean free = firstRideFree(customerId);
+        BigDecimal cap = firstRideCap();
         List<Estimate> out = new ArrayList<>();
         for (FareConfig f : fares.findByCityIdAndActiveTrueOrderByVehicleTypeAsc(c.getId())) {
             boolean open = f.isOpenAt(now);
             var cands = open ? matching.candidates(f.getVehicleType(), pLat, pLng, null, customerId, Instant.now()) : List.<MatchingService.Candidate>of();
             Integer eta = cands.isEmpty() ? null : matching.etaMinutes(matching.roadKm(cands.get(0).distanceKm()));
-            out.add(new Estimate(f.getVehicleType(), FareCalculator.calculate(f, km, minutes, 0, now, dues), eta, cands.size(),
+            FareBreakdown fb = FareCalculator.calculate(f, km, minutes, 0, now, dues);
+            out.add(new Estimate(f.getVehicleType(), free ? fb.firstRideFree(cap) : fb, eta, cands.size(),
                     open, f.serviceHoursText(), Rates.of(f)));
         }
         if (out.isEmpty()) throw ApiException.badRequest("LOCALRIDE_NOT_AVAILABLE", "No vehicle types are set up for " + c.getName());
-        return new EstimateResult(c.getId(), c.getName(), km, minutes, out);
+        return new EstimateResult(c.getId(), c.getName(), km, minutes, out, free ? texts.texts("localride.first_ride_free.text", Map.of()) : null);
     }
 
     private BigDecimal unpaidFees(Long customerId) {
@@ -167,6 +193,13 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         int minutes = matching.etaMinutes(km);
         FareBreakdown fb = FareCalculator.calculate(f, km, minutes, 0, LocalTime.now(DriverService.IST), unpaidFees(customerId));
         LocalRide ride = new LocalRide();
+        if (firstRideFree(customerId)) {
+            ride.setFirstRideFree(true);
+            ride.setFirstRideCap(firstRideCap());
+            fb = fb.firstRideFree(ride.getFirstRideCap());
+            ride.setFirstRideDiscount(fb.firstRideDiscount());
+            ride.setPreviousDues(fb.previousDues());
+        }
         ride.setRideRef(Refs.next("LR", 8));
         ride.setCustomerUserId(customerId);
         ride.setVehicleType(r.vehicleType());
@@ -190,7 +223,8 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
     }
 
     /** person = the driver (for the customer) or the customer (for the driver). */
-    public record RideView(LocalRide ride, String rideOtp, Map<String, Object> person, Map<String, Object> vehicle, Integer etaMinutes) {}
+    public record RideView(LocalRide ride, String rideOtp, Map<String, Object> person, Map<String, Object> vehicle, Integer etaMinutes,
+                           Map<String, String> firstRideText) {}
 
     public RideView customerView(Long customerId, Long rideId) {
         LocalRide r = rides.findById(rideId).filter(x -> x.getCustomerUserId().equals(customerId)).orElseThrow(() -> ApiException.notFound("Ride"));
@@ -242,7 +276,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
                     "model", String.valueOf(v.getModel()), "color", String.valueOf(v.getColor()));
         }
         boolean showOtp = forCustomer && Set.of(LocalRide.ACCEPTED, LocalRide.ARRIVED).contains(r.getStatus());
-        return new RideView(r, showOtp ? r.getRideOtp() : null, person, vehicle, eta);
+        return new RideView(r, showOtp ? r.getRideOtp() : null, person, vehicle, eta, firstRideText(r, forCustomer));
     }
 
     /** Customer cancellation policy (Admin-set per city and vehicle type). */
@@ -301,6 +335,7 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
             m.put("pickup", Map.of("lat", r.getPickupLat(), "lng", r.getPickupLng(), "address", String.valueOf(r.getPickupAddress())));
             m.put("drop", Map.of("lat", r.getDropLat(), "lng", r.getDropLng(), "address", String.valueOf(r.getDropAddress())));
             m.put("estFare", r.getEstFare());
+            if (r.isFirstRideFree()) m.put("firstRideText", firstRideText(r, false));
             m.put("estDistanceKm", r.getEstDistanceKm());
             m.put("paymentMethod", r.getPaymentMethod());
             return m;
@@ -436,6 +471,10 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         BigDecimal duesTotal = dues.stream().map(LocalRide::getCancellationFee).reduce(BigDecimal.ZERO, BigDecimal::add);
         FareConfig f = fares.findByCityIdAndVehicleType(r.getCityId(), r.getVehicleType()).orElseThrow();
         FareBreakdown fb = FareCalculator.calculate(f, round2(km), minutes, waiting, r.getStartedAt().atZone(DriverService.IST).toLocalTime(), duesTotal);
+        if (r.isFirstRideFree()) {
+            fb = fb.firstRideFree(r.getFirstRideCap());
+            r.setFirstRideDiscount(fb.firstRideDiscount());
+        }
         for (LocalRide d : dues) {
             d.setFeeSettled(true);
             rides.save(d);
@@ -452,6 +491,10 @@ public class LocalRideService implements PaymentHandler, DriverLocationListener 
         r.setFareBreakdown(fb.toJson());
         r.setStatus(LocalRide.COMPLETED);
         r.setCompletedAt(now);
+        if (r.getFinalFare().signum() == 0) { // free first ride: nothing to collect, and the driver sees it in the ride list
+            r.setPaymentStatus("PAID");
+            earnings.add(driverId, "RIDE_EARNING", BigDecimal.ZERO, "NA", "LOCAL", r.getId(), r.getRideRef(), "First ride free", true, null);
+        }
         rides.save(r);
         live(r);
         notifications.notify(r.getCustomerUserId(), "RIDE_UPDATE", AuthService.params("message",

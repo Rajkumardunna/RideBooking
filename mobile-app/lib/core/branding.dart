@@ -176,7 +176,16 @@ class BrandingConfig {
 
 /// The part of app-config kept on the phone for the next cold start (no personal data).
 String brandingCacheOf(Map<String, dynamic> appConfig) =>
-    jsonEncode({'branding': appConfig['branding'], 'splash': appConfig['splash']});
+    jsonEncode({
+      'branding': appConfig['branding'],
+      'splash': appConfig['splash'],
+      // So the booking home does not flash at the next start while customer booking is off.
+      if (appConfig['customerBooking'] == false) ...{
+        'customerBooking': false,
+        'launch': appConfig['launch'],
+        'portals': appConfig['portals'],
+      },
+    });
 
 Map<String, dynamic>? decodeBrandingCache(String? raw) {
   if (raw == null || raw.isEmpty) return null;

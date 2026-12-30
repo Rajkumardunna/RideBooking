@@ -27,6 +27,11 @@ public class OperatorSettlement {
     private BigDecimal apiFee = BigDecimal.ZERO;
     /** Birthday discounts paid by RideBooking, added to the operator's money. */
     private BigDecimal birthdayTopup = BigDecimal.ZERO;
+    /** Ticket money without commission because of the launch offer (part of gross - refunds + top-up). */
+    private BigDecimal launchFreeAmount = BigDecimal.ZERO;
+    /** Monthly fee per bus for this period; busFeeDays = buses x days charged (launch-offer days are free). */
+    private BigDecimal busFee = BigDecimal.ZERO;
+    private int busFeeDays;
     private String status = "PENDING";
     private String note;
     private Instant createdAt = Instant.now();

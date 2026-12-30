@@ -46,6 +46,11 @@ public class LocalRide {
     private BigDecimal finalFare;
     private BigDecimal previousDues = BigDecimal.ZERO;
     private String fareBreakdown;
+    /** Promised at booking: this customer's first ride is free, the driver bears it. Cap = most taken off (0 = the whole fare). */
+    private boolean firstRideFree;
+    @JsonIgnore
+    private BigDecimal firstRideCap = BigDecimal.ZERO;
+    private BigDecimal firstRideDiscount = BigDecimal.ZERO;
     private String paymentMethod;
     private String paymentStatus = "UNPAID";
     private Long paymentId;

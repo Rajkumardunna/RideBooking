@@ -130,7 +130,7 @@ public class BusBusinessService {
 
     /**
      * Settlement for trips that departed in the period: money paid for tickets minus refunds, plus birthday discounts
-     * that RideBooking pays, minus the platform commission. The bank transfer itself is outside the app (no payout provider yet).
+     * that RideBooking pays, minus the monthly fee per bus and any commission. The bank transfer itself is outside the app (no payout provider yet).
      */
     @Transactional
     public OperatorSettlement generate(Long operatorId, LocalDate from, LocalDate to, Long actorId) {
@@ -147,11 +147,17 @@ public class BusBusinessService {
         BigDecimal birthdayTopup = stats.birthdayTopup(operatorId, s, e);
         BigDecimal kept = gross.subtract(refunds).add(birthdayTopup);
         Fees fees = fees(op);
-        BigDecimal commission = kept.multiply(fees.commissionPercent()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        // Trips of buses in their launch-offer months carry no commission.
+        BigDecimal launchFree = stats.launchFree(operatorId, s, e);
+        BigDecimal commission = kept.subtract(launchFree).multiply(fees.commissionPercent()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         long outside = outsideSales.chargeable(operatorId, s, e);
         BigDecimal outsideFee = fees.outsideSeatFee().multiply(BigDecimal.valueOf(outside)).setScale(2, RoundingMode.HALF_UP);
         long apiDays = apiKeyDays(operatorId, from, to);
         BigDecimal apiFee = fees.monthlyApiFee().multiply(BigDecimal.valueOf(apiDays)).divide(BigDecimal.valueOf(30), 2, RoundingMode.HALF_UP);
+        LocalDate feeFrom = busFeeFrom();
+        LocalDate first = from.isBefore(feeFrom) ? feeFrom : from;
+        long busDays = fees.monthlyBusFee().signum() == 0 || first.isAfter(to) ? 0 : stats.busFeeDays(operatorId, first, to, s, e);
+        BigDecimal busFee = fees.monthlyBusFee().multiply(BigDecimal.valueOf(busDays)).divide(BigDecimal.valueOf(30), 2, RoundingMode.HALF_UP);
         OperatorSettlement st = new OperatorSettlement();
         st.setOperatorId(operatorId);
         st.setPeriodStart(from);
@@ -164,20 +170,34 @@ public class BusBusinessService {
         st.setOutsideSeatFee(outsideFee);
         st.setApiFee(apiFee);
         st.setBirthdayTopup(birthdayTopup);
+        st.setLaunchFreeAmount(launchFree);
+        st.setBusFee(busFee);
+        st.setBusFeeDays((int) busDays);
         // Negative = the operator owes RideBooking (it sold more outside than on RideBooking).
-        st.setNetAmount(kept.subtract(commission).subtract(outsideFee).subtract(apiFee));
+        st.setNetAmount(kept.subtract(commission).subtract(outsideFee).subtract(apiFee).subtract(busFee));
         settlements.save(st);
         audit.record(actorId, "OPERATOR_SETTLEMENT_CREATED", "OPERATOR_SETTLEMENT", st.getId(), null, "net=" + st.getNetAmount(), null);
         return st;
     }
 
-    /** What an operator pays RideBooking: commission % on RideBooking sales, a fee per seat sold outside, a monthly API fee. */
-    public record Fees(BigDecimal commissionPercent, boolean ownCommission, BigDecimal outsideSeatFee, BigDecimal monthlyApiFee) {}
+    /** What an operator pays RideBooking: a monthly fee per bus, commission % on RideBooking sales, a fee per seat sold outside, a monthly API fee. */
+    public record Fees(BigDecimal commissionPercent, boolean ownCommission, BigDecimal outsideSeatFee, BigDecimal monthlyApiFee,
+                       BigDecimal monthlyBusFee) {}
 
     public Fees fees(BusOperator op) {
-        BigDecimal system = settings.getDecimal("bus.commission.percent", BigDecimal.TEN);
+        BigDecimal system = settings.getDecimal("bus.commission.percent", BigDecimal.ZERO);
         return new Fees(op.getCommissionPercent() != null ? op.getCommissionPercent() : system, op.getCommissionPercent() != null,
-                settings.getDecimal("bus.partner.outside_seat_fee", BigDecimal.ZERO), settings.getDecimal("bus.partner.monthly_fee", BigDecimal.ZERO));
+                settings.getDecimal("bus.partner.outside_seat_fee", BigDecimal.ZERO), settings.getDecimal("bus.partner.monthly_fee", BigDecimal.ZERO),
+                settings.getDecimal(com.ridebokking.launch.LaunchOffers.BUS_FEE, BigDecimal.ZERO));
+    }
+
+    /** Days before this date never carry the monthly fee per bus. */
+    private LocalDate busFeeFrom() {
+        try {
+            return LocalDate.parse(settings.getString("bus.subscription.from", "-"));
+        } catch (java.time.DateTimeException ex) {
+            return LocalDate.MIN;
+        }
     }
 
     /** Days of the period on which the operator had at least one active Partner API key. */

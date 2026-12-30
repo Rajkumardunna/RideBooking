@@ -42,6 +42,7 @@ export const NAV: NavGroup[] = [
     { path: '/settlements', label: 'Settlements', icon: 'swap', roles: [SUPER, CITY] },
     { path: '/subscriptions', label: 'Subscriptions', icon: 'repeat', roles: [SUPER, CITY] },
     { path: '/bonuses', label: 'Bonuses', icon: 'star', roles: [SUPER, CITY] },
+    { path: '/launch-offer', label: 'Launch offer', icon: 'star', roles: [SUPER] },
     { path: '/offers', label: 'Offers', icon: 'percent', roles: [SUPER] },
     { path: '/banners', label: 'Banner Ads', icon: 'image', roles: [SUPER] },
     { path: '/ad-requests', label: 'Ad requests', icon: 'image', roles: [SUPER] },

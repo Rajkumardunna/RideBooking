@@ -84,7 +84,7 @@ public class RideTestDataSeeder implements ApplicationRunner {
             log.warn("Ride test data skipped: test cities HYD/VJA not found");
             return;
         }
-        if (plans.findAll().isEmpty()) {
+        if (plans.findAll().stream().noneMatch(p -> p.getTrialDays() > 0)) { // V42 brings monthly plans without a trial
             plan("BIKE", "Bike Weekly", "99", 7, 0);
             plan("BIKE", "Bike Monthly", "349", 30, 15);
             plan("AUTO", "Auto Weekly", "149", 7, 0);

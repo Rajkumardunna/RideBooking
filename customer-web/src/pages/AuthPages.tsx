@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { addDays, today, validBirthDate, validPhone } from '../lib/format';
+import { customerBookingOn } from '../lib/launch';
 import { errorText } from '../ui/components';
 import { BrandMark, Icon } from '../ui/Icon';
 
@@ -15,16 +16,19 @@ export function safeNext(n: string | null): string {
 }
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  const booking = customerBookingOn(useAuth().config);
   return (
     <div className="auth-wrap">
       <section className="auth-art" aria-hidden="true">
         <BrandMark size={52} />
+        {booking ? <>
         <h2>One account for buses, shared rides and city rides.</h2>
         <ul className="plain">
           <li><Icon name="bus" />BookTheBus — seats, boarding points, e-tickets</li>
           <li><Icon name="car" />FriendlyRide — share a car between cities</li>
           <li><Icon name="bike" />LocalRide — Bike, Auto or Cab in town</li>
         </ul>
+        </> : <h2>RideBooking for drivers and bus operators.</h2>}
         <p className="small">The same sign-in works in the RideBooking mobile app.</p>
       </section>
       <section className="auth-pane">
@@ -93,7 +97,8 @@ function OtpStep({ phone, purpose, onCode, busy, onChangeNumber }: { phone: stri
 }
 
 export function LoginPage() {
-  const { login, loginOtp, user } = useAuth();
+  const { login, loginOtp, user, config } = useAuth();
+  const booking = customerBookingOn(config);
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const next = safeNext(sp.get('next'));
@@ -144,10 +149,12 @@ export function LoginPage() {
           <button className="btn btn-primary btn-lg block" type="submit" disabled={busy}>{busy ? 'Signing in…' : mode === 'otp' ? 'Get code' : 'Sign in'}</button>
         </form>
       )}
+      {!booking ? <p className="center">New here? <Link to="/">Driver or bus operator sign-up</Link></p> : <>
       <p className="center">New here? <Link to={'/register?next=' + encodeURIComponent(next)}>Create account</Link></p>
       <div className="divider"><span>or</span></div>
       <button className="btn btn-lg block" onClick={() => nav(next === '/login' ? '/' : next)}><Icon name="search" />Continue as guest</button>
       <p className="muted small center">Browse buses, shared rides and fares. Sign in only when you book.</p>
+      </>}
     </AuthShell>
   );
 }

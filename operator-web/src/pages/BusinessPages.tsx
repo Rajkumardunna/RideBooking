@@ -12,7 +12,7 @@ export interface Analytics {
 export interface OperatorSettlement {
   id: number; operatorId: number; periodStart: string; periodEnd: string; grossAmount: number; commissionAmount: number; refundAmount: number;
   netAmount: number; status: string; note?: string; createdAt: string; processedAt?: string;
-  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number; birthdayTopup?: number;
+  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number; birthdayTopup?: number; launchFreeAmount?: number; busFee?: number; busFeeDays?: number;
 }
 
 const ist = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -76,7 +76,9 @@ export function settlementColumns() {
     { key: 'gross', header: 'Ticket sales', render: (s: OperatorSettlement) => money(s.grossAmount) },
     { key: 'refunds', header: 'Refunds', render: (s: OperatorSettlement) => money(s.refundAmount) },
     { key: 'birthday', header: 'Birthday offers', render: (s: OperatorSettlement) => (Number(s.birthdayTopup ?? 0) > 0 ? <>+ {money(s.birthdayTopup!)}<div className="small muted">paid by RideBooking</div></> : '—') },
-    { key: 'commission', header: 'Commission', render: (s: OperatorSettlement) => <>{money(s.commissionAmount)}{s.commissionPercent != null && <div className="small muted">{Number(s.commissionPercent)}%</div>}</> },
+    { key: 'commission', header: 'Commission', render: (s: OperatorSettlement) => <>{money(s.commissionAmount)}{s.commissionPercent != null && <div className="small muted">{Number(s.commissionPercent)}%</div>}
+      {Number(s.launchFreeAmount ?? 0) > 0 && <div className="small muted">launch offer: no commission on {money(s.launchFreeAmount!)}</div>}</> },
+    { key: 'busfee', header: 'Monthly bus fee', render: (s: OperatorSettlement) => <>{money(s.busFee ?? 0)}{Number(s.busFeeDays ?? 0) > 0 && <div className="small muted">{s.busFeeDays} bus days, charged per day</div>}</> },
     { key: 'fees', header: 'Outside seats / API fee', render: (s: OperatorSettlement) => <>{money(s.outsideSeatFee ?? 0)} / {money(s.apiFee ?? 0)}<div className="small muted">{s.outsideSeats ?? 0} seats sold outside</div></> },
     { key: 'net', header: 'Net payable', render: (s: OperatorSettlement) => Number(s.netAmount) < 0 ? <b>You owe {money(-Number(s.netAmount))}</b> : <b>{money(s.netAmount)}</b> },
     { key: 'status', header: 'Status', render: (s: OperatorSettlement) => <StatusBadge value={s.status} /> },
@@ -84,12 +86,23 @@ export function settlementColumns() {
   ];
 }
 
+/** A bus (or the whole company) in its free months of the launch offer. */
+interface LaunchGrant { id: number; kind: string; name?: string; endAt: string }
+
 export function SettlementsPage() {
   const { api } = useAuth();
   const { data, error, loading, reload } = useAsync(() => api.get<OperatorSettlement[]>('/api/operator/settlements'), []);
+  const { data: free } = useAsync(() => api.get<LaunchGrant[]>('/api/operator/launch-offer').catch(() => [] as LaunchGrant[]), []);
+  const now = Date.now();
+  const active = (Array.isArray(free) ? free : []).filter((g) => new Date(g.endAt).getTime() > now);
   return (
     <>
       <PageHeader title="Settlements" subtitle="RideBooking prepares a settlement for each finished period. The bank transfer is done outside the app; the status shows when it is paid." />
+      {active.length > 0 && (
+        <div className="alert alert-info" style={{ marginBottom: 16 }}>
+          <b>Launch offer: no monthly bus fee.</b> {active.map((g) => `${g.kind === 'OPERATOR' ? 'All your buses' : g.name} until ${dateOnly(g.endAt)}`).join(' · ')}
+        </div>
+      )}
       <div className="card">
         <DataTable<OperatorSettlement> rows={data} loading={loading} error={error} onRetry={reload} caption="Settlements" rowKey={(s) => s.id} emptyText="No settlements yet"
           columns={settlementColumns()} />

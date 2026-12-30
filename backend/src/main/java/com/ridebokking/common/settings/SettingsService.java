@@ -100,6 +100,9 @@ public class SettingsService {
     /** Extra checks for settings that apps act on (update notice). "-" always means "not set". */
     static void validateKnown(String key, String v) {
         com.ridebokking.appconfig.BrandingConfig.validate(key, v);
+        if (com.ridebokking.launch.LaunchOffers.isText(key) && (v.isEmpty() || v.length() > 300)) {
+            throw ApiException.badRequest("VALIDATION_FAILED", "Use 1 to 300 letters");
+        }
         switch (key) {
             case "app.latest_version", "app.min_supported_version" -> {
                 if (!v.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}")) throw ApiException.badRequest("INVALID_VERSION", "Use a version like 0.2.0");
@@ -232,6 +235,21 @@ public class SettingsService {
             case "ads.unused_upload_days" -> {
                 int n = Integer.parseInt(v);
                 if (n < 0 || n > 365) throw ApiException.badRequest("VALIDATION_FAILED", "Use 0 (never) to 365 days");
+            }
+            case "launch.driver.slots", "launch.bus.slots" -> range(v, 0, 100000, "spots");
+            case "launch.driver.months.bike", "launch.driver.months.auto", "launch.driver.months.cab", "launch.bus.months" -> range(v, 1, 60, "months");
+            case "bus.subscription.monthly_fee", "localride.first_ride_free.max_amount" -> {
+                java.math.BigDecimal n = new java.math.BigDecimal(v);
+                if (n.signum() < 0 || n.compareTo(java.math.BigDecimal.valueOf(100000)) > 0) throw ApiException.badRequest("VALIDATION_FAILED", "Use 0 to 100000 rupees");
+            }
+            case "bus.subscription.from" -> {
+                try { java.time.LocalDate.parse(v); } catch (java.time.DateTimeException e) { throw ApiException.badRequest("VALIDATION_FAILED", "Use a date like 2027-01-31"); }
+            }
+            case "launch.bus.count_by" -> oneOf(v, "BUS", "OPERATOR");
+            case "launch.driver.image", "launch.bus.image" -> {
+                if (!v.equals("-") && !v.matches("(https://[^\\s]{3,490}|/api/public/ad-images/[a-f0-9]{32}\\.(jpg|png))")) {
+                    throw ApiException.badRequest("INVALID_IMAGE_URL", "Upload a photo or use a link starting with https:// (or - for the built-in icon)");
+                }
             }
             case "app.apk_url" -> {
                 if (!v.equals("-") && !v.matches("https?://[^\\s]+")) throw ApiException.badRequest("INVALID_URL", "Use a full link starting with https://");

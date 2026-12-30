@@ -25,6 +25,7 @@ import '../settings/app_update_ui.dart';
 import 'birthday_card.dart';
 import 'bus_first_home.dart';
 import 'home_banners.dart';
+import 'launch_home.dart';
 import '../support/sos_screen.dart';
 import '../support/support_home_screen.dart';
 
@@ -39,6 +40,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
   bool? _driver;
+  bool? _booking;
 
   void _goTo(int i) => setState(() => _tab = i);
 
@@ -56,11 +58,16 @@ class _HomeShellState extends State<HomeShell> {
     final s = context.watch<AppState>();
     final driver = s.driverMode;
     // Driver and customer have different tabs: a switch starts at the first one (Drive or Home).
-    if (_driver != null && _driver != driver) _tab = 0;
+    // The same when Super Admin turns customer booking on or off (then there is no My Trips tab).
+    final booking = s.config.customerBooking;
+    if ((_driver != null && _driver != driver) || (_booking != null && _booking != booking)) _tab = 0;
     _driver = driver;
+    _booking = booking;
     final guest = !s.loggedIn;
     final pages = driver
         ? const [DriverHomeScreen(), NotificationsScreen(), ProfileScreen()]
+        : !booking
+        ? const [LaunchHome(), NotificationsScreen(), ProfileScreen()]
         : [
             CustomerHome(onOpenTab: _goTo),
             guest
@@ -84,7 +91,7 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(driver ? Icons.speed_outlined : Icons.home_outlined),
               selectedIcon: Icon(driver ? Icons.speed : Icons.home_rounded),
               label: context.tr(driver ? 'nav_drive' : 'nav_home')),
-          if (!driver)
+          if (!driver && booking)
             NavigationDestination(
                 icon: const Icon(Icons.confirmation_number_outlined),
                 selectedIcon: const Icon(Icons.confirmation_number),
@@ -284,7 +291,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       child: RefreshIndicator(
         onRefresh: () async {
           setState(() => _refresh++);
-          await Future.wait([s.loadServiceCities(), _locate()]);
+          await Future.wait([s.loadConfig(), s.loadServiceCities(), _locate()]);
         },
         child: ListView(padding: const EdgeInsets.fromLTRB(RbSpace.md, RbSpace.sm, RbSpace.md, 96), children: [
           // ---------------- header

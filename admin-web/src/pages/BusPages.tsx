@@ -27,7 +27,7 @@ export interface BookingView {
 interface RoutePerf { routeId: number; from: string; to: string; trips: number; ticketsSold: number; revenue: number }
 interface Analytics { operatorId: number; operatorName: string; bookings: number; revenue: number; cancelledTickets: number; refunds: number; netRevenue: number; ratingAvg: number; ratingCount: number; occupancyPercent: number; onTimePercent: number; departedTrips: number; routes: RoutePerf[] }
 interface OperatorSettlement { id: number; operatorId: number; periodStart: string; periodEnd: string; grossAmount: number; commissionAmount: number; refundAmount: number; netAmount: number; status: string; note?: string; processedAt?: string;
-  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number; birthdayTopup?: number }
+  commissionPercent?: number; outsideSeats?: number; outsideSeatFee?: number; apiFee?: number; birthdayTopup?: number; launchFreeAmount?: number; busFee?: number; busFeeDays?: number }
 
 export function useOperators() {
   const { api } = useAuth();
@@ -453,9 +453,11 @@ export function OperatorSettlements() {
           { key: 'gross', header: 'Sales', render: (s) => money(s.grossAmount) },
           { key: 'ref', header: 'Refunds', render: (s) => money(s.refundAmount) },
           { key: 'bday', header: 'Birthday offers', render: (s) => (Number(s.birthdayTopup ?? 0) > 0 ? '+ ' + money(s.birthdayTopup) : '—') },
-          { key: 'comm', header: 'Commission', render: (s) => <>{money(s.commissionAmount)}{s.commissionPercent != null && <div className="small muted">{Number(s.commissionPercent)}%</div>}</> },
+          { key: 'comm', header: 'Commission', render: (s) => <>{money(s.commissionAmount)}{s.commissionPercent != null && <div className="small muted">{Number(s.commissionPercent)}%</div>}
+            {Number(s.launchFreeAmount ?? 0) > 0 && <div className="small muted">launch offer: no commission on {money(s.launchFreeAmount)}</div>}</> },
+          { key: 'busfee', header: 'Monthly bus fee', render: (s) => <>{money(s.busFee ?? 0)}{Number(s.busFeeDays ?? 0) > 0 && <div className="small muted">{s.busFeeDays} bus days</div>}</> },
           { key: 'fees', header: 'Outside seats + API fee', render: (s) => <>{money(Number(s.outsideSeatFee ?? 0) + Number(s.apiFee ?? 0))}<div className="small muted">{s.outsideSeats ?? 0} seats · API {money(s.apiFee ?? 0)}</div></> },
-          { key: 'earn', header: 'RideBooking earns', render: (s) => <b>{money(Number(s.commissionAmount) + Number(s.outsideSeatFee ?? 0) + Number(s.apiFee ?? 0) - Number(s.birthdayTopup ?? 0))}</b> },
+          { key: 'earn', header: 'RideBooking earns', render: (s) => <b>{money(Number(s.commissionAmount) + Number(s.busFee ?? 0) + Number(s.outsideSeatFee ?? 0) + Number(s.apiFee ?? 0) - Number(s.birthdayTopup ?? 0))}</b> },
           { key: 'net', header: 'Pay operator', render: (s) => Number(s.netAmount) < 0 ? <b style={{ color: "var(--bad)" }}>Operator owes {money(-Number(s.netAmount))}</b> : <b>{money(s.netAmount)}</b> },
           { key: 'status', header: 'Status', render: (s) => <><StatusBadge value={s.status} />{s.note && <div className="small muted">{s.note}</div>}</> },
           { key: 'act', header: '', render: (s) => isSuper && s.status !== 'COMPLETED' && <FormButton label="Update" small title="Settlement status"

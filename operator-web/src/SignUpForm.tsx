@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { ApiError, otpNotice } from './lib/api';
 import { useAuth } from './lib/auth';
-import { EnvBadge } from './ui/EnvBadge';
+import { EnvBadge, LaunchOfferNote } from './ui/EnvBadge';
 import { TextField, errorText } from './ui/components';
 import { PasswordField, RESEND_SECONDS } from './SignInForm';
 
@@ -80,6 +80,7 @@ export function SignUpForm({ onSignIn }: { onSignIn: (phone?: string) => void })
       <p className="small muted" style={{ margin: 0 }}>
         Step {codeSent ? 2 : 1} of 3 · {codeSent ? 'Your details and password' : 'Verify your mobile number'}. Step 3: register your travels.
       </p>
+      <LaunchOfferNote api={api} />
       {errors.form && (
         <div className="alert alert-bad" role="alert">
           {errors.form}

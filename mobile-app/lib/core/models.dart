@@ -3,6 +3,7 @@
 library;
 
 import 'branding.dart';
+import 'launch_config.dart';
 import 'prefs.dart';
 
 import 'app_update.dart';
@@ -122,7 +123,13 @@ class AppConfig {
     this.customerWebsiteUrl,
     this.dateOfBirth = const DateOfBirthRules(),
     this.amenityLabels = const {},
+    this.customerBooking = true,
+    this.launch = const LaunchConfig(),
   });
+
+  /// false = only Driver sign-up and Bus operator sign-up show (Admin > Launch offer).
+  final bool customerBooking;
+  final LaunchConfig launch;
 
   /// Names of bus facilities by code (Admin > Settings, bus.amenity.labels).
   final Map<String, String> amenityLabels;
@@ -219,6 +226,8 @@ class AppConfig {
       operatorPortalUrl: pick(['portals', 'operator']) is String ? pick(['portals', 'operator']) as String : null,
       customerWebsiteUrl: pick(['customerWebsite']) is String ? pick(['customerWebsite']) as String : null,
       dateOfBirth: DateOfBirthRules.fromJson(pick(['dateOfBirth'])),
+      customerBooking: pick(['customerBooking']) != false,
+      launch: LaunchConfig.fromJson(pick(['launch'])),
       amenityLabels: {
         if (pick(['amenityLabels']) case final Map m)
           for (final e in m.entries) '${e.key}': '${e.value}',

@@ -13,6 +13,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
 import '../auth/login_screen.dart' show newPasswordValidator;
 import '../bus/bus_account_screens.dart';
+import '../home/home_shell.dart' show MyTripsScreen;
 import '../payment/payment_screens.dart';
 import '../settings/app_update_ui.dart';
 import '../settings/server_settings_screen.dart';
@@ -28,6 +29,8 @@ class ProfileScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     final u = s.user;
     final cs = Theme.of(context).colorScheme;
+    // Customer booking off: only what the person already has (trips, payments) stays.
+    final booking = s.config.customerBooking;
     void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     Future<void> openSignedIn(Widget w, String reason) async {
       if (await requireLogin(context, reasonKey: reason) && context.mounted) open(w);
@@ -64,10 +67,12 @@ class ProfileScreen extends StatelessWidget {
           SectionTitle(context.tr('account')),
           _Group(children: [
             _Tile(Icons.badge_outlined, context.tr('personal_info'), () => open(const EditProfileScreen())),
-            _Tile(Icons.people_outline, context.tr('saved_passengers'), () => open(const SavedPassengersScreen())),
-            _Tile(Icons.bookmark_border_rounded, context.tr('saved_places'), () => open(const SavedPlacesScreen())),
+            if (!booking)
+              _Tile(Icons.confirmation_number_outlined, context.tr('nav_trips'), () => open(const MyTripsScreen())),
+            if (booking) _Tile(Icons.people_outline, context.tr('saved_passengers'), () => open(const SavedPassengersScreen())),
+            if (booking) _Tile(Icons.bookmark_border_rounded, context.tr('saved_places'), () => open(const SavedPlacesScreen())),
             _Tile(Icons.receipt_long_outlined, context.tr('payment_history'), () => open(const PaymentHistoryScreen())),
-            _Tile(Icons.stars_outlined, context.tr('reward_points'), () => open(const LoyaltyScreen())),
+            if (booking) _Tile(Icons.stars_outlined, context.tr('reward_points'), () => open(const LoyaltyScreen())),
             _Tile(Icons.devices_outlined, context.tr('devices'), () => open(const SessionsScreen())),
             _Tile(Icons.password_rounded, context.tr('change_password'), () => open(const ChangePasswordScreen())),
           ]),

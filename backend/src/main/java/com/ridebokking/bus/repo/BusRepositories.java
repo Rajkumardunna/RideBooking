@@ -307,6 +307,41 @@ public final class BusRepositories {
             """, nativeQuery = true)
         BigDecimal birthdayTopup(Long op, Instant start, Instant end);
 
+        /** The part of grossPaid - refunds + birthdayTopup (same rules as above) from trips inside a launch-offer period. */
+        @Query(value = """
+            select coalesce(sum(
+                case when p.status in ('CONFIRMED','CANCELLED','TRANSFERRED')
+                      and ((t.status <> 'CANCELLED' and b.source <> 'RESALE') or (t.status = 'CANCELLED' and p.status <> 'TRANSFERRED'))
+                     then coalesce(p.paid_amount,0) else 0 end
+                - coalesce(p.refund_amount,0)
+                + case when t.status <> 'CANCELLED' and p.status in ('CONFIRMED','CANCELLED','TRANSFERRED')
+                     then coalesce(p.birthday_topup,0) else 0 end),0)
+            from booking_passengers p join bus_trips t on t.id = p.trip_id join bus_bookings b on b.id = p.booking_id
+            where t.operator_id = :op and t.departure_at >= :start and t.departure_at < :end
+              and exists (select 1 from launch_offer_grants g
+                  where ((g.kind = 'BUS' and g.subject_id = t.bus_id) or (g.kind = 'OPERATOR' and g.subject_id = t.operator_id))
+                    and t.departure_at >= g.start_at and t.departure_at < g.end_at)
+            """, nativeQuery = true)
+        BigDecimal launchFree(Long op, Instant start, Instant end);
+
+        /**
+         * Buses x days for the monthly fee: every active bus (or a bus that ran in the period) from the day it was added
+         * (and its operator approved), without the days inside a launch-offer period.
+         */
+        @Query(value = """
+            select count(*) from (
+                select cast(cast(:from as date) + n as timestamp) at time zone 'Asia/Kolkata' as day
+                from generate_series(0, cast(:to as date) - cast(:from as date)) n) d
+            join buses b on b.operator_id = :op and b.created_at < d.day + interval '1 day'
+            join bus_operators o on o.id = b.operator_id and coalesce(o.approved_at, o.created_at) < d.day + interval '1 day'
+            where (b.active or exists (select 1 from bus_trips t where t.bus_id = b.id and t.status <> 'CANCELLED'
+                    and t.departure_at >= :start and t.departure_at < :end))
+              and not exists (select 1 from launch_offer_grants g
+                  where ((g.kind = 'BUS' and g.subject_id = b.id) or (g.kind = 'OPERATOR' and g.subject_id = b.operator_id))
+                    and g.start_at < d.day + interval '1 day' and g.end_at > d.day)
+            """, nativeQuery = true)
+        long busFeeDays(Long op, java.time.LocalDate from, java.time.LocalDate to, Instant start, Instant end);
+
         @Query(value = """
             select count(distinct b.id) from bus_bookings b join bus_trips t on t.id = b.trip_id
             where t.operator_id = :op and t.departure_at >= :start and t.departure_at < :end

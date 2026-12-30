@@ -766,5 +766,11 @@
   "trip_status_DEPARTED": "On the way",
   "trip_status_ARRIVED": "Completed",
   "trip_status_CANCELLED": "Cancelled",
-  "fix_the_map": "Fix the map"
+  "fix_the_map": "Fix the map",
+  "first_ride_free": "First ride free",
+  "launch_driver_signup": "Driver sign-up",
+  "launch_open_driver": "Open driver dashboard",
+  "launch_bus_signup": "Bus operator sign-up",
+  "launch_bus_contact": "Please contact RideBooking to sign up.",
+  "launch_welcome_title": "Drivers and bus operators"
 }

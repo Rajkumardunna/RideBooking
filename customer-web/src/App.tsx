@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { ApiClient } from './lib/api';
 import { AuthProvider, useAuth } from './lib/auth';
 import { Layout } from './Layout';
-import { HomePage } from './pages/HomePage';
+import { CustomerOnly, StartPage } from './pages/LaunchPage';
 import { BusResultsPage, BusTripPage } from './pages/BusPages';
 import { CarpoolPage } from './pages/CarpoolPage';
 import { LocalRidePage, LocalRideTrackPage } from './pages/LocalRidePages';
@@ -33,11 +33,11 @@ export function AppRoutes() {
     <SiteContentProvider>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/bus/search" element={<BusResultsPage />} />
-          <Route path="/bus/trip/:id" element={<BusTripPage />} />
-          <Route path="/carpool" element={<CarpoolPage />} />
-          <Route path="/ride" element={<LocalRidePage />} />
+          <Route path="/" element={<StartPage />} />
+          <Route path="/bus/search" element={<CustomerOnly><BusResultsPage /></CustomerOnly>} />
+          <Route path="/bus/trip/:id" element={<CustomerOnly><BusTripPage /></CustomerOnly>} />
+          <Route path="/carpool" element={<CustomerOnly><CarpoolPage /></CustomerOnly>} />
+          <Route path="/ride" element={<CustomerOnly><LocalRidePage /></CustomerOnly>} />
           <Route path="/trips" element={<Protected><TripsPage /></Protected>} />
           <Route path="/trips/bus/:id" element={<Protected><BusBookingPage /></Protected>} />
           <Route path="/trips/local/:id" element={<Protected><LocalRideTrackPage /></Protected>} />
@@ -59,7 +59,7 @@ export function AppRoutes() {
           <Route path="/refund-policy" element={<RefundPolicyPage />} />
           <Route path="/delivery-policy" element={<DeliveryPolicyPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/register" element={<CustomerOnly><RegisterPage /></CustomerOnly>} />
           <Route path="/forgot" element={<ForgotPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="*" element={<div className="container state"><div className="state-title">Page not found</div><a href="/">Go home</a></div>} />

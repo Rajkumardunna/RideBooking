@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { customerBookingOn } from '../lib/launch';
 import { PAGE_META } from '../seo';
 import { Icon } from '../ui/Icon';
 
@@ -15,7 +16,8 @@ export interface LatestRelease { version?: string; build?: number; releaseNotes?
 export function DownloadPage() {
   const { config } = useAuth();
   const release = (config as { latestRelease?: LatestRelease }).latestRelease;
-  const loaded = Object.keys(config).length > 0;
+  const booking = customerBookingOn(config);
+  const loaded = Object.keys(config).some((k) => k !== 'customerBooking' && k !== 'launch');
   useEffect(() => {
     const before = document.title;
     document.title = PAGE_META.download.title;
@@ -28,7 +30,7 @@ export function DownloadPage() {
       <div className="page-head">
         <div>
                     <h1>Download the RideBooking app</h1>
-          <p className="muted">Book buses, share car rides between cities and get a Bike, Auto or Cab in town. Drivers use the same app to go online and take rides.</p>
+          <p className="muted">{booking ? 'Book buses, share car rides between cities and get a Bike, Auto or Cab in town. Drivers use the same app to go online and take rides.' : 'Install the app, open it and press Driver sign-up.'}</p>
         </div>
       </div>
 
@@ -47,7 +49,7 @@ export function DownloadPage() {
             {loaded ? 'The download link is coming soon. Please check this page again in a little while.' : 'Loading the latest version…'}
           </div>
         )}
-        <p className="small muted">iPhone app: coming later. Until then you can book on this website from any phone.</p>
+        <p className="small muted">iPhone app: coming later.{booking && ' Until then you can book on this website from any phone.'}</p>
       </section>
 
       {notes.length > 0 && (
@@ -71,7 +73,7 @@ export function DownloadPage() {
         </p>
       </section>
 
-      <section className="help-row" aria-label="More">
+      {booking && <section className="help-row" aria-label="More">
         <Link className="help-card" to="/bus/search">
           <Icon name="bus" size={22} />
           <div><b>Book on the website</b><div className="muted small">No app needed: search buses and rides right here.</div></div>
@@ -80,7 +82,7 @@ export function DownloadPage() {
           <Icon name="user" size={22} />
           <div><b>Create a free account</b><div className="muted small">The same account works on the website and in the app.</div></div>
         </Link>
-      </section>
+      </section>}
     </div>
   );
 }

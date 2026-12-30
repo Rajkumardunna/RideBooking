@@ -36,6 +36,8 @@ public class SubscriptionService implements PaymentHandler {
     private final SettingsService settings;
     private final AuditService audit;
     private final NotificationService notifications;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ridebokking.launch.LaunchOffers launchOffers;
 
     public SubscriptionService(SubscriptionPlanRepository plans, DriverSubscriptionRepository subs, DriverProfileRepository profiles,
                                LedgerRepository ledger, PaymentService payments, SettingsService settings, AuditService audit,
@@ -92,6 +94,35 @@ public class SubscriptionService implements PaymentHandler {
         notifications.notify(driverId, "SUBSCRIPTION_UPDATE", AuthService.params("message",
                 "Your free trial of " + plan.getTrialDays() + " days has started."), "Subscription", "{message}");
         return Optional.of(s);
+    }
+
+    /**
+     * Launch offer: free months for the first drivers, given once, when the driver AND a LocalRide vehicle are approved.
+     * It replaces the plan's free trial, so while a spot is waiting for this driver the trial does not start.
+     */
+    @Transactional
+    public void startFreePeriod(Long driverId, String vehicleType, boolean driverApproved, boolean vehicleApproved) {
+        if (vehicleType != null && launchOffers.waitingForDriver(driverId)) {
+            if (!driverApproved || !vehicleApproved) return;
+            Instant start = nextStart(driverId);
+            Optional<Instant> end = launchOffers.takeDriverSpot(driverId, vehicleType, start);
+            if (end.isPresent()) {
+                DriverSubscription s = new DriverSubscription();
+                s.setDriverUserId(driverId);
+                s.setKind("FREE_ACCESS");
+                s.setStatus("ACTIVE");
+                s.setStartAt(start);
+                s.setEndAt(end.get());
+                s.setNote("Launch offer");
+                subs.save(s);
+                profiles.findById(driverId).ifPresent(p -> { p.setTrialUsed(true); profiles.save(p); });
+                notifications.notify(driverId, "SUBSCRIPTION_UPDATE", AuthService.params("message",
+                        "Launch offer: your subscription is free until " + end.get().atZone(DriverService.IST).toLocalDate() + "."),
+                        "Subscription", "{message}");
+                return;
+            }
+        }
+        startTrialIfEligible(driverId, vehicleType);
     }
 
     /** Driver starts a paid renewal. Completed by the payment provider callback (onSuccess). */

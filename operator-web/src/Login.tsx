@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { sessionEndedText, useAuth } from './lib/auth';
 import { SignInForm } from './SignInForm';
 import { SignUpForm } from './SignUpForm';
-import { DeveloperCredit } from './ui/EnvBadge';
+import { DeveloperCredit, LaunchOfferNote } from './ui/EnvBadge';
 import { BrandMark } from './ui/Icon';
 
 /**
@@ -12,7 +12,9 @@ import { BrandMark } from './ui/Icon';
  */
 export function Login({ title, subtitle, allowed }: { title: string; subtitle: string; allowed?: string[] }) {
   const { api, logout, sessionEnded } = useAuth();
-  const [view, setView] = useState<{ mode: 'signin' | 'signup'; phone?: string }>({ mode: 'signin' });
+  const [view, setView] = useState<{ mode: 'signin' | 'signup'; phone?: string }>(
+    // The website's "Bus operator sign-up" button opens the sign-up form directly.
+    { mode: new URLSearchParams(window.location.search).has('signup') ? 'signup' : 'signin' });
   return (
     <div className="login-wrap">
       <section className="login-art" aria-hidden="true">
@@ -37,6 +39,7 @@ export function Login({ title, subtitle, allowed }: { title: string; subtitle: s
             }
           }}>
             <div className="stack" style={{ gap: 8 }}>
+              <LaunchOfferNote api={api} />
               <div className="row small" style={{ justifyContent: 'space-between' }}>
                 <span><b>New bus operator?</b></span>
                 <button type="button" className="btn btn-sm" onClick={() => setView({ mode: 'signup' })}>Create operator account</button>

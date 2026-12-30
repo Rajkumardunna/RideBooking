@@ -35,6 +35,8 @@ public class InventoryService {
     private final CancellationRuleRepository cancelRules;
     private final CityRepository cities;
     private final AuditService audit;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ridebokking.launch.LaunchOffers launchOffers;
 
     public InventoryService(LayoutRepository layouts, LayoutSeatRepository layoutSeats, BusRepository buses, RouteRepository routes,
                             StopRepository stops, TripRepository trips, TripSeatRepository tripSeats,
@@ -149,6 +151,7 @@ public class InventoryService {
             throw ApiException.badRequest("VALIDATION_FAILED", "Bus name, seat type and seat layout are required");
         }
         buses.save(b);
+        if (busId == null) launchOffers.onBusAdded(b);
         audit.record(actorId, busId == null ? "BUS_CREATED" : "BUS_UPDATED", "BUS", b.getId(), null, b.getRegistrationNumber() + " active=" + b.isActive(), null);
         return b;
     }

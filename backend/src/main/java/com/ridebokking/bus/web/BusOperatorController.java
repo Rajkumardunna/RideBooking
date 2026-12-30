@@ -268,6 +268,15 @@ public class BusOperatorController {
         return business.analytics(ctx(OperatorAccess.MANAGE).operatorId(), from, to);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.ridebokking.launch.LaunchOffers launchOffers;
+
+    /** The operator's own launch-offer months (no monthly fee), newest first. */
+    @GetMapping("/launch-offer")
+    public List<com.ridebokking.launch.LaunchOffers.GrantRow> launchOffer() {
+        return launchOffers.grants(ctx(OperatorAccess.ANY).operatorId());
+    }
+
     /** What RideBooking charges this operator (shown in the portal, so there are no surprises). */
     @GetMapping("/fees")
     public BusBusinessService.Fees fees() { return business.fees(ctx(OperatorAccess.ANY).operator()); }

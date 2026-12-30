@@ -18,6 +18,7 @@ import 'road_line.dart';
 import '../rides/ride_common.dart';
 import '../rides/ride_contact.dart';
 import '../support/sos_screen.dart';
+import '../home/launch_home.dart' show FirstRideNote;
 import 'place_search.dart';
 
 const _hyderabad = LatLng(17.385, 78.4867);
@@ -377,6 +378,7 @@ class _LocalRideScreenState extends State<LocalRideScreen> {
                     ),
                   ]),
                   const SizedBox(height: 8),
+                  FirstRideNote(text: _estimate?['firstRideText']),
                   for (final o in opts)
                     RadioListTileLike(
                       selected: _type == o['vehicleType'],
@@ -532,6 +534,7 @@ void showFareBreakdown(BuildContext context, Map<String, dynamic> f, {Map<String
           KeyValueRow(ctx.tr('booking_fee'), m('bookingFee')),
           if (toDouble(f['discount']) > 0) KeyValueRow(ctx.tr('discount'), '− ${m('discount')}'),
           if (toDouble(f['previousDues']) > 0) KeyValueRow(ctx.tr('previous_dues'), m('previousDues')),
+          if (toDouble(f['firstRideDiscount']) > 0) KeyValueRow(ctx.tr('first_ride_free'), '− ${m('firstRideDiscount')}'),
           const Divider(),
           KeyValueRow(ctx.tr('total'), m('total'), bold: true),
           if (rates != null) ...[
@@ -678,6 +681,7 @@ class _LocalRideTrackScreenState extends State<LocalRideTrackScreen> {
               RideContactBar(rideId: widget.rideId, phone: person['phone'] as String?, name: '${person['name'] ?? ''}', driverSide: false),
               const SizedBox(height: 8),
             ],
+            FirstRideNote(text: _view!['firstRideText']),
             KeyValueRow(context.tr('estimated_fare'), Fmt.money(toDouble(r['estFare']))),
             if (r['finalFare'] != null) KeyValueRow(context.tr('final_fare'), Fmt.money(toDouble(r['finalFare'])), bold: true),
             if (toDouble(r['cancellationFee']) > 0) KeyValueRow(context.tr('cancellation_fee'), Fmt.money(toDouble(r['cancellationFee']))),

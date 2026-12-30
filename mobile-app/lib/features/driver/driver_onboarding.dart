@@ -9,6 +9,7 @@ import '../../core/models.dart';
 import '../../ui/city_picker.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../home/launch_home.dart' show LaunchOfferBox;
 
 const driverDocTypes = ['IDENTITY', 'DRIVING_LICENCE'];
 const vehicleDocTypes = ['VEHICLE_RC', 'INSURANCE', 'PERMIT', 'FITNESS'];
@@ -33,6 +34,7 @@ class _DriverStartViewState extends State<DriverStartView> {
         Text(context.tr('become_driver'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 8),
         Text(context.tr('become_driver_help'), textAlign: TextAlign.center),
+        LaunchOfferBox(card: context.watch<AppState>().config.launch.driver),
         const SizedBox(height: RbSpace.lg),
         CityField(label: context.tr('your_city'), city: _city, onChanged: (c) => setState(() => _city = c)),
         const SizedBox(height: RbSpace.lg),

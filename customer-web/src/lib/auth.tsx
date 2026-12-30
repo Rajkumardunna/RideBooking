@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { ApiClient, UserView } from './api';
+import { LaunchConfig, rememberLaunch, rememberedLaunch } from './launch';
 
 // Same backend login as the mobile app (POST /api/auth/login, /login/otp, /register).
 // Anyone can browse as a guest; booking, payment and "My trips" need a signed-in user.
@@ -20,6 +21,9 @@ export interface AppConfig {
   developerCredit?: string;
   /** Names of bus facilities by code (Admin > Settings, bus.amenity.labels). */
   amenityLabels?: Record<string, string>;
+  /** false = only Driver and Bus operator sign-up show (Admin > Launch offer). */
+  customerBooking?: boolean;
+  launch?: LaunchConfig;
   splash?: { text?: import('./splashWords').SplashText };
 }
 
@@ -38,10 +42,10 @@ const Ctx = createContext<AuthState | null>(null);
 
 export function AuthProvider({ api, children }: { api: ApiClient; children: React.ReactNode }) {
   const [user, setUser] = useState<UserView | null>(api.user);
-  const [config, setConfig] = useState<AppConfig>({});
+  const [config, setConfig] = useState<AppConfig>(rememberedLaunch);
   useEffect(() => api.onLogout(() => setUser(null)), [api]);
   useEffect(() => {
-    api.pub<AppConfig>('GET', '/api/public/app-config').then(setConfig).catch(() => { /* shown per page */ });
+    api.pub<AppConfig>('GET', '/api/public/app-config').then((c) => { setConfig(c); rememberLaunch(c); }).catch(() => { /* shown per page */ });
     if (!api.accessToken) return;
     api.get<UserView>('/api/me').then(setUser).catch(() => { /* 401 handled by client */ });
   }, [api]);

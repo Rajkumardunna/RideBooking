@@ -17,7 +17,15 @@ public final class FareCalculator {
                                 BigDecimal baseFare, BigDecimal distanceCharge, BigDecimal timeCharge,
                                 BigDecimal multiplier, String multiplierReason, boolean minimumApplied, BigDecimal tripFare,
                                 BigDecimal waitingCharge, BigDecimal bookingFee, BigDecimal discount, BigDecimal previousDues,
-                                BigDecimal total) {
+                                BigDecimal firstRideDiscount, BigDecimal total) {
+
+        /** First ride free: takes off the fare (at most cap; 0 = all of it). Dues from earlier rides are still paid. */
+        FareBreakdown firstRideFree(BigDecimal cap) {
+            BigDecimal fare = total.subtract(previousDues).max(BigDecimal.ZERO);
+            BigDecimal off = cap.signum() > 0 ? fare.min(cap).setScale(2, RoundingMode.HALF_UP) : fare;
+            return new FareBreakdown(vehicleType, distanceKm, minutes, waitingMinutes, baseFare, distanceCharge, timeCharge, multiplier,
+                    multiplierReason, minimumApplied, tripFare, waitingCharge, bookingFee, discount, previousDues, off, total.subtract(off));
+        }
 
         /** Small JSON string saved with the ride (no extra library needed). */
         public String toJson() {
@@ -26,6 +34,7 @@ public final class FareCalculator {
                     + ",\"timeCharge\":" + timeCharge + ",\"multiplier\":" + multiplier + ",\"multiplierReason\":\"" + multiplierReason
                     + "\",\"minimumApplied\":" + minimumApplied + ",\"tripFare\":" + tripFare + ",\"waitingCharge\":" + waitingCharge
                     + ",\"bookingFee\":" + bookingFee + ",\"discount\":" + discount + ",\"previousDues\":" + previousDues
+                    + ",\"firstRideDiscount\":" + firstRideDiscount
                     + ",\"total\":" + total + "}";
         }
     }
@@ -62,7 +71,8 @@ public final class FareCalculator {
                 .setScale(0, RoundingMode.HALF_UP).setScale(2, RoundingMode.UNNECESSARY);
         return new FareBreakdown(c.getVehicleType(), distanceKm, minutes, waitingMinutes, base.setScale(2, RoundingMode.HALF_UP),
                 distanceCharge, timeCharge, multiplier, reason, minimumApplied, trip, waiting,
-                c.getBookingFee().setScale(2, RoundingMode.HALF_UP), discount, dues, total);
+                c.getBookingFee().setScale(2, RoundingMode.HALF_UP), discount, dues,
+                BigDecimal.ZERO.setScale(2), total);
     }
 
     static boolean isNight(LocalTime start, LocalTime end, LocalTime t) {

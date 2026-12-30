@@ -397,8 +397,16 @@ public class DriverService {
             case "REJECTED" -> "Your driver application was not approved: " + note;
             default -> "More information is needed for your driver application: " + note;
         }), "Driver account", "{message}");
-        if (p.isApproved()) subscriptions.startTrialIfEligible(driverId, vehiclesTypeFor(driverId));
+        if (p.isApproved()) {
+            String approved = approvedLocalType(driverId); // the free months depend on the approved vehicle's type
+            subscriptions.startFreePeriod(driverId, approved != null ? approved : vehiclesTypeFor(driverId), true, approved != null);
+        }
         return p;
+    }
+
+    private String approvedLocalType(Long driverId) {
+        return vehicles.findByOwnerUserIdOrderByCreatedAtDesc(driverId).stream()
+                .filter(v -> v.isApproved() && Vehicle.LOCAL_TYPES.contains(v.getVehicleType())).map(Vehicle::getVehicleType).findFirst().orElse(null);
     }
 
     private String vehiclesTypeFor(Long driverId) {
@@ -438,7 +446,10 @@ public class DriverService {
                 p.setActiveVehicleId(v.getId());
                 profiles.save(p);
             });
-            if (Vehicle.LOCAL_TYPES.contains(v.getVehicleType())) subscriptions.startTrialIfEligible(v.getOwnerUserId(), v.getVehicleType());
+            if (Vehicle.LOCAL_TYPES.contains(v.getVehicleType())) {
+                subscriptions.startFreePeriod(v.getOwnerUserId(), v.getVehicleType(),
+                        profiles.findById(v.getOwnerUserId()).map(DriverProfile::isApproved).orElse(false), true);
+            }
         }
         audit.record(adminId, "VEHICLE_" + v.getStatus(), "VEHICLE", vehicleId, old, v.getStatus(), note);
         notifications.notify(v.getOwnerUserId(), "DOCUMENT_UPDATE", AuthService.params("message",

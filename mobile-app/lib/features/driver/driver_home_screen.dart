@@ -12,6 +12,7 @@ import '../../core/l10n.dart';
 import '../../core/models.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets.dart';
+import '../home/launch_home.dart' show FirstRideNote;
 import '../local/road_line.dart';
 import '../local/local_ride_screen.dart' show osmTiles, pin, vehicleIcon;
 import '../rides/ride_common.dart';
@@ -339,19 +340,22 @@ class _DriverDashboardState extends State<DriverDashboard> with WidgetsBindingOb
     }
   }
 
-  Future<void> _act(String path, [Object? body]) async {
+  /// The server's answer, or null when it failed (the error is shown).
+  Future<Object?> _act(String path, [Object? body]) async {
     // Quiet at once, also when a poll that started before the tap still brings the same request.
     final answered = _offer?['offerId'];
     _silenced = answered;
     _stopRing();
     try {
-      await context.read<AppState>().api.post(path, body);
+      final Object? answer = await context.read<AppState>().api.post(path, body);
       await _pollRide();
+      return answer;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return null;
       // Not sent (no network): the request is still open, so ring again.
       if (answered != null && (e is! ApiException || e.status == 0) && _silenced == answered) _silenced = null;
       showError(context, e);
+      return null;
     }
   }
 
@@ -548,6 +552,7 @@ class _DriverDashboardState extends State<DriverDashboard> with WidgetsBindingOb
         const SizedBox(height: 4),
         Text(context.tr('estimated_fare'), style: Theme.of(context).textTheme.bodySmall),
         Text(Fmt.money(toDouble(o['estFare'])), style: Theme.of(context).textTheme.headlineMedium),
+        FirstRideNote(text: o['firstRideText']),
         const SizedBox(height: 8),
         _routeLine(Icons.radio_button_checked_rounded, RbColors.success, context.tr('pickup'),
             '${pickup['address'] ?? ''}', '${toDouble(o['distanceToPickupKm']).toStringAsFixed(1)} km'),
@@ -659,6 +664,7 @@ class _DriverDashboardState extends State<DriverDashboard> with WidgetsBindingOb
                 icon: const Icon(Icons.report_gmailerrorred_rounded),
                 label: Text(context.tr('report_block'))),
           ),
+        FirstRideNote(text: v['firstRideText']),
         KeyValueRow(context.tr('estimated_fare'), Fmt.money(toDouble(r['estFare']))),
         KeyValueRow(context.tr('payment'), context.tr('pay_${r['paymentMethod']}')),
         const SizedBox(height: 8),
@@ -684,8 +690,10 @@ class _DriverDashboardState extends State<DriverDashboard> with WidgetsBindingOb
             child: FilledButton(
               onPressed: () async {
                 if (await confirm(context, context.tr('complete_ride'), context.tr('are_you_sure'))) {
-                  await _act('/api/driver/localride/rides/$id/complete');
-                  if (mounted) _afterComplete(toInt(id), '${r['paymentMethod']}');
+                  final done = await _act('/api/driver/localride/rides/$id/complete');
+                  // A free first ride is already settled: no cash to confirm.
+                  final paid = done is Map && done['paymentStatus'] == 'PAID';
+                  if (mounted) _afterComplete(toInt(id), paid ? 'PAID' : '${r['paymentMethod']}');
                 }
               },
               child: Text(context.tr('complete_ride')),

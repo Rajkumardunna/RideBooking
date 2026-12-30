@@ -141,3 +141,19 @@ Refunds are a % of what was paid for the ticket, after the discount.
 | `ads.unused_upload_days` | 3 | Days before an ad file used by no ad is deleted; 0 = never |
 
 Server variable `RB_ADMIN_TWO_STEP_OFF=true` (restart needed) turns 2-step off when admins are locked out, for example because SMS stopped. Remove it after signing in.
+
+### Launch offer (Super Admin > Launch offer, category LAUNCH)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `customer.booking.enabled` | true (DEV: false) | false = only Driver and Bus operator sign-up are shown, new bookings are refused |
+| `launch.driver.enabled`, `launch.driver.slots` | true, 999 | Driver offer on, and how many drivers get it |
+| `launch.driver.months.bike` / `.auto` / `.cab` | 7 / 5 / 4 | Free months by vehicle type |
+| `launch.bus.enabled`, `launch.bus.slots`, `launch.bus.months` | true, 25, 3 | Bus offer |
+| `launch.bus.count_by` | OPERATOR | OPERATOR = one spot per bus company, BUS = one spot per bus |
+| `bus.subscription.monthly_fee`, `bus.subscription.from` | 599, day of the update | Monthly fee per bus and its first day. 0 = no fee |
+| `launch.counts.enabled`, `launch.counts.rejected_enabled` | true, true | Sign-up counts, and the rejected count |
+| `localride.first_ride_free.enabled`, `.max_amount` | false, 0 | First LocalRide free, paid by the driver; 0 = whole fare |
+| `launch.*` texts, `localride.first_ride_free.*text` | | Words in English, `.te` and `.hi`; `-` = use English |
+
+Driver prices are plans in Admin > Subscriptions.

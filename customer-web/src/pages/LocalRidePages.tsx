@@ -8,6 +8,7 @@ import { Async, errorText, PaymentDialog, PaymentView, StatusBadge, toast, useAs
 import { Icon } from '../ui/Icon';
 import { LatLng, Marker, TileMap } from '../ui/TileMap';
 import { useRoadLine } from '../lib/roadLine';
+import { LaunchText, launchLang, launchText } from '../lib/launch';
 import { Row } from './BusPages';
 import { RateRideButton, SavedPlacePicker, ShareTripButton } from './MorePages';
 import { ReportBlockButton } from './SafetyPages';
@@ -24,7 +25,7 @@ export function optionNote(o: Option): string {
   if (!isOpen(o)) return o.serviceHours ? `Not running now · ${o.serviceHours.replace('-', ' to ')}` : 'Not running now';
   return o.availableDrivers ? `${o.availableDrivers} nearby · ${o.pickupEtaMinutes ?? '–'} min away` : 'No drivers nearby now';
 }
-interface Estimate { cityId: number; cityName: string; distanceKm: number; tripMinutes: number; options: Option[] }
+interface Estimate { cityId: number; cityName: string; distanceKm: number; tripMinutes: number; options: Option[]; firstRideText?: LaunchText | null }
 
 const VEH: Record<string, { name: string; icon: string }> = { BIKE: { name: 'Bike', icon: 'bike' }, AUTO: { name: 'Auto', icon: 'auto' }, CAB: { name: 'Cab', icon: 'car' } };
 const PENDING = 'rb.web.localride';
@@ -133,13 +134,14 @@ export function LocalRidePage() {
           ) : (
             <>
               <p className="muted small">{est.cityName} · {Number(est.distanceKm).toFixed(1)} km · about {duration(est.tripMinutes)}</p>
+              {est.firstRideText && <div className="alert alert-info"><b>{launchText(est.firstRideText, launchLang(user?.preferredLanguage))}</b></div>}
               <div className="veh-list" role="radiogroup" aria-label="Vehicle">
                 {est.options.map((o) => (
                   <button key={o.vehicleType} role="radio" aria-checked={type === o.vehicleType} disabled={!isOpen(o)} className={'veh' + (type === o.vehicleType ? ' on' : '')} onClick={() => setType(o.vehicleType)}>
                     <Icon name={VEH[o.vehicleType]?.icon ?? 'car'} size={24} />
                     <span className="veh-name">{VEH[o.vehicleType]?.name ?? label(o.vehicleType)}
                       <small className="muted">{optionNote(o)}</small></span>
-                    <b>{money(o.fare.total)}</b>
+                    <b>{Number(o.fare.firstRideDiscount ?? 0) > 0 && <s className="muted small">{money(Number(o.fare.total) + Number(o.fare.firstRideDiscount))}</s>} {money(o.fare.total)}</b>
                   </button>
                 ))}
               </div>
@@ -160,14 +162,14 @@ export function LocalRidePage() {
 
 interface RideView {
   ride: { id: number; rideRef: string; status: string; vehicleType: string; estFare: number; finalFare?: number; cancellationFee?: number; paymentMethod: string; paymentStatus: string; pickupLat: number; pickupLng: number; dropLat: number; dropLng: number; requestedAt: string };
-  rideOtp?: string; person?: { userId?: number; name?: string; rating?: number; driverLat?: number; driverLng?: number }; vehicle?: Record<string, unknown>; etaMinutes?: number;
+  rideOtp?: string; person?: { userId?: number; name?: string; rating?: number; driverLat?: number; driverLng?: number }; vehicle?: Record<string, unknown>; etaMinutes?: number; firstRideText?: LaunchText | null;
 }
 
 const ACTIVE = ['SEARCHING', 'ACCEPTED', 'ARRIVED', 'STARTED'];
 
 export function LocalRideTrackPage() {
   const { id } = useParams();
-  const { api } = useAuth();
+  const { api, user } = useAuth();
   const s = useAsync(() => api.get<RideView>(`/api/localride/rides/${id}`), [id]);
   const [payment, setPayment] = useState<PaymentView | null>(null);
   const status = s.data?.ride.status;
@@ -203,6 +205,7 @@ export function LocalRideTrackPage() {
             <div className="stack">
               <div className="row between"><h1>{VEH[r.vehicleType]?.name ?? r.vehicleType} ride</h1><StatusBadge value={r.status} /></div>
               <div className="card"><TileMap center={{ lat: r.pickupLat, lng: r.pickupLng }} zoom={13} markers={markers} line={line} height={300} label="Ride map" /></div>
+              {v.firstRideText && <div className="alert alert-info"><b>{launchText(v.firstRideText, launchLang(user?.preferredLanguage))}</b></div>}
               {r.status === 'SEARCHING' && <div className="alert alert-info"><span className="spinner sm" /> Looking for a driver near you… this page updates by itself.</div>}
               {v.rideOtp && ['ACCEPTED', 'ARRIVED'].includes(r.status) && <div className="otp-box">Share this code with your driver to start: <b>{v.rideOtp}</b></div>}
               <div className="card card-pad">

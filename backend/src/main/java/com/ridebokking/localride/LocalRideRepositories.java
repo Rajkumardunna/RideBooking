@@ -27,6 +27,7 @@ public final class LocalRideRepositories {
         Optional<LocalRide> lock(Long id);
 
         List<LocalRide> findByCustomerUserIdAndStatusIn(Long customerUserId, Collection<String> statuses);
+        boolean existsByCustomerUserIdAndStatus(Long customerUserId, String status);
         List<LocalRide> findByDriverUserIdAndStatusIn(Long driverUserId, Collection<String> statuses);
         Page<LocalRide> findByCustomerUserIdOrderByRequestedAtDesc(Long customerUserId, Pageable p);
         Page<LocalRide> findByDriverUserIdOrderByRequestedAtDesc(Long driverUserId, Pageable p);

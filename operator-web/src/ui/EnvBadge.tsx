@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ApiClient } from '../lib/api';
 
-export interface PublicAppConfig { environment?: string; customerWebsite?: string; developerCredit?: string; amenityLabels?: Record<string, string> }
+export interface PublicAppConfig { environment?: string; customerWebsite?: string; developerCredit?: string; amenityLabels?: Record<string, string>;
+  /** Launch offer for buses (Admin > Launch offer). */
+  launch?: { bus?: { open?: boolean; offer?: { en?: string }; spotsLeft?: { en?: string }; price?: { en?: string }; counts?: { en?: string } } } }
 
 let cachedConfig: Promise<PublicAppConfig | null> | null = null;
 
@@ -24,6 +26,21 @@ export function useAmenityName(api: ApiClient): (code: string) => string {
   const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => { let alive = true; fetchAppConfig(api).then((c) => alive && setNames(c?.amenityLabels ?? {})); return () => { alive = false; }; }, [api]);
   return (code) => names[code] ?? code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, ' ');
+}
+
+/** "First 25 bus companies: 3 months free" with the spots left while the offer is open, the monthly price and the sign-up counts. */
+export function LaunchOfferNote({ api }: { api: ApiClient }) {
+  const [bus, setBus] = useState<NonNullable<PublicAppConfig['launch']>['bus']>();
+  useEffect(() => { let alive = true; fetchAppConfig(api).then((c) => alive && setBus(c?.launch?.bus)); return () => { alive = false; }; }, [api]);
+  const offer = bus?.open ? bus.offer?.en : undefined;
+  if (!bus || (!offer && !bus.price?.en && !bus.counts?.en)) return null;
+  return (
+    <div className="alert alert-info">
+      {offer && <div><b>{offer}</b>{bus.spotsLeft?.en && <> · {bus.spotsLeft.en}</>}</div>}
+      {bus.price?.en && <div>{bus.price.en}</div>}
+      {bus.counts?.en && <div className="small">{bus.counts.en}</div>}
+    </div>
+  );
 }
 
 /** For tests. */

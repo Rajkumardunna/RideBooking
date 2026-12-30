@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth, useTheme } from './lib/auth';
 import { useServices } from './lib/data';
+import { customerBookingOn } from './lib/launch';
 import { Toaster } from './ui/components';
 import { BrandMark, Icon } from './ui/Icon';
 import { companyFrom } from './lib/company';
@@ -23,7 +24,9 @@ export function Layout() {
   const dark = mode === 'DARK' || (mode === 'SYSTEM' && !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   const first = user?.fullName?.split(' ')[0];
   const services = useServices(api);
-  const main = MAIN.filter((m) => services[m.key]);
+  // Customer booking off (Admin > Launch offer): no booking links and no customer sign-up anywhere.
+  const booking = customerBookingOn(config);
+  const main = booking ? MAIN.filter((m) => services[m.key]) : [];
   const content = useSiteContent();
 
   return (
@@ -48,7 +51,7 @@ export function Layout() {
             </button>
             {user ? (
               <>
-                <NavLink to="/trips" className="btn btn-ghost hide-sm">My trips</NavLink>
+                {booking && <NavLink to="/trips" className="btn btn-ghost hide-sm">My trips</NavLink>}
                 <NavLink to="/notifications" className="btn btn-ghost" aria-label="Notifications"><Icon name="bell" /></NavLink>
                 <NavLink to="/account" className="avatar-btn" aria-label="Account">
                   <span className="avatar">{(first ?? '?').charAt(0).toUpperCase()}</span><span className="hide-sm">{first}</span>
@@ -57,7 +60,7 @@ export function Layout() {
             ) : (
               <>
                 <Link to={'/login?next=' + encodeURIComponent(loc.pathname + loc.search)} className="btn btn-ghost">Sign in</Link>
-                <Link to="/register" className="btn btn-primary hide-sm">Create account</Link>
+                {booking && <Link to="/register" className="btn btn-primary hide-sm">Create account</Link>}
               </>
             )}
             <button className="btn btn-ghost icon-btn show-sm" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu" /></button>
@@ -67,7 +70,7 @@ export function Layout() {
           <nav className="mobile-menu container" aria-label="Menu">
             {main.map((m) => <Link key={m.to} to={m.to}><Icon name={m.icon} />{m.label}</Link>)}
             {user ? <><Link to="/trips"><Icon name="ticket" />My trips</Link><Link to="/support"><Icon name="chat" />Help & support</Link><Link to="/safety"><Icon name="shield" />Safety & SOS</Link></>
-              : <Link to="/register"><Icon name="user" />Create account</Link>}
+              : booking && <Link to="/register"><Icon name="user" />Create account</Link>}
             <Link to="/download"><Icon name="download" />Get the app</Link>
             <Link to="/promote"><Icon name="star" />Promote my business</Link>
           </nav>
@@ -84,7 +87,7 @@ export function Layout() {
             <p className="small"><RichText text={content.text('footer.emergency')} /></p>
           </div>
           <div>
-            <h2 className="foot-h">Services</h2>
+            <h2 className="foot-h">{booking ? 'Services' : 'App'}</h2>
             <ul className="foot-list">
               {main.map((m) => <li key={m.to}><Link to={m.to}>{m.label}</Link></li>)}
               <li><Link to="/download">Download the app</Link></li>
@@ -106,7 +109,7 @@ export function Layout() {
               <li><Link to="/faq">FAQ</Link></li>
               <li><Link to={user ? '/support' : '/login?next=%2Fsupport'}>Help & support</Link></li>
               <li><Link to={user ? '/safety' : '/login?next=%2Fsafety'}>Safety & SOS</Link></li>
-              <li><Link to={user ? '/trips' : '/login?next=%2Ftrips'}>My trips</Link></li>
+              {(booking || user) && <li><Link to={user ? '/trips' : '/login?next=%2Ftrips'}>My trips</Link></li>}
             </ul>
           </div>
           <div>
@@ -127,9 +130,11 @@ export function Layout() {
 
       <nav className="tabbar" aria-label="Quick menu">
         <NavLink to="/" end><Icon name="home" /><span>Home</span></NavLink>
-        <NavLink to="/bus/search"><Icon name="bus" /><span>Bus</span></NavLink>
-        <NavLink to="/ride"><Icon name="bike" /><span>Ride</span></NavLink>
-        <NavLink to="/trips"><Icon name="ticket" /><span>Trips</span></NavLink>
+        {booking ? <>
+          <NavLink to="/bus/search"><Icon name="bus" /><span>Bus</span></NavLink>
+          <NavLink to="/ride"><Icon name="bike" /><span>Ride</span></NavLink>
+          <NavLink to="/trips"><Icon name="ticket" /><span>Trips</span></NavLink>
+        </> : <NavLink to="/download"><Icon name="download" /><span>App</span></NavLink>}
         <NavLink to={user ? '/account' : '/login'}><Icon name="user" /><span>{user ? 'Account' : 'Sign in'}</span></NavLink>
       </nav>
       <Toaster />

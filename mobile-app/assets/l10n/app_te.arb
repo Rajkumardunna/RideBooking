@@ -766,5 +766,11 @@
   "trip_status_DEPARTED": "దారిలో ఉంది",
   "trip_status_ARRIVED": "పూర్తైంది",
   "trip_status_CANCELLED": "రద్దు చేయబడింది",
-  "fix_the_map": "మ్యాప్ సరిచేయండి"
+  "fix_the_map": "మ్యాప్ సరిచేయండి",
+  "first_ride_free": "మొదటి రైడ్ ఉచితం",
+  "launch_driver_signup": "డ్రైవర్ సైన్-అప్",
+  "launch_open_driver": "డ్రైవర్ డాష్‌బోర్డ్ తెరవండి",
+  "launch_bus_signup": "బస్ ఆపరేటర్ సైన్-అప్",
+  "launch_bus_contact": "సైన్-అప్ కోసం RideBooking ని సంప్రదించండి.",
+  "launch_welcome_title": "డ్రైవర్లు, బస్ ఆపరేటర్లు"
 }

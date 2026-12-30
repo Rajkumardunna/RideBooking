@@ -165,7 +165,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         : Text(context.tr(_useOtp ? 'get_otp' : 'sign_in')),
                   ),
                   const SizedBox(height: RbSpace.md),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  // Customer booking off: new accounts start from Driver sign-up on the first screen.
+                  if (s.config.customerBooking) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Flexible(child: Text(context.tr('new_here'), style: t.bodyMedium)),
                     TextButton(onPressed: _register, child: Text(context.tr('create_account'))),
                   ]),
@@ -220,6 +221,7 @@ class _WelcomeHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.watch<AppState>().accent.color;
+    final booking = context.watch<AppState>().config.customerBooking;
     final top = MediaQuery.paddingOf(context).top;
     // The rounded "lip" at the bottom is part of the header, so the form below needs no
     // painted offset (an offset would hide buttons from taps after scrolling).
@@ -251,16 +253,16 @@ class _WelcomeHeader extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: RbSpace.lg),
-        Text(context.tr('welcome_title'),
+        Text(context.tr(booking ? 'welcome_title' : 'launch_welcome_title'),
             style: const TextStyle(color: Colors.white, fontSize: 28, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
         const SizedBox(height: RbSpace.sm),
-        Text(context.tr('welcome_subtitle'), style: const TextStyle(color: Color(0xFFD5DEEA), fontSize: 15, height: 1.4)),
+        if (booking) Text(context.tr('welcome_subtitle'), style: const TextStyle(color: Color(0xFFD5DEEA), fontSize: 15, height: 1.4)),
         const SizedBox(height: RbSpace.sm),
         Text('“${todaysQuote(context)}”',
             key: const Key('login_quote'),
             style: const TextStyle(color: Color(0xFFF1E9DA), fontSize: 14, height: 1.4, fontStyle: FontStyle.italic)),
         const SizedBox(height: RbSpace.md),
-        Wrap(spacing: 8, runSpacing: 8, children: const [
+        if (booking) Wrap(spacing: 8, runSpacing: 8, children: const [
           _ServicePill(icon: Icons.directions_bus_filled_rounded, label: 'BookTheBus', color: RbService.bus),
           _ServicePill(icon: Icons.groups_2_rounded, label: 'FriendlyRide', color: RbService.friendly),
           _ServicePill(icon: Icons.two_wheeler_rounded, label: 'LocalRide', color: RbService.local),
