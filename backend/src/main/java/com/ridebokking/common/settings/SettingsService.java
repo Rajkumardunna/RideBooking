@@ -254,6 +254,12 @@ public class SettingsService {
             case "app.apk_url" -> {
                 if (!v.equals("-") && !v.matches("https?://[^\\s]+")) throw ApiException.badRequest("INVALID_URL", "Use a full link starting with https://");
             }
+            case "app.release_feed.url" -> {
+                if (!v.equals("-") && !v.matches("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9._~/%-]{1,400}")) {
+                    throw ApiException.badRequest("INVALID_URL", "Use the link of latest.json starting with https:// (or - for not set)");
+                }
+            }
+            case "app.release_feed.minutes" -> range(v, 1, 1440, "minutes");
             case "app.apk_sha256" -> {
                 if (!v.equals("-") && !v.matches("[0-9a-fA-F]{64}")) throw ApiException.badRequest("INVALID_CHECKSUM", "A SHA-256 checksum has 64 letters and digits");
             }

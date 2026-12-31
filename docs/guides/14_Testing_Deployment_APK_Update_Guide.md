@@ -100,6 +100,9 @@ emulator, still signed in, language and trips kept.
 
 # 6. Updating the app
 
+**DEV builds:** the DEV build publishes the APK at one permanent link and the update notice follows it by itself
+(see `docs/25_Google_Search_and_App_Download_Guide.md`, section 1). The steps below are the manual way.
+
 1. Raise the version in `mobile-app/pubspec.yaml` **and** `mobile-app/lib/core/app_update.dart` (a test fails if they differ); the build number must go up.
 2. Push to `main`; the cloud build produces the signed APK and its SHA-256.
 3. Put the APK at an https address you control (not done yet; needs your approval for hosting).

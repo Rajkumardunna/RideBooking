@@ -15,16 +15,21 @@ Everything here is free (no Play Store fee, no paid hosting).
 
 The customer website no longer has `noindex`, so Google may list it. Admin and Operator websites still have `noindex` (staff only).
 
-## 1. Put the APK link (every new APK)
+## 1. The APK link (nothing to do per build)
 
-1. Run the DEV build workflow, download the APK artifact.
-2. Upload the `.apk` to Google Drive → Share → **Anyone with the link** → copy link.
-   Better download link format: `https://drive.google.com/uc?export=download&id=FILE_ID`
-   (FILE_ID is the long code in the share link between `/d/` and `/view`).
-3. Admin website → System Configuration → **APP**: set `app.apk_url` (https link), `app.latest_version`,
-   `app.latest_build` (= workflow run number), `app.release_notes` (one line per change, starting with `-`).
-4. No redeploy needed. The `/download` page and the in-app update notice both use these settings.
-   Without `app.apk_url` the page says "The download link is coming soon".
+Every **RideBooking DEV Build** run that builds the APK publishes it on GitHub Releases. This link never changes and always gives the newest APK:
+
+`https://github.com/Rajkumardunna/RideBooking/releases/latest/download/RideBooking.apk`
+
+- The backend reads `latest.json` from the same place every few minutes, so the in-app update notice and the `/download` page follow
+  each new build by themselves. Settings in Admin website → System Configuration → **APP**: `app.release_feed.enabled`,
+  `app.release_feed.url`, `app.release_feed.minutes`.
+- The APK is published last, after the backend and websites of the same run are live.
+- "What is new" text: fill `release_notes` when starting the workflow; when empty, `app.release_notes` from Admin is shown.
+- Force update: `app.min_build` is still set by hand.
+- To type the values by hand again: set `app.release_feed.enabled` to `false`, then `app.latest_version`, `app.latest_build`, `app.apk_url`,
+  `app.apk_sha256` (the workflow summary shows them). A typed build number higher than the published one is always used.
+- Works only while the GitHub repository is public. Do not mark any other release in this repository as "latest".
 
 ## 2. Site address for the sitemap (one time)
 

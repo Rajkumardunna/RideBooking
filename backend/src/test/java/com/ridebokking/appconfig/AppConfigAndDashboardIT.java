@@ -137,4 +137,39 @@ class AppConfigAndDashboardIT extends IntegrationTestBase {
         get("/api/public/app-config", null).andExpect(jsonPath("$.latestRelease.apkUrl").doesNotExist())
                 .andExpect(jsonPath("$.latestRelease.releaseNotes").doesNotExist());
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private ReleaseFeed releaseFeed;
+
+    @Test
+    void updateNoticeFollowsTheNewestPublishedBuildByItself() throws Exception {
+        String admin = login(TestAccounts.SUPER_ADMIN);
+        putJson("/api/admin/settings/app.release_feed.url", admin, Map.of("value", "http://example.org/latest.json", "reason", "IT"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_URL"));
+        putJson("/api/admin/settings/app.release_feed.minutes", admin, Map.of("value", "0", "reason", "IT")).andExpect(status().isBadRequest());
+        // .invalid never resolves, so the background check cannot change the answer given below
+        String url = "https://feed.invalid/latest.json", sha = "b".repeat(64);
+        try {
+            putJson("/api/admin/settings/app.release_feed.url", admin, Map.of("value", url, "reason", "IT")).andExpect(status().isOk());
+            releaseFeed.accept(url, 200, ("{\"version\":\"0.3.0\",\"build\":57,\"apkUrl\":\"https://example.org/RideBooking.apk\",\"sha256\":\"" + sha
+                    + "\",\"releaseNotes\":\"\"}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            // off by default: the typed values are used
+            get("/api/public/app-config", null).andExpect(jsonPath("$.latestRelease.build").value(1));
+            putJson("/api/admin/settings/app.release_feed.enabled", admin, Map.of("value", "true", "reason", "IT")).andExpect(status().isOk());
+            get("/api/public/app-config", null)
+                    .andExpect(jsonPath("$.latestRelease.version").value("0.3.0"))
+                    .andExpect(jsonPath("$.latestRelease.build").value(57))
+                    .andExpect(jsonPath("$.latestRelease.minBuild").value(0))
+                    .andExpect(jsonPath("$.latestRelease.apkUrl").value("https://example.org/RideBooking.apk"))
+                    .andExpect(jsonPath("$.latestRelease.sha256").value(sha));
+            // a higher build typed by the Super Admin wins
+            putJson("/api/admin/settings/app.latest_build", admin, Map.of("value", "60", "reason", "IT")).andExpect(status().isOk());
+            get("/api/public/app-config", null).andExpect(jsonPath("$.latestRelease.build").value(60))
+                    .andExpect(jsonPath("$.latestRelease.apkUrl").doesNotExist());
+        } finally {
+            for (var e : Map.of("app.release_feed.enabled", "false", "app.release_feed.url", "-", "app.latest_build", "1").entrySet()) {
+                putJson("/api/admin/settings/" + e.getKey(), admin, Map.of("value", e.getValue(), "reason", "IT restore")).andExpect(status().isOk());
+            }
+        }
+    }
 }

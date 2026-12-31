@@ -264,3 +264,8 @@ Simple English. Newest entries at the bottom of each day.
 - A driver can submit the registration only after adding a vehicle and uploading its papers (`VEHICLE_MISSING`, `DOCUMENTS_MISSING`). Setting `driver.signup.vehicle_required` (Admin > Launch offer), on by default.
 - The app lists the missing vehicle under "Still needed" with an Add vehicle button, also for drivers who submitted without one.
 - **Tests:** `DriverIT`, `launch_test.dart`.
+
+### One permanent APK link and automatic update notice (V44)
+- **Build:** `dev-build.yml` publishes every DEV APK on GitHub Releases after the deploys are live (`scripts/publish-dev-apk.sh`). `https://github.com/Rajkumardunna/RideBooking/releases/latest/download/RideBooking.apk` always gives the newest APK; no upload to Google Drive. Optional workflow input `release_notes`.
+- **Backend:** `ReleaseFeed` reads `latest.json` from the same release, so the update notice and `/download` follow each build by themselves. Settings `app.release_feed.enabled` (off by default, `db/dev/V9102` turns it on for DEV), `app.release_feed.url`, `app.release_feed.minutes`. Typed values stay as the fallback and win when their build number is higher. `app.min_build` is still set by hand.
+- **Tests:** `ReleaseFeedTest`, `AppConfigAndDashboardIT`.

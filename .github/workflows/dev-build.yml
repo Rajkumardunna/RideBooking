@@ -22,6 +22,11 @@ on:
           - admin-web
           - operator-web
           - android-dev-apk
+      release_notes:
+        description: "What is new in the app (shown to users in the update notice; can be empty)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -326,6 +331,10 @@ jobs:
     if: ${{ inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      version: ${{ steps.apk.outputs.version }}
+      file: ${{ steps.apk.outputs.file }}
+      commit: ${{ steps.apk.outputs.commit }}
 
     steps:
       - name: Checkout DEV branch
@@ -437,6 +446,7 @@ jobs:
       # 14. Verify APK and create checksum
       # --------------------------------------------------
       - name: Verify APK and create checksum
+        id: apk
         if: ${{ inputs.build_target == 'all' || inputs.build_target == 'android-dev-apk' }}
         shell: bash
         env:
@@ -498,27 +508,11 @@ jobs:
               grep -E 'certificate (DN|SHA-256)'
           } | tee out/SHA256.txt
 
-          sha=$(sha256sum "out/$name" | awk '{print $1}')
           {
-            echo ""
-            echo "In-app update: after uploading this APK (a public https link), set in Admin > System Configuration (APP):"
-            echo "  app.latest_version = $version"
-            echo "  app.latest_build   = $build_number"
-            echo "  app.apk_url        = <https link of the uploaded APK>"
-            echo "  app.apk_sha256     = $sha"
-            echo "  app.min_build      = $build_number   (only to force every older app to update; else leave it)"
-          } | tee -a out/SHA256.txt
-
-          {
-            echo "## In-app update values for this APK"
-            echo "| Setting | Value |"
-            echo "|---|---|"
-            echo "| app.latest_version | \`$version\` |"
-            echo "| app.latest_build | \`$build_number\` |"
-            echo "| app.apk_sha256 | \`$sha\` |"
-            echo "| app.apk_url | https link where you uploaded $name |"
-            echo "| app.min_build (optional, force update) | \`$build_number\` |"
-          } >> "$GITHUB_STEP_SUMMARY"
+            echo "version=$version"
+            echo "file=$name"
+            echo "commit=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
 
       # --------------------------------------------------
       # 15. Upload DEV APK artifact
@@ -531,3 +525,37 @@ jobs:
           path: out/
           if-no-files-found: error
           retention-days: 30
+
+  # --------------------------------------------------
+  # 17. Publish the APK at one permanent public link
+  #     https://github.com/<owner>/<repo>/releases/latest/download/RideBooking.apk
+  #     Runs last: phones are told about a new app only after its backend and websites are live.
+  # --------------------------------------------------
+  publish-dev-apk:
+    name: Publish DEV APK (permanent download link)
+    needs: [build-and-deploy, android-dev-apk]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout the built commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.android-dev-apk.outputs.commit }}
+
+      - name: Download the DEV APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: RideBooking-DEV-APK
+          path: apk
+
+      - name: Publish on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_FILE: apk/${{ needs.android-dev-apk.outputs.file }}
+          APK_VERSION: ${{ needs.android-dev-apk.outputs.version }}
+          APK_COMMIT: ${{ needs.android-dev-apk.outputs.commit }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: bash scripts/publish-dev-apk.sh "$APK_FILE" "$APK_VERSION" "$GITHUB_RUN_NUMBER" "$APK_COMMIT"

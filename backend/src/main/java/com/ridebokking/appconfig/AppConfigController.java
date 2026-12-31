@@ -30,6 +30,8 @@ public class AppConfigController {
     private com.ridebokking.bus.service.BirthdayOffer birthday;
     @org.springframework.beans.factory.annotation.Autowired
     private com.ridebokking.launch.LaunchOffers launchOffers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ReleaseFeed releaseFeed;
     private final String adminWebUrl;
     private final String operatorWebUrl;
     private final String customerWebUrl;
@@ -134,16 +136,25 @@ public class AppConfigController {
      * The newest app release for the in-app update notice. The download link is given only when it is safe:
      * https always, plain http only in the testing environment (local network). The app never installs by itself:
      * it opens the link, and Android asks the user to confirm the install and checks the signing key.
+     * With app.release_feed.enabled the newest published build is used by itself; the typed values are used when they
+     * have a higher build number or when the feed has no answer.
      */
     Map<String, Object> latestRelease() {
         Map<String, Object> r = new LinkedHashMap<>();
-        r.put("version", settings.getString("app.latest_version", "0.1.0"));
-        r.put("build", settings.getInt("app.latest_build", 1));
+        int typedBuild = settings.getInt("app.latest_build", 1);
+        ReleaseFeed.Release fed = releaseFeed.current().filter(f -> f.build() >= typedBuild).orElse(null);
+        r.put("version", fed != null ? fed.version() : settings.getString("app.latest_version", "0.1.0"));
+        r.put("build", fed != null ? fed.build() : typedBuild);
         // Apps below this build number must update (force update); 0 = none.
         r.put("minBuild", Math.max(0, settings.getInt("app.min_build", 0)));
         r.put("channel", props.environmentLabel());
-        String notes = settings.getString("app.release_notes", "-");
+        String notes = fed != null && fed.notes() != null ? fed.notes() : settings.getString("app.release_notes", "-");
         if (!"-".equals(notes)) r.put("releaseNotes", notes);
+        if (fed != null) {
+            r.put("apkUrl", fed.apkUrl());
+            r.put("sha256", fed.sha256());
+            return r;
+        }
         String url = settings.getString("app.apk_url", "-");
         if (url.startsWith("https://") || (props.isTesting() && url.startsWith("http://"))) r.put("apkUrl", url);
         String sha = settings.getString("app.apk_sha256", "-");
