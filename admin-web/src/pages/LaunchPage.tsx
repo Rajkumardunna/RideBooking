@@ -17,6 +17,7 @@ const LABELS: [string, string, string][] = [
   ['launch.driver.months.bike', 'Driver offer: free months, Bike', 'No subscription fee for these months. Changing it does not change offers already given.'],
   ['launch.driver.months.auto', 'Driver offer: free months, Auto', 'The same for Auto drivers.'],
   ['launch.driver.months.cab', 'Driver offer: free months, Car', 'The same for Car (Cab) drivers.'],
+  ['driver.signup.vehicle_required', 'Driver sign-up: vehicle needed', 'ON = a driver must add a vehicle and upload its papers before submitting. OFF = the vehicle can be added later.'],
   ['launch.bus.enabled', 'Bus offer', 'OFF = no new bus gets it. Buses that already have it keep it.'],
   ['launch.bus.count_by', 'Bus offer: count by', 'Each bus = every bus takes one spot. Each company = one spot per bus company, and all its buses are free.'],
   ['launch.bus.slots', 'Bus offer: how many', 'A spot is taken when the operator is approved, or when an approved operator adds a new bus.'],

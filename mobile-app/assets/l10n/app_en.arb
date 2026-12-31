@@ -767,6 +767,7 @@
   "trip_status_ARRIVED": "Completed",
   "trip_status_CANCELLED": "Cancelled",
   "fix_the_map": "Fix the map",
+  "add_vehicle_needed": "Add your Bike, Auto or Car and upload its papers. Your free months depend on the vehicle.",
   "first_ride_free": "First ride free",
   "launch_driver_signup": "Driver sign-up",
   "launch_open_driver": "Open driver dashboard",

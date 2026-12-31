@@ -58,6 +58,9 @@ class DriverIT extends RideITBase {
 
         long idDoc = readLong(upload(tok, "DRIVER", null, "IDENTITY", null, PDF).andExpect(status().isOk()), "$.id");
         long dlDoc = readLong(upload(tok, "DRIVER", null, "DRIVING_LICENCE", in2y, PDF).andExpect(status().isOk()), "$.id");
+        // the vehicle's papers are needed too
+        postJson("/api/driver/submit", tok, null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DOCUMENTS_MISSING"))
+                .andExpect(jsonPath("$.message").value("Please upload the RC of TS09UA4321"));
         List<Long> vDocs = List.of(
                 readLong(upload(tok, "VEHICLE", vehicleId, "VEHICLE_RC", in2y, PDF).andExpect(status().isOk()), "$.id"),
                 readLong(upload(tok, "VEHICLE", vehicleId, "INSURANCE", in2y, PDF).andExpect(status().isOk()), "$.id"),
@@ -114,6 +117,22 @@ class DriverIT extends RideITBase {
         postJson("/api/driver/online", tok, Map.of("online", true, "lat", 17.45, "lng", 78.40)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.online").value(true));
         postJson("/api/driver/online", tok, Map.of("online", false)).andExpect(status().isOk());
+    }
+
+    @Test
+    void submitNeedsAVehicleUnlessSuperAdminSwitchesThatOff() throws Exception {
+        String tok = login(newUser("IT No Vehicle").phone());
+        postJson("/api/driver/start", tok, Map.of("cityId", city("HYD").getId())).andExpect(status().isOk());
+        upload(tok, "DRIVER", null, "IDENTITY", null, PDF).andExpect(status().isOk());
+        upload(tok, "DRIVER", null, "DRIVING_LICENCE", LocalDate.now().plusYears(2), PDF).andExpect(status().isOk());
+        postJson("/api/driver/submit", tok, null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VEHICLE_MISSING"));
+        String admin = login(TestAccounts.SUPER_ADMIN);
+        putJson("/api/admin/settings/driver.signup.vehicle_required", admin, Map.of("value", "false", "reason", "test")).andExpect(status().isOk());
+        try {
+            postJson("/api/driver/submit", tok, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+        } finally {
+            putJson("/api/admin/settings/driver.signup.vehicle_required", admin, Map.of("value", "true", "reason", "test")).andExpect(status().isOk());
+        }
     }
 
     @Test

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ridebokking/app.dart';
 import 'package:ridebokking/core/branding.dart';
 import 'package:ridebokking/core/models.dart';
+import 'package:ridebokking/features/driver/driver_onboarding.dart';
 import 'package:ridebokking/features/home/home_shell.dart';
 import 'package:ridebokking/features/home/launch_home.dart';
 
@@ -87,6 +88,23 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Your first ride is free'), findsOneWidget);
     expect(find.byType(Text), findsOneWidget);
+  });
+
+  testWidgets('driver registration without a vehicle asks for it, also after it was submitted', (tester) async {
+    final s = await makeState(prefs: {'language': 'en'});
+    Map<String, dynamic> view(List<Object> vehicles) => {
+          'profile': {'userId': 1, 'status': 'PENDING'},
+          'vehicles': vehicles,
+          'documents': <Object>[],
+          'requirements': [{'ownerType': 'DRIVER', 'ownerId': 1, 'docType': 'IDENTITY', 'state': 'PENDING_REVIEW'}],
+        };
+    await tester.pumpWidget(wrap(s, Scaffold(body: DriverOnboardingView(view: view([]), reload: () async {}))));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('todo_vehicle')), findsOneWidget);
+    await tester.pumpWidget(wrap(s, Scaffold(body: DriverOnboardingView(
+        view: view([{'id': 2, 'vehicleType': 'BIKE', 'registrationNumber': 'AP39TA1234', 'status': 'PENDING'}]), reload: () async {}))));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('todo_vehicle')), findsNothing);
   });
 
   test('config: older server means on; off is remembered for the next start; Telugu falls back to English', () {

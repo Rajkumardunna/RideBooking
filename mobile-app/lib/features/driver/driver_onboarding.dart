@@ -73,6 +73,7 @@ class DriverOnboardingView extends StatelessWidget {
     // Older servers send only the list of missing types.
     final legacyMissing = reqs.isEmpty ? ((view['missing'] as List?) ?? const []).map((e) => '$e').toList() : const <String>[];
     final status = '${p['status']}';
+    final noVehicle = ((view['vehicles'] as List?) ?? const []).isEmpty;
     return RefreshIndicator(
       onRefresh: reload,
       child: ListView(padding: const EdgeInsets.all(RbSpace.md), children: [
@@ -94,8 +95,17 @@ class DriverOnboardingView extends StatelessWidget {
           const SizedBox(height: RbSpace.sm),
           DocProgress(done: approved, waiting: waiting.length, total: reqs.length),
         ],
-        if (todo.isNotEmpty) ...[
+        if (todo.isNotEmpty || noVehicle) ...[
           SectionTitle(context.tr('still_needed')),
+          if (noVehicle)
+            ListTile(
+              key: const Key('todo_vehicle'),
+              dense: true,
+              leading: const Icon(Icons.directions_car_filled_outlined, color: RbColors.warning),
+              title: Text(context.tr('vehicle')),
+              subtitle: Text(context.tr('add_vehicle_needed')),
+              trailing: TextButton(onPressed: () => openAddVehicle(context, reload), child: Text(context.tr('add_vehicle'))),
+            ),
           for (final r in todo)
             ListTile(
               key: Key('todo_${r['ownerType']}_${r['ownerId']}_${r['docType']}'),
@@ -199,6 +209,11 @@ Future<void> openDocUpload(BuildContext context, Map<String, dynamic> r, Future<
   if (ok == true) await reload();
 }
 
+Future<void> openAddVehicle(BuildContext context, Future<void> Function() reload) async {
+  final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const AddVehicleScreen()));
+  if (ok == true) await reload();
+}
+
 /// "2 of 5 approved · 3 waiting for review" bar.
 class DocProgress extends StatelessWidget {
   const DocProgress({super.key, required this.done, required this.waiting, required this.total});
@@ -258,10 +273,7 @@ class DriverDocsAndVehicles extends StatelessWidget {
       for (final t in driverDocTypes) _docTile(context, 'DRIVER', me, null, t),
       SectionTitle(context.tr('your_vehicles'),
           trailing: TextButton.icon(
-            onPressed: () async {
-              final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const AddVehicleScreen()));
-              if (ok == true) await reload();
-            },
+            onPressed: () => openAddVehicle(context, reload),
             icon: const Icon(Icons.add),
             label: Text(context.tr('add_vehicle')),
           )),

@@ -257,3 +257,10 @@ Simple English. Newest entries at the bottom of each day.
 - **Sign-up counts:** registered, in process and rejected are shown on the sign-up pages (`launch.counts.enabled`, `launch.counts.rejected_enabled`).
 - **First ride free** (`localride.first_ride_free.enabled`, off): the first LocalRide of a customer costs 0; the driver sees this before accepting and earns nothing for it; the platform pays nothing. Optional limit `localride.first_ride_free.max_amount`. Not for buses.
 - **Tests:** `LaunchDriverOfferIT`, `LaunchBusOfferIT`, `LocalRideIT`, `launch.test.tsx` (admin, customer), `launch_test.dart`.
+
+## 31-Dec-2026
+
+### Driver sign-up needs a vehicle (V43)
+- A driver can submit the registration only after adding a vehicle and uploading its papers (`VEHICLE_MISSING`, `DOCUMENTS_MISSING`). Setting `driver.signup.vehicle_required` (Admin > Launch offer), on by default.
+- The app lists the missing vehicle under "Still needed" with an Add vehicle button, also for drivers who submitted without one.
+- **Tests:** `DriverIT`, `launch_test.dart`.

@@ -202,10 +202,24 @@ public class DriverService {
                 throw ApiException.badRequest("DOCUMENTS_MISSING", "Please upload your " + t.replace('_', ' ').toLowerCase());
             }
         }
+        if (settings.getBool("driver.signup.vehicle_required", true)) requireVehicleWithPapers(userId);
         p.setStatus(DriverProfile.PENDING);
         p.setSubmittedAt(Instant.now());
         p.setUpdatedAt(Instant.now());
         return profiles.save(p);
+    }
+
+    /** One vehicle with all its papers uploaded is enough; others can be finished later. */
+    private void requireVehicleWithPapers(Long userId) {
+        List<Vehicle> mine = vehicles.findByOwnerUserIdOrderByCreatedAtDesc(userId);
+        if (mine.isEmpty()) throw ApiException.badRequest("VEHICLE_MISSING", "Please add your vehicle first, then upload its papers");
+        List<DocRequirement> open = requirements(userId).stream()
+                .filter(r -> "VEHICLE".equals(r.ownerType()) && !Set.of("PENDING_REVIEW", "APPROVED").contains(r.state())).toList();
+        if (mine.stream().anyMatch(v -> open.stream().noneMatch(r -> r.ownerId().equals(v.getId())))) return;
+        Vehicle newest = mine.get(0);
+        String type = open.stream().filter(r -> r.ownerId().equals(newest.getId())).findFirst().orElseThrow().docType();
+        throw ApiException.badRequest("DOCUMENTS_MISSING", "Please upload the " + type.replace("VEHICLE_RC", "RC").toLowerCase().replace("rc", "RC")
+                + " of " + newest.getRegistrationNumber());
     }
 
     public VerificationDocument documentForDownload(Long docId, Long callerId, boolean isAdmin) {
